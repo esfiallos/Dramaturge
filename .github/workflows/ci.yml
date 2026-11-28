@@ -1,6 +1,6 @@
 # .github/workflows/ci.yml
 # Se ejecuta en cada PR hacia main.
-# Verifica que el proyecto compila sin errores antes de permitir el merge.
+# Verifica que los tests pasan y que el proyecto compila antes de permitir el merge.
 
 name: CI
 
@@ -25,6 +25,9 @@ jobs:
 
       - name: Instalar dependencias
         run: npm ci
+
+      - name: Tests
+        run: npm test
 
       - name: Verificar build
         run: npm run build
