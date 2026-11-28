@@ -115,7 +115,9 @@ export class Dramaturge {
     autoAdvanceDelayMs = AUTO_ADVANCE_DEFAULT_MS;
 
     /**
-     * Índice más alto completado por el jugador en esta partida.
+     * Cantidad de instrucciones leídas desde el inicio de la escena actual.
+     * La instrucción con índice `i` está leída si `i < highWaterMark`;
+     * 0 significa "nada leído en esta escena". Se reinicia en cada `loadScript()`.
      * El modo skip solo avanza hasta este punto — nunca más allá.
      * @type {number}
      */
@@ -189,8 +191,11 @@ export class Dramaturge {
      * @param {ParsedInstruction[]} parsedInstructions
      */
     async loadScript(parsedInstructions) {
-        this.instructions = parsedInstructions;
-        this.currentIndex = 0;
+        this.instructions  = parsedInstructions;
+        this.currentIndex  = 0;
+        // El progreso leído es por escena: un índice de otra escena no aplica aquí.
+        // Al reanudar un save, resumeFromState() lo restaura después de esta llamada.
+        this.highWaterMark = 0;
         console.log('[Engine] Script cargado. Instrucciones:', this.instructions.length);
     }
 
@@ -383,7 +388,7 @@ export class Dramaturge {
     #activateInstantModeIfSkipping(instruction) {
         const isTextInstruction = instruction.type === 'DIALOGUE'
                                || instruction.type === 'NARRATE';
-        const isAlreadySeen     = (this.currentIndex - 1) <= this.highWaterMark;
+        const isAlreadySeen     = (this.currentIndex - 1) < this.highWaterMark;
 
         if (this.skipMode && isTextInstruction && isAlreadySeen) {
             this.renderer.activateInstantMode();
@@ -426,9 +431,11 @@ export class Dramaturge {
      * y gestiona el avance automático si hay modo activo.
      */
     #onTextLineComplete() {
-        const completedIndex = this.currentIndex - 1;
-        if (completedIndex > this.highWaterMark) {
-            this.highWaterMark = completedIndex;
+        // currentIndex ya apunta a la instrucción siguiente: equivale a la
+        // cantidad de instrucciones leídas hasta la línea recién completada.
+        const readCount = this.currentIndex;
+        if (readCount > this.highWaterMark) {
+            this.highWaterMark = readCount;
         }
         this.#syncStateSnapshot();
         this.#scheduleAutosave();
@@ -470,7 +477,7 @@ export class Dramaturge {
             }, this.autoAdvanceDelayMs);
 
         } else if (this.skipMode) {
-            const stillHasSeenContent = this.currentIndex <= this.highWaterMark;
+            const stillHasSeenContent = this.currentIndex < this.highWaterMark;
             if (stillHasSeenContent) {
                 clearTimeout(this.#readingModeTimer);
                 this.#readingModeTimer = setTimeout(() => {
