@@ -561,3 +561,70 @@ describe('Integración — efectos de pantalla', () => {
         expect(renderer.fxVignette).toHaveBeenCalledWith(true);
     });
 });
+// ─────────────────────────────────────────────────────────────────────────────
+// DRM-003 — highWaterMark entre escenas y modo skip
+//
+// Semántica: highWaterMark = cantidad de instrucciones leídas desde el inicio
+// de la escena actual. Una instrucción con índice i está leída si i < highWaterMark.
+// 0 significa "nada leído en esta escena".
+// ─────────────────────────────────────────────────────────────────────────────
+
+const wait = (ms) => new Promise(resolve => setTimeout(resolve, ms));
+
+describe('DRM-003 — skip y highWaterMark por escena', () => {
+
+    it('cargar otra escena (goto) reinicia el progreso leído', async () => {
+        const { engine } = createTestEngine();
+
+        await runScript(engine, `
+narrate "Escena A, línea 1."
+narrate "Escena A, línea 2."
+narrate "Escena A, línea 3."
+        `.trim());
+        expect(engine.highWaterMark).toBeGreaterThan(0);
+
+        await engine.loadScript(parser.parse(`
+narrate "Escena B, línea 1 — nunca leída."
+narrate "Escena B, línea 2 — nunca leída."
+        `.trim()));
+
+        expect(engine.highWaterMark).toBe(0);
+        expect(engine.triggerSkipMode()).toBe(false);
+    });
+
+    it('el skip salta solo las líneas leídas y se detiene en la primera no leída', async () => {
+        const { engine, renderer } = createTestEngine();
+        const instructions = parser.parse(`
+narrate "Leída 1."
+narrate "Leída 2."
+narrate "No leída."
+        `.trim());
+
+        // Save que indica que el jugador leyó las dos primeras líneas
+        const saved = new GameState();
+        saved.currentIndex  = 0;
+        saved.highWaterMark = 2;
+
+        await engine.loadScript(instructions);
+        await engine.resumeFromState(saved);
+
+        const onStop = vi.fn();
+        expect(engine.triggerSkipMode(onStop)).toBe(true);
+        await wait(200);
+
+        expect(renderer.activateInstantMode).toHaveBeenCalledTimes(2);
+        expect(engine.skipMode).toBe(false);
+        expect(onStop).toHaveBeenCalled();
+        // El skip se detiene sobre la última línea leída; el clic muestra la no leída
+        expect(engine.currentIndex).toBe(2);
+    });
+
+    it('en una escena nueva la primera línea no se considera leída', async () => {
+        const { engine, renderer } = createTestEngine();
+
+        await runScript(engine, 'narrate "Primera línea de todas."');
+
+        expect(renderer.activateInstantMode).not.toHaveBeenCalled();
+        expect(engine.highWaterMark).toBe(1);
+    });
+});
