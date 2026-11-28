@@ -60,6 +60,32 @@ narrate "La mansión Voss llevaba décadas abandonada. Nadie entraba por volunta
 
 La narración activa el modo pantalla completa: el textbox ocupa más espacio, el texto va en cursiva y centrado, los sprites se atenúan. Si se venía de diálogo, hay una transición de modo con fundido.
 
+### Comillas dentro del texto
+
+Para escribir comillas dentro de un texto, se antepone una barra invertida: `\"`. Para escribir una barra invertida, `\\`.
+
+```
+valeria:neutral "Dijo \"Aldric\" en voz baja."
+narrate "El cartel decía \"Prohibido el paso\"."
+```
+
+Funciona en diálogo, narración, en `pass:` / `fail:` de `puzzle` y en `title:` de `unlock`.
+
+### Texto en varias líneas
+
+Si una comilla queda abierta al final de la línea, el texto continúa en las siguientes hasta que se cierra. Las líneas se unen con un espacio y la sangría se ignora.
+
+```
+narrate "La mansión llevaba décadas abandonada,
+    y aun así alguien encendía las velas
+    cada noche."
+
+valeria:neutral "Aldric. Ese nombre
+    aparece en todos los marcos." [001]
+```
+
+Dentro de un texto abierto, una línea que empieza con `#` es parte del texto, no un comentario. Si una comilla nunca se cierra, el parser marca el error en la línea donde empezó el texto.
+
 ---
 
 ## Escena y audio
