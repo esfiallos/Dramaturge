@@ -1,6 +1,7 @@
 # .github/workflows/deploy.yml
 # Se ejecuta en cada push a main.
-# Construye el proyecto y lo despliega en GitHub Pages automáticamente.
+# Ejecuta los tests, construye el proyecto y lo despliega en GitHub Pages.
+# Si un test falla, no se despliega.
 
 name: Deploy
 
@@ -36,6 +37,9 @@ jobs:
 
       - name: Instalar dependencias
         run: npm ci
+
+      - name: Tests
+        run: npm test
 
       - name: Build
         run: npm run build
