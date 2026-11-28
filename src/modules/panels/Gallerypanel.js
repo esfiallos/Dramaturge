@@ -165,7 +165,7 @@ export class GalleryPanel {
     /**
      * @param {string}   className
      * @param {string}   label
-     * @param {Function} onClick
+     * @param {() => void} onClick
      */
     #buildLightboxBtn(className, label, onClick) {
         const btn = document.createElement('button');

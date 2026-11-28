@@ -8,14 +8,18 @@ import { KDN_GRAMMAR } from './Grammar.js';
  * @typedef {Object} ParseRule
  * @property {RegExp}                               regex
  * @property {string}                               type
- * @property {((groups: Record<string,string>) => Record<string,*>)|undefined} transform
+ * @property {(groups: Record<string,string>) => Record<string,*>} [transform]
  */
 
 /**
- * @typedef {Object} RawInstruction
- * @property {string} type
- * @property {number} line
+ * Instrucción producida por el parser. Los campos extra dependen del tipo
+ * (grupos con nombre de la gramática o resultado de `transform`).
+ * Se tipará como unión discriminada en DRM-012.
+ *
+ * @typedef {{ type: string, line: number, raw?: string, targetIndex?: number, [field: string]: any }} RawInstruction
  */
+
+/** @typedef {RawInstruction} ParsedInstruction */
 
 /**
  * @typedef {Object} ConditionalFrame

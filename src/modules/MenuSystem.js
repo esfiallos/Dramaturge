@@ -24,7 +24,7 @@ import { SLOT_CONFIG }  from '../config/slots.js';
 
 /**
  * @typedef {Object} SlotRecord
- * @property {string}      slotId
+ * @property {import("../config/slots.js").SlotId} slotId
  * @property {string}      displayName
  * @property {number|null} savedAt
  * @property {string|null} currentFile
@@ -81,7 +81,7 @@ export class MenuSystem {
     /** @type {boolean} — bloquea acciones mientras una operación async está en curso */
     #isBusy = false;
 
-    /** @type {Record<string, SlotRecord|null>} */
+    /** @type {Record<string, import('../core/State.js').GameState|null>} */
     #cachedSlots = {};
 
     /** @type {Promise<void>|null} */
@@ -371,9 +371,6 @@ export class MenuSystem {
         this.#hideLoadingOverlay();
         this.#transitionToState(MenuSystem.STATES.IN_GAME);
 
-        if (this.#engine.renderer?.fadeIn) {
-            await this.#engine.renderer.fadeIn(400);
-        }
 
         this.#isBusy = false;
     }
@@ -433,7 +430,7 @@ export class MenuSystem {
 
     // ── Handlers de paneles ────────────────────────────────────────────────
 
-    /** @param {string} slotId */
+    /** @param {import("../core/SaveManager.js").SaveSlotId} slotId */
     async #handleSaveToSlot(slotId) {
         const slotDisplayName    = SLOT_CONFIG.DISPLAY_NAMES[slotId];
         const slotAlreadyHasData = this.#cachedSlots[slotId] !== null;
@@ -453,7 +450,7 @@ export class MenuSystem {
         this.#showToast('Partida guardada');
     }
 
-    /** @param {string} slotId */
+    /** @param {import("../core/SaveManager.js").SaveSlotId} slotId */
     async #handleLoadFromSlot(slotId) {
         const savedState = this.#cachedSlots[slotId];
         if (!savedState) return;
@@ -474,15 +471,12 @@ export class MenuSystem {
         this.#hideLoadingOverlay();
         this.#transitionToState(MenuSystem.STATES.IN_GAME);
 
-        if (this.#engine.renderer?.fadeIn) {
-            await this.#engine.renderer.fadeIn(400);
-        }
 
         this.#isBusy = false;
     }
 
     /**
-     * @param {string} slotId
+     * @param {import("../core/SaveManager.js").SaveSlotId} slotId
      * @param {string} displayName
      */
     async #handleDeleteSlot(slotId, displayName) {
@@ -610,7 +604,7 @@ export class MenuSystem {
     #refreshMainMenuButtonStates() {
         const anySlotHasData = Object.values(this.#cachedSlots).some(Boolean);
         if (this.#staticElements.btnLoadGame) {
-            this.#staticElements.btnLoadGame.disabled = !anySlotHasData;
+            /** @type {HTMLButtonElement} */ (this.#staticElements.btnLoadGame).disabled = !anySlotHasData;
         }
     }
 
