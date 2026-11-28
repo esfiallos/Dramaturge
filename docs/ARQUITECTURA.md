@@ -16,8 +16,7 @@ main.js
 │   ├── engine.puzzleResolver = callback → PuzzleSystem
 │   └── engine.sceneLoader    = callback → SceneManager
 ├── InstructionExecutor → gestiona CÓMO ejecutar cada instrucción
-│   └── usa ConditionEvaluator para evaluar if/else
-├── ConditionEvaluator  → clase estática, pura, sin estado
+│   └── #evaluateCondition() privado para if/else
 ├── PuzzleSystem      → 3 tipos, Promise-based, DOM overlay
 ├── SceneManager      → fetch .dan + caché de instrucciones parseadas
 └── MenuSystem        → menú principal · pausa · slots · backlog · galería
@@ -43,8 +42,8 @@ Engine (Dramaturge)
 InstructionExecutor
   — Sabe CÓMO ejecutar cada instrucción
   — Gestiona: personajes cargados, slots ocupados, backlog
-  — Contiene: el handler map con una entrada por instrucción
-  — NO sabe cuándo avanzar — solo llama hooks.advance() o hooks.jumpTo()
+  — Contiene: dispatch() con un case por tipo de instrucción
+  — NO sabe cuándo avanzar — llama hooks.advance(), o devuelve { jump } en saltos
 ```
 
 La comunicación entre ambos es exclusivamente a través de `EngineHooks`:
@@ -57,11 +56,13 @@ La comunicación entre ambos es exclusivamente a través de `EngineHooks`:
     getPuzzleResolver: () => this.puzzleResolver,
     getSceneLoader:    () => this.sceneLoader,
     advance:           () => this.#advance(),      // ejecutar instrucción siguiente
-    jumpTo:            (i) => this.#jumpTo(i),     // saltar a índice i y continuar
     setBlocked:        (b) => { this.isBlocked = b; },
     onTextComplete:    () => this.#onTextLineComplete(),
 }
 ```
+
+Los saltos condicionales no usan un hook: `dispatch()` devuelve `{ jump: index }`
+y Engine fija `currentIndex` y continúa.
 
 Si hace falta un nuevo punto de comunicación entre ambos módulos,
 se añade al objeto EngineHooks explícitamente. Nada más cambia.
@@ -85,18 +86,17 @@ MenuSystem.init()
 [engine.next() — InputGate → re-entrancy guard → #advance()]
   └─ instruction = instructions[currentIndex++]
   └─ renderer.activateInstantMode() si skip activo y texto ya visto
-  └─ executor.dispatch(instruction)
-       └─ #handlers.get(instruction.type)(instruction)
-            ├─ instrucción no-bloqueante → hooks.advance()   ← encadena
-            ├─ instrucción bloqueante    → hooks.setBlocked(true) → espera
-            └─ salto condicional         → hooks.jumpTo(index)
+  └─ executor.dispatch(instruction)       ← switch (instruction.type)
+       ├─ instrucción no-bloqueante → hooks.advance()   ← encadena
+       ├─ instrucción bloqueante    → hooks.setBlocked(true) → espera
+       └─ salto condicional         → return { jump: index }
 
-[hooks.advance() o hooks.jumpTo()]
+[hooks.advance() o salto aplicado por Engine]
   └─ engine.#advance() — ciclo vuelve al inicio
 
 [Texto termina — hooks.onTextComplete()]
   └─ engine.#onTextLineComplete()
-       └─ actualiza highWaterMark
+       └─ actualiza highWaterMark (instrucciones leídas en la escena; se reinicia en cada goto)
        └─ programa autosave (debounce 2500ms)
        └─ si autoMode → programa siguiente avance
        └─ si skipMode → avanza o para en highWaterMark
@@ -132,43 +132,34 @@ El InputGate en `main.js` añade un cooldown de 60ms adicional.
 
 ---
 
-## InstructionExecutor — Handler Map
+## InstructionExecutor — dispatch
 
-`#buildHandlerMap()` devuelve un `Map<string, handler>` construido en el
-constructor. Cada tipo de instrucción tiene exactamente un handler.
+`dispatch(instruction)` es un `switch` sobre `instruction.type` con un `case`
+por instrucción. Leer el switch = saber todas las instrucciones que existen.
 
-```js
-// Leer el mapa = saber todas las instrucciones que existen
-#buildHandlerMap() {
-    return new Map([
-        ['PAWN_LOAD',        (i) => this.#handlePawnLoad(i)],
-        ['SPRITE_SHOW',      (i) => this.#handleSpriteShow(i)],
-        // … una línea por instrucción …
-        ['UNLOCK',           (i) => this.#handleUnlock(i)],
-    ]);
-}
-```
+Cada `case` termina de una de estas formas, sin excepciones:
+- `await this.#hooks.advance()` — ejecutar la instrucción siguiente
+- `this.#hooks.setBlocked(true)` — instrucción bloqueante; el avance llega con el clic
+- `return { jump: index }` — salto condicional; Engine lo aplica
 
-Todos los handlers terminan con una de dos llamadas — sin excepciones:
-- `hooks.advance()` — ejecutar la instrucción siguiente
-- `hooks.jumpTo(index)` — saltar a un índice y continuar
+Si un `case` no hace ninguna, el engine se cuelga silenciosamente.
+Es el bug más probable al añadir una instrucción nueva.
 
-Si un handler no llama ninguna, el engine se cuelga silenciosamente.
-Este es el único bug posible al añadir una instrucción nueva.
+> Pendiente (DRM-012): pasar a un handler map tipado, con exhaustividad
+> comprobada por TypeScript (un tipo sin handler no compila).
 
 ---
 
-## ConditionEvaluator — clase estática pura
+## Evaluación de condiciones
 
-Evalúa condiciones del lenguaje Koedan sin estado propio:
+`InstructionExecutor.#evaluateCondition(condition)` evalúa `IF_FLAG`
+(operadores `== != > < >= <=`, con conversión a tipo nativo) e `IF_INVENTORY`.
+Lee el estado a través de `hooks.getState()`. Hoy solo se prueba
+indirectamente, desde los tests de integración.
 
-```js
-ConditionEvaluator.evaluate(condition, state) → boolean
-```
-
-No instancia nada. Recibe el estado como argumento. Completamente
-testeable sin dependencias. Para añadir un operador nuevo: un `case`
-en `#applyOperator()`, nada más.
+> Pendiente (DRM-034): extraer un `ConditionEvaluator` puro
+> (`evaluate(condition, state) → boolean`) con tests de tabla propios,
+> al añadir `and` / `or` / `not`.
 
 ---
 
@@ -186,7 +177,7 @@ Para añadir una instrucción nueva al lenguaje siempre son exactamente tres arc
 ```
 Grammar.js            ← regex con named groups (?<nombre>)
 Parser.js             ← { regex: KDN_GRAMMAR.NUEVA, type: 'NUEVA' }
-InstructionExecutor.js ← entrada en #buildHandlerMap() + método #handleNueva()
+InstructionExecutor.js ← nuevo case en dispatch()
 ```
 
 El orden en `PARSE_RULES` importa. `INVENTORY_ADD` y `INVENTORY_REMOVE`

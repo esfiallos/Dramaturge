@@ -21,8 +21,9 @@ Pasos concretos para verificar que el cambio funciona. Si añadiste una instrucc
 ## Checklist
 
 - [ ] Probado en Chrome o Firefox
-- [ ] Si toca el lenguaje Koedan → `KOEDAN.md` actualizado en este PR
-- [ ] Si toca el workflow de assets → `WORKFLOW.md` actualizado en este PR
+- [ ] `npm test` en verde (tests añadidos o actualizados si cambia el comportamiento)
+- [ ] Si toca el lenguaje Koedan → `docs/KOEDAN.md` actualizado en este PR
+- [ ] Si toca el workflow de assets → `docs/WORKFLOW.md` actualizado en este PR
 - [ ] Si añade una tabla o cambia el schema de la DB → versión incrementada en `db.js`
-- [ ] Los métodos nuevos en `Engine.js` llaman `_nextInternal()`, no `next()`
+- [ ] El código interno de Engine/InstructionExecutor avanza con `#advance()` / `hooks.advance()`, nunca con `next()`
 - [ ] Un PR — un cambio (no mezcla features no relacionadas)

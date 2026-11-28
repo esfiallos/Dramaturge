@@ -17,8 +17,7 @@
 - [Base de datos](#base-de-datos)
 - [Características del motor](#características-del-motor)
 - [Herramientas de desarrollo](#herramientas-de-desarrollo)
-- [Roadmap](#roadmap)
-- [Deuda técnica](#deuda-técnica)
+- [Roadmap y deuda técnica](#roadmap-y-deuda-técnica)
 - [GitHub — configuración del repositorio](#github--configuración-del-repositorio)
 - [Contribución](#contribución)
 
@@ -42,32 +41,36 @@
 ```bash
 npm install
 npm run dev       # localhost:5173 — abre /dev/editor.html automáticamente
+npm test          # tests con Vitest (npm run test:watch en modo watch)
 npm run build
 npm run preview
 ```
 
-Node.js 18 o superior. Sin otras dependencias de sistema.
+Node.js 20.19+ o 22.12+ (requisito de Vite 7). Sin otras dependencias de sistema.
 
 `npm run dev` abre el editor de scripts en `/dev/editor.html`, no el juego. Para ver el juego en desarrollo ir a `localhost:5173/` manualmente.
 
 **Dependencias principales** — no requieren configuración adicional más allá de `npm install`:
 - `pixi.js ^8` — importado directamente como ESM, Vite lo bundlea sin plugins
 - `dexie ^4` — importado directamente como ESM, la DB se inicializa en el primer uso
+- `howler ^2` — audio de los 3 canales (BGM · voz · efectos)
 
 ---
 
 ## Documentación
 
-Todos los documentos viven en la raíz del repositorio.
+`README.md` y `CONTRIBUTING.md` están en la raíz; el resto, en `docs/`.
 
 | Archivo | Descripción |
 |---|---|
 | [`README.md`](README.md) | Este archivo — setup, índice, contribución |
 | [`CONTRIBUTING.md`](CONTRIBUTING.md) | Guía de contribución — Issues, PRs, convenciones, reglas del engine |
 | [`docs/KOEDAN.md`](docs/KOEDAN.md) | Referencia completa del lenguaje de scripting `.dan` |
-| [`docs/WORKFLOW.md`](docs/Workflow.md) | Incorporación de assets, personajes, seed.js, PWA |
+| [`docs/WORKFLOW.md`](docs/WORKFLOW.md) | Incorporación de assets, personajes, seed.js, PWA |
 | [`docs/ARQUITECTURA.md`](docs/ARQUITECTURA.md) | Diagramas de módulos, flujo de ejecución, z-index, DB schema |
-| [`docs/TODO.md`](docs/TODO.md) | Hoja de ruta activa — completado, pendiente, deuda técnica |
+| [`docs/PRD.md`](docs/PRD.md) | Requisitos del producto 1.0 — visión, alcance, decisiones, criterio de MVP |
+| [`docs/BACKLOG.md`](docs/BACKLOG.md) | Backlog priorizado (historias DRM-0xx) y plan de sprints |
+| [`docs/TODO.md`](docs/TODO.md) | Historial de versiones completadas (lo pendiente vive en `BACKLOG.md`) |
 | [`docs/SINTAXIS.md`](docs/SINTAXIS.md) | ⚠️ Deprecado — ver `docs/KOEDAN.md` |
 
 ---
@@ -81,7 +84,8 @@ Todos los documentos viven en la raíz del repositorio.
 | `src/main.js` | — | Bootstrap · instancia todos los módulos · **InputGate** centralizado |
 | `src/style.css` | — | Sistema de diseño · tokens CSS · fuentes · layout base |
 | `src/menu-additions.css` | — | HUD activo · backlog · galería · responsive · letterbox |
-| `src/core/Engine.js` | `Dramaturge` | Despachador central · bucle de avance · skip/auto · backlog |
+| `src/core/Engine.js` | `Dramaturge` | Bucle de avance (CUÁNDO avanzar) · skip/auto · autosave |
+| `src/core/InstructionExecutor.js` | `InstructionExecutor` | Ejecución de cada instrucción (CÓMO) · condiciones · backlog |
 | `src/core/State.js` | `State` | GameState · flags · inventario · `highWaterMark` · `visualState` |
 | `src/core/SaveManager.js` | `SaveManager` | Lectura/escritura a Dexie · export/import JSON |
 | `src/core/SceneManager.js` | `SceneManager` | Fetch de `.dan` · caché de instrucciones · goto vs continuar |
@@ -91,9 +95,11 @@ Todos los documentos viven en la raíz del repositorio.
 | `src/core/database/db.js` | `db` | Schema Dexie v3 · tablas: characters · puzzles · saves · gallery |
 | `src/core/database/seed.js` | — | Bootstrap de DB vacía · corre una vez · generado desde `/dev/characters.html` |
 | `src/modules/Renderer.js` | `Renderer` | PixiJS v8 · sprites · fondos · typewriter · letterbox 16:9 · resize |
-| `src/modules/Audio.js` | `AudioManager` | 3 canales HTMLAudioElement · ducking de voz y pausa · fade rAF |
+| `src/modules/Audio.js` | `AudioManager` | 3 canales con Howler.js · ducking de voz y pausa · fades |
 | `src/modules/PuzzleSystem.js` | `PuzzleSystem` | MULTIPLE_CHOICE · FREE_TEXT · INVENTORY · Promise-based |
-| `src/modules/MenuSystem.js` | `MenuSystem` | State machine · menú principal · pausa · slots · backlog · galería |
+| `src/modules/MenuSystem.js` | `MenuSystem` | State machine · menú principal · pausa · orquesta los paneles |
+| `src/modules/panels/*.js` | `SlotPanel` · `AudioPanel` · `BacklogPanel` · `GalleryPanel` · `ModalPanel` | Paneles autónomos del menú |
+| `src/config/slots.js` | `SLOT_CONFIG` | Fuente única de verdad de los slots de guardado |
 
 ### Herramientas de desarrollo (`dev/`)
 
@@ -109,9 +115,11 @@ Todos los documentos viven en la raíz del repositorio.
 | Archivo | Descripción |
 |---|---|
 | `index.html` | Viewport de producción · capas z-index documentadas · meta PWA |
-| `manifest.json` | PWA · `orientation: landscape` · `display: standalone` |
+| `public/manifest.json` | PWA · `orientation: landscape` · `display: standalone` |
+| `public/sw.js` | Service Worker cache-first |
 | `vite.config.js` | Config Vite MPA mode |
-| `package.json` | Dependencias: `pixi.js ^8`, `dexie ^4` |
+| `package.json` | Dependencias: `pixi.js ^8`, `dexie ^4`, `howler ^2` · dev: `vite`, `vitest` |
+| `tests/integration.test.js` | Tests de integración Engine + Executor + Parser (Vitest) |
 
 ---
 
@@ -120,15 +128,19 @@ Todos los documentos viven en la raíz del repositorio.
 ```
 /
 ├── index.html
-├── manifest.json
 ├── vite.config.js
 ├── package.json
 ├── README.md · CONTRIBUTING.md
+├── .github/                      ← CI (tests + build), deploy a Pages, plantillas
 ├── docs/
+│   ├── PRD.md · BACKLOG.md
 │   ├── KOEDAN.md · WORKFLOW.md
 │   ├── ARQUITECTURA.md · TODO.md
 │   └── SINTAXIS.md  ← deprecado
+├── tests/
+│   └── integration.test.js
 ├── public/
+│   ├── manifest.json · sw.js
 │   ├── scripts/                  ← Archivos .dan del juego
 │   │   └── cap01/scene_01.dan
 │   └── assets/
@@ -142,13 +154,16 @@ Todos los documentos viven en la raíz del repositorio.
 │           └── voice/            ← Voces  {voicePrefix}{id}.mp3
 ├── src/
 │   ├── main.js · style.css · menu-additions.css
-│   └── core/
-│       ├── Engine.js · State.js · SaveManager.js · SceneManager.js
-│       ├── models/Character.js
-│       ├── parser/Grammar.js · Parser.js
-│       └── database/db.js · seed.js
+│   ├── config/slots.js
+│   ├── core/
+│   │   ├── Engine.js · InstructionExecutor.js · State.js
+│   │   ├── SaveManager.js · SceneManager.js
+│   │   ├── models/Character.js
+│   │   ├── parser/Grammar.js · Parser.js
+│   │   └── database/db.js · seed.js
 │   └── modules/
 │       ├── Renderer.js · Audio.js · PuzzleSystem.js · MenuSystem.js
+│       └── panels/  ← Slot · Audio · Backlog · Gallery · Modal
 └── dev/
     ├── editor.html · editor.js
     ├── characters.html · characters.js
@@ -268,38 +283,11 @@ Ver [`docs/ARQUITECTURA.md`](docs/ARQUITECTURA.md) para el schema completo y reg
 
 ---
 
-## Roadmap
+## Roadmap y deuda técnica
 
-Ver [`docs/TODO.md`](docs/TODO.md) para el detalle completo con sintaxis propuesta y archivos involucrados en cada feature.
-
-**Motor:**
-- [ ] Efectos de pantalla — `fx shake` · `fx flash` · viñeta
-- [ ] Transiciones de escena — `goto escena fade:black`
-- [ ] Rollback real — deshacer un paso de diálogo
-
-**Galería:**
-- [ ] Slots *locked* visibles antes de desbloquear
-- [ ] Categorías — `unlock cg_01 category:"Capítulo 1"`
-
-**Móvil:**
-- [ ] Touch events — tap para avanzar, swipe para backlog
-- [ ] Service Worker completo — offline e instalación PWA
-- [ ] Iconos PWA — `icon-192.png` y `icon-512.png` en `/assets/icons/`
-
-**Internacionalización:**
-- [ ] Textos del motor en múltiples idiomas
-- [ ] Scripts `.dan` localizados por carpeta de idioma
+El plan vive en [`docs/BACKLOG.md`](docs/BACKLOG.md) (historias priorizadas y sprints) y se deriva de [`docs/PRD.md`](docs/PRD.md). La deuda técnica conocida está en la §4 del PRD.
 
 ---
-
-## Deuda técnica
-
-- **`resolveAudioPath`** — usa `fetch HEAD` para detectar formato. Con Service Worker puede dar falsos negativos. Solución: guardar el formato en la DB.
-- **`_cachedSaves`** — no se invalida entre tabs. Irrelevante en uso normal.
-- **`SPRITE_SHOW/HIDE`** — no esperan a que la animación termine antes de continuar. Funciona en práctica, pero puede solaparse en secuencias muy rápidas.
-
----
-
 
 ## GitHub — configuración del repositorio
 

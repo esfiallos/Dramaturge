@@ -10,9 +10,9 @@ Explica qué intentas hacer y qué no entiendes o no te funciona.
 
 ## Qué revisaste antes de preguntar
 
-- [ ] [`KOEDAN.md`](../../KOEDAN.md) — referencia del lenguaje
-- [ ] [`WORKFLOW.md`](../../WORKFLOW.md) — incorporación de assets y personajes
-- [ ] [`ARQUITECTURA.md`](../../ARQUITECTURA.md) — estructura interna del motor
+- [ ] [`docs/KOEDAN.md`](../../docs/KOEDAN.md) — referencia del lenguaje
+- [ ] [`docs/WORKFLOW.md`](../../docs/WORKFLOW.md) — incorporación de assets y personajes
+- [ ] [`docs/ARQUITECTURA.md`](../../docs/ARQUITECTURA.md) — estructura interna del motor
 - [ ] El código fuente del archivo relevante
 
 ## Script o código relacionado

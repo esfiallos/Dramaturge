@@ -1,6 +1,6 @@
 # TODO — Dramaturge
 
-Hoja de ruta activa del proyecto.
+Historial de versiones completadas. **Lo pendiente vive en [`BACKLOG.md`](BACKLOG.md)** (derivado de [`PRD.md`](PRD.md)).
 
 ---
 
@@ -50,8 +50,8 @@ Hoja de ruta activa del proyecto.
 
 ## ✅ Completado — v0.0.7 (refactor de arquitectura)
 
-- [x] `InstructionExecutor` extraído de Engine — handler map, responsabilidad única
-- [x] `ConditionEvaluator` — clase estática pura, testeable sin dependencias
+- [x] `InstructionExecutor` extraído de Engine — responsabilidad única (`dispatch()` con switch; el handler map tipado queda para DRM-012)
+- [ ] `ConditionEvaluator` puro — **no se llegó a extraer**; la evaluación vive en `InstructionExecutor.#evaluateCondition()` (pendiente: DRM-034)
 - [x] `EngineHooks` — contrato explícito entre Engine e InstructionExecutor
 - [x] `engine.state` privado — escritura solo a través de métodos de Engine
 - [x] `engine.updateAudioVolume()` — punto único de escritura de volúmenes
@@ -67,82 +67,18 @@ Hoja de ruta activa del proyecto.
 - [x] Renderer — sistema de animaciones con regla de 3 casos (Ticker / WAAPI / rAF)
 - [x] Renderer — `EASING` centralizado, `applyEase()` para Ticker
 - [x] Renderer — overlays creados en `init()`, sin creación lazy
-- [x] Tests — Vitest con cobertura de `GameState`, `ConditionEvaluator`, `Parser`, `InstructionExecutor`
+- [x] Tests de integración con Vitest (Engine + Executor + Parser + GameState) — ejecutables desde v0.0.8 (DRM-001)
 
 ---
 
-## 🔴 Prioridad alta
+## ✅ Completado — v0.0.8 (Sprint 1)
 
-### Test de integración
-
-Un test que cargue un script `.dan` real y verifique el comportamiento
-end-to-end de Engine + InstructionExecutor + Parser juntos. Debería cubrir:
-- Secuencia lineal con diálogo y narración
-- Condicionales anidados con flags e inventario
-- Puzzles (PASS y FAIL)
-- Goto entre escenas
-
-Requiere mockear SceneManager (el fetch de `.dan`) y el Renderer.
-
-### Touch events completos
-
-- Tap en `#click-zone` para avanzar (actualmente solo click)
-- Swipe izquierda para abrir backlog
-- Swipe derecha para cerrar backlog
-
-El `InputGate` en `main.js` ya tiene la lógica de cooldown lista —
-solo falta añadir los listeners de touch.
+- [x] Vitest instalado, `npm test` (DRM-001)
+- [x] `highWaterMark` por escena y sin off-by-one en el skip (DRM-003)
 
 ---
 
-## 🟡 Prioridad media
+## Pendiente
 
-### Rollback real
-
-Deshacer un paso de diálogo. El `BacklogPanel` solo muestra el historial,
-no vuelve el estado del juego. Requiere guardar snapshots de `GameState`
-en un array paralelo al avance en Engine.
-
-Diferente al backlog — el rollback necesita restaurar flags, inventario
-y posición de sprites al punto anterior, no solo mostrar el texto.
-
-### Galería con categorías y slots locked
-
-- Mostrar slots `?` para CGs no vistos — requiere registrar todos los CGs
-  posibles en la DB, no solo los desbloqueados
-- Categorías opcionales: `unlock cg_01 category:"Capítulo 1"`
-
-### Música adaptativa — crossfade entre tracks
-
-Requiere migrar BGM a Web Audio API para crossfade suave entre tracks.
-Howler tiene soporte parcial pero el control fino necesita la API nativa.
-
----
-
-## 🟢 Prioridad baja / futuro
-
-- **i18n** — textos del motor en múltiples idiomas
-- **Modo accesibilidad** — solo texto, sin imágenes, fuente legible
-- **TypeScript** — migración gradual empezando por los modelos de datos
-- **Modos de pantalla adicionales** — soporte para portrait en tablets
-
----
-
-## 📝 Deuda técnica activa
-
-- **`_cachedSaves` en MenuSystem** no se invalida entre tabs.
-  Irrelevante en uso normal — el juego no está diseñado para múltiples tabs.
-
-- **`SPRITE_SHOW/HIDE`** no esperan a que la animación termine antes de
-  `hooks.advance()`. Funciona en práctica pero puede causar solapamiento
-  visual en secuencias muy rápidas de show/hide sin pausa.
-
-- **`resolveAudioPath`** usa `fetch HEAD` para detectar formato disponible.
-  Con Service Worker puede dar falsos negativos. Solución: guardar el
-  formato en la DB junto al asset.
-
----
-
-## 🎯 Próximo milestone — v0.0.8
-
-Aun no se propone
+Todo el trabajo pendiente (prioridades, deuda técnica y milestones) se
+gestiona en [`BACKLOG.md`](BACKLOG.md).

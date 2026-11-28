@@ -97,12 +97,13 @@ Si la instrucción cambia el lenguaje → actualizar `docs/KOEDAN.md` en el mism
 
 ## La regla más importante del executor
 
-Todos los handlers de `InstructionExecutor` deben terminar llamando
-**exactamente una** de estas dos funciones:
+Cada `case` de `InstructionExecutor.dispatch()` debe terminar de **exactamente
+una** de estas formas:
 
 ```js
 await this.#hooks.advance();        // ejecutar la instrucción siguiente
-await this.#hooks.jumpTo(index);    // saltar a índice y continuar
+this.#hooks.setBlocked(true);       // bloqueante: el avance llega con el clic
+return { jump: index };             // salto condicional: Engine lo aplica
 ```
 
 **Nunca llamar `engine.next()`** desde el executor — el re-entrancy guard
@@ -129,24 +130,27 @@ async #handleDialogue(instruction) {
 
 ## Tests
 
-El proyecto usa **Vitest**. Los archivos de test viven en `tests/`.
+El proyecto usa **Vitest**. Los tests viven en `tests/` y el CI los ejecuta en cada PR.
 
-Para añadir tests de una instrucción nueva:
+```bash
+npm test             # una pasada
+npm run test:watch   # modo watch
+```
+
+Hoy existe `tests/integration.test.js`: carga scripts `.dan` reales con el
+Parser, el Engine y el InstructionExecutor de verdad, y mockea Renderer, Audio,
+DB y SceneManager. Para cubrir una instrucción nueva, reutilizar
+`createTestEngine()` y `runScript()`:
 
 ```js
-// tests/InstructionExecutor.test.js — añadir al describe correspondiente
-it('FX_RAIN llama renderer.fxRain con los parámetros correctos', async () => {
-    const { executor, renderer } = createExecutor();
-    await executor.dispatch({ type: 'FX_RAIN', intensity: 'heavy', duration: '2s' });
+it('fx rain llama renderer.fxRain con los parámetros correctos', async () => {
+    const { engine, renderer } = createTestEngine();
+    await runScript(engine, 'fx rain heavy 2s');
     expect(renderer.fxRain).toHaveBeenCalledWith('heavy', 2000);
 });
 ```
 
-Los mocks de hooks y renderer están en el mismo archivo — reutilizar
-`createExecutor()` y `createMockHooks()` en lugar de crear nuevos.
-
-Para instrucciones que evalúan condiciones, añadir casos en
-`tests/ConditionEvaluator.test.js`.
+Si el renderer gana un método nuevo, añadirlo a `createMockRenderer()`.
 
 ---
 
@@ -238,7 +242,8 @@ Un commit por cambio lógico. Un PR por feature — no mezclar cambios no relaci
 - Rama desde `main`: `feat/fx-rain`, `fix/renderer-flash`, `docs/arquitectura`
 - Rellena el template — especialmente "Cómo probarlo"
 - Si toca el lenguaje → actualizar `docs/KOEDAN.md` en el mismo PR
-- Si toca el workflow de assets → actualizar `WORKFLOW.md` en el mismo PR
+- Si toca el workflow de assets → actualizar `docs/WORKFLOW.md` en el mismo PR
+- `npm test` en verde (el CI lo exige)
 - Si añade tabla o modifica schema → versión incrementada en `db.js`
 
 ---
@@ -247,7 +252,8 @@ Un commit por cambio lógico. Un PR por feature — no mezclar cambios no relaci
 
 Antes de tocar código, leer lo que corresponda:
 
-- [`KOEDAN.md`](KOEDAN.md) — lenguaje de scripting completo
-- [`ARQUITECTURA.md`](ARQUITECTURA.md) — módulos, flujo, sistema de animaciones
-- [`WORKFLOW.md`](WORKFLOW.md) — assets, personajes, seed
-- [`TODO.md`](TODO.md) — roadmap activo
+- [`docs/KOEDAN.md`](docs/KOEDAN.md) — lenguaje de scripting completo
+- [`docs/ARQUITECTURA.md`](docs/ARQUITECTURA.md) — módulos, flujo, sistema de animaciones
+- [`docs/WORKFLOW.md`](docs/WORKFLOW.md) — assets, personajes, seed
+- [`docs/PRD.md`](docs/PRD.md) — requisitos del producto
+- [`docs/BACKLOG.md`](docs/BACKLOG.md) — backlog y sprints
