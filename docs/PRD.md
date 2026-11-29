@@ -1,7 +1,7 @@
 # PRD — Dramaturge 1.0
 
 > Documento de requisitos del producto. Fuente de verdad para el alcance, las decisiones y el criterio de salida del MVP.
-> Backlog derivado: [`BACKLOG.md`](BACKLOG.md) · Versión del documento: 1.0 · Fecha: 2026-11-28 · Estado del motor al redactar: v0.0.7 (JS vanilla)
+> Backlog derivado: [`BACKLOG.md`](BACKLOG.md) · Versión del documento: 1.1 (editor de bloques: K11, W8–W10) · Fecha: 2026-11-28 · Estado del motor al redactar: v0.0.7 (JS vanilla)
 
 ---
 
@@ -76,6 +76,7 @@ Prioridad MoSCoW: **M** = Must (MVP) · **S** = Should (1.0) · **C** = Could (p
 | K8 | Menú de elecciones del jugador (`choice` … `endchoice`) que fija flags. Rumbo general fijo; las elecciones suman/restan. | S |
 | K9 | Comillas escapadas y texto multilínea. | S |
 | K10 | Versionado del lenguaje y guía de migración `.dan` 1.x → 2.0 (los scripts actuales deben seguir parseando o tener migración automática). | S |
+| K11 | **Sintaxis apta para el editor de bloques (W8):** cada instrucción corresponde a un bloque visual; existe una única forma canónica de escribir cada construcción; el parser expone el rango de columnas de cada campo (actor, pose, texto, voz…) para poder editarlo por separado. | M |
 
 ### 5.2 Contenido como datos
 | ID | Requisito | Prio |
@@ -130,6 +131,11 @@ Prioridad MoSCoW: **M** = Must (MVP) · **S** = Should (1.0) · **C** = Could (p
 | W5 | Editor de puzzles (formulario por tipo + prueba inmediata) y de finales. | S |
 | W6 | Hoja de referencia Koedan integrada con ejemplos. | S |
 | W7 | Exportador de líneas de voz (existente) adaptado. | S |
+| W8 | **Modo Escritura (editor de bloques):** el guionista ve la escena renderizada como documento (diálogos con personaje y pose, narración en cursiva, condiciones plegables, tarjetas de puzzle/fondo/audio) y nunca necesita ver la sintaxis. El `.dan` es la única fuente: cada bloque es una vista de sus líneas, no un formato aparte. Un botón alterna con el modo Código. | M |
+| W9 | **Barra de bloques:** botones para insertar Diálogo, Narración, Condición, Puzzle, Fondo, Audio y Efecto; los campos se eligen en desplegables alimentados por el contenido real (personajes, poses, puzzles, assets, escenas). Las comillas se escapan solas y las condiciones se insertan ya cerradas. | M |
+| W10 | Estilos de texto (color, temblor, pausa…) aplicados seleccionando un fragmento y pulsando un botón. | S |
+
+> **Diseño iterativo de W8–W10:** el aspecto visual, los bloques exactos y la interacción se pulen sprint a sprint con pruebas del guionista. Lo que no cambia es el principio: el `.dan` es la fuente y el editor solo lo dibuja.
 
 ### 5.7 Plataformas
 | ID | Requisito | Prio |
@@ -158,6 +164,7 @@ Prioridad MoSCoW: **M** = Must (MVP) · **S** = Should (1.0) · **C** = Could (p
 | Audio | Se mantiene Howler; crossfade de BGM con su API de fade. | Suficiente para 1.0. |
 | Desktop | Tauri. | Binario pequeño, web-first. |
 | Editor | Web propio + plugin del dev server de Vite para escribir archivos. | El guionista no instala nada más que el proyecto. |
+| Editor de bloques | CodeMirror 6 con decoraciones (*live preview*) sobre el texto `.dan`, no un editor visual con modelo propio (ProseMirror/Notion). | Una sola fuente: no hay conversión de ida y vuelta que pierda comentarios o formato, git sigue mostrando diffs legibles y el parser/diagnósticos se reutilizan tal cual. |
 
 ## 8. Métricas de éxito
 
@@ -190,6 +197,8 @@ El motor está "listo para la novela real" cuando existe un **capítulo demo de 
 ## 11. Preguntas abiertas (resolver en el sprint indicado)
 
 - Sintaxis exacta del marcado de texto y de las elecciones (sprint de diseño Koedan 2.0).
+- Aspecto y catálogo de bloques del modo Escritura (W8–W10): se itera con el guionista a partir de un primer boceto en F2.
+- Salto de línea forzado dentro de un mismo diálogo: en el modo Escritura sería Enter; falta su representación en `.dan` (sprint de diseño Koedan 2.0).
 - Formato de los archivos de contenido: JSON puro o bloques declarativos en `.dan` (decidir en el sprint de contenido como datos).
 - Política de reintento por defecto en puzzles obligatorios.
 - ¿El guionista diseña puzzles incorporados él mismo, o solo los invoca y el dev los crea?

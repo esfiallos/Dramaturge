@@ -30,12 +30,12 @@
 | E4 Director de escena | 23 | 5 | — |
 | E5 Puzzles Layton | 26 | 3 | — |
 | E6 Progresión y finales | 5 | 2 | — |
-| E7 Editor del guionista | 15 | 5 | — |
+| E7 Editor del guionista | 27 | 7 | — |
 | E8 Plataformas | 2 | 6 | — |
 | E9 Vertical slice | 12 | — | — |
-| **Total** | **~148** | **~28** | — |
+| **Total** | **~160** | **~30** | — |
 
-A 3 pts/semana, **el MVP (solo Must) son ~50 sprints ≈ 12 meses**. Formas de acortarlo, por orden de impacto: subir la capacidad semanal, recortar tipos de puzzle incorporados (el custom por plugin cubre los demás) o pasar las historias de ambiente (DRM-057/058) a Should. Se recalcula tras el sprint 3 con la velocidad real.
+A 3 pts/semana, **el MVP (solo Must) son ~53 sprints ≈ 12–13 meses** (el editor de bloques añadió ~12 pts Must). Formas de acortarlo, por orden de impacto: subir la capacidad semanal, recortar tipos de puzzle incorporados (el custom por plugin cubre los demás) o pasar las historias de ambiente (DRM-057/058) a Should. Se recalcula tras el sprint 3 con la velocidad real.
 
 ---
 
@@ -82,7 +82,7 @@ A 3 pts/semana, **el MVP (solo Must) son ~50 sprints ≈ 12 meses**. Formas de a
 | ID | Historia | Pts | Prio | Ref | Criterios de aceptación |
 |---|---|---|---|---|---|
 | DRM-030 | El parser devuelve `diagnostics[]` | 2 | M | K1 | `{línea, col, severidad, mensaje, sugerencia}`; "¿quisiste decir…?" por distancia de edición; sin `console.warn` como único canal. |
-| DRM-032 | **RFC Koedan 2.0**: especificación de la sintaxis nueva | 2 | M | K3–K9, SC1–SC6 | Documento con la sintaxis de marcado, variables, condiciones, `choice`, `act`/`ending`, `nowait`/`parallel`, `cg`, `move`, cámara, partículas/filtros. **Revisado y aprobado por el usuario** antes de implementar. |
+| DRM-032 | **RFC Koedan 2.0**: especificación de la sintaxis nueva | 2 | M | K3–K9, K11, SC1–SC6 | Documento con la sintaxis de marcado, variables, condiciones, `choice`, `act`/`ending`, `nowait`/`parallel`, `cg`, `move`, cámara, partículas/filtros. Cumple K11: tabla instrucción → bloque del modo Escritura, forma canónica de cada construcción y rangos de columna por campo; define el salto de línea forzado dentro de un diálogo. **Revisado y aprobado por el usuario** antes de implementar. |
 | DRM-031 | Validación semántica contra el contenido | 3 | M | K2 | Actor sin `pawn`, pose inexistente, asset, puzzle y escena de `goto` inexistentes → diagnóstico. |
 | DRM-033 | Variables numéricas y aritmética | 2 | M | K3 | `set score += 10`, `set var.x = 3`, comparaciones en `if`; se guardan en el save. |
 | DRM-034 | Condiciones compuestas `and`/`or`/`not` | 2 | M | K4 | Precedencia documentada; se extrae un `ConditionEvaluator` puro (hoy es `#evaluateCondition` privado) con tests de tabla. |
@@ -148,6 +148,14 @@ A 3 pts/semana, **el MVP (solo Must) son ~50 sprints ≈ 12 meses**. Formas de a
 | DRM-106 | Editor de puzzles y finales | 3 | S | W5 | Formulario por tipo de puzzle con botón "Probar"; editor de reglas de finales. |
 | DRM-107 | Referencia Koedan integrada | 1 | S | W6 | Panel lateral con búsqueda y ejemplos insertables. |
 | DRM-108 | Exportador de voz adaptado a 2.0 | 1 | S | W7 | CSV con el ID estable de línea. |
+| DRM-109 | Formateador canónico de `.dan` | 2 | M | K11 | `format(parse(x))` es idempotente; los scripts de ejemplo no cambian de significado; alternar modos no genera diffs. |
+| DRM-113 | Modo Escritura: render de bloques sobre CodeMirror | 3 | M | W8 | Diálogo, narración, fondo y puzzle se dibujan como bloques; la línea con el cursor muestra el código real; botón "Ver código / Ver escritura"; los diagnósticos se marcan sobre el bloque. |
+| DRM-114 | Modo Escritura: condiciones y bloques anidados | 2 | M | W8 | `if`/`else`/`endif` como bloque plegable con zonas "Si" / "Si no" donde se añaden bloques; no se puede dejar un bloque sin cerrar. |
+| DRM-115 | Barra de bloques: insertar | 3 | M | W9 | Botones Diálogo, Narración, Condición, Puzzle, Fondo, Audio, Efecto; insertan la forma canónica en el cursor; comillas escapadas solas. |
+| DRM-116 | Edición de campos dentro del bloque | 2 | M | W9 | Personaje, pose, puzzle, asset y escena se cambian con desplegables del contenido real (reusa DRM-104); el texto se edita en línea. |
+| DRM-117 | Estilos de texto desde la selección | 2 | S | W10 | Seleccionar un fragmento + botón aplica el marcado de DRM-036/037; se ve con el estilo en el modo Escritura. |
+
+> El aspecto y el catálogo exacto de bloques de DRM-113–117 se pulen en cada review con el guionista; los criterios de arriba son el mínimo.
 
 ## E8 — Plataformas
 
@@ -193,9 +201,11 @@ A 3 pts/semana, **el MVP (solo Must) son ~50 sprints ≈ 12 meses**. Formas de a
 | Fase | Sprints aprox. | Épicas | Hito demostrable |
 |---|---|---|---|
 | F1 — Núcleo tipado y contenido | S9–S15 | DRM-015, E2 (020–023, 025), DRM-100 | Personajes/puzzles en archivos; saves robustos. |
-| F2 — Editor mínimo + lenguaje | S16–S24 | DRM-031, 033, 034, 101–104, 039 | El guionista escribe una escena con autocompletado y errores en vivo. |
-| F3 — Puesta en escena | S25–S35 | DRM-016, E4 (050–058), 036–038 | Escena de prueba con CG, máscara, cámara, lluvia y texto rojo. |
-| F4 — Puzzles Layton | S36–S45 | E5 (070–078, 081), DRM-017 | 4 tipos de puzzle con pistas y puntaje. |
-| F5 — Finales + preview | S46–S49 | DRM-090, 091, 105, 110, 018, 019 | Dos finales según el puntaje; jugar desde cualquier línea. |
-| F6 — Vertical slice | S50–S54 | E9 | **MVP: empieza la novela real.** |
-| Post-MVP | — | Should restantes (040, 059, 060, 080, 092, 106–108, 111, 112, 024, 041) | Versión 1.0 publicable. |
+| F2 — Editor de bloques + lenguaje | S16–S28 | DRM-018, 031, 033, 034, 101–104, 109, 113–116, 039 | El guionista escribe una escena en el modo Escritura, con bloques, desplegables y errores en vivo, sin ver la sintaxis. |
+| F3 — Puesta en escena | S29–S39 | DRM-016, E4 (050–058), 036–038 | Escena de prueba con CG, máscara, cámara, lluvia y texto rojo. |
+| F4 — Puzzles Layton | S40–S49 | E5 (070–078, 081), DRM-017 | 4 tipos de puzzle con pistas y puntaje. |
+| F5 — Finales + preview | S50–S52 | DRM-090, 091, 105, 110, 019 | Dos finales según el puntaje; jugar desde cualquier línea. |
+| F6 — Vertical slice | S53–S57 | E9 | **MVP: empieza la novela real.** |
+| Post-MVP | — | Should restantes (040, 059, 060, 080, 092, 106–108, 111, 112, 117, 024, 041) | Versión 1.0 publicable. |
+
+DRM-018 (migrar `/dev` a TS) pasa de F5 a F2: el editor de bloques se construye sobre `/dev`, así que conviene tiparlo antes.
