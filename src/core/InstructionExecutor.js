@@ -197,12 +197,7 @@ export class InstructionExecutor {
      */
     async restoreSprites(savedSprites) {
         for (const [slot, { actorId, path }] of Object.entries(savedSprites)) {
-            if (!this.#loadedCharacters.has(actorId)) {
-                const characterData = await this.#db.characters.get(actorId);
-                if (characterData) {
-                    this.#loadedCharacters.set(actorId, new Character(characterData));
-                }
-            }
+            await this.#getOrLoadCharacter(actorId);
             this.#occupiedSlots[slot] = actorId;
             await this.#renderer.renderSprite(actorId, path, slot, 'none');
         }
@@ -367,24 +362,39 @@ export class InstructionExecutor {
     /** @param {string[]} characterIds */
     async #loadCharactersIntoMemory(characterIds) {
         for (const characterId of characterIds) {
-            if (this.#loadedCharacters.has(characterId)) continue;
-            const characterData = await this.#db.characters.get(characterId);
-            if (characterData) {
-                this.#loadedCharacters.set(characterId, new Character(characterData));
-                console.log(`[Executor] Personaje "${characterId}" cargado.`);
-            } else {
-                console.error(`[Executor] Personaje "${characterId}" no encontrado en DB.`);
-            }
+            await this.#getOrLoadCharacter(characterId);
         }
+    }
+
+    /**
+     * Devuelve el personaje, cargándolo de la DB si todavía no está en memoria.
+     *
+     * Los personajes cargados con `pawn` no se guardan en el save: al cargar
+     * una partida solo se restauran los que estaban en pantalla. Por eso
+     * `show` y los diálogos cargan bajo demanda a cualquier otro personaje.
+     *
+     * @param   {string} characterId
+     * @returns {Promise<Character|null>} null si no existe en la DB
+     */
+    async #getOrLoadCharacter(characterId) {
+        const loaded = this.#loadedCharacters.get(characterId);
+        if (loaded) return loaded;
+
+        const characterData = await this.#db.characters.get(characterId);
+        if (!characterData) {
+            console.error(`[Executor] Personaje "${characterId}" no encontrado en DB.`);
+            return null;
+        }
+        const character = new Character(characterData);
+        this.#loadedCharacters.set(characterId, character);
+        console.log(`[Executor] Personaje "${characterId}" cargado.`);
+        return character;
     }
 
     /** @param {InstructionOf<'SPRITE_SHOW'>} instruction */
     async #showCharacterSprite(instruction) {
-        const character = this.#loadedCharacters.get(instruction.actor);
-        if (!character) {
-            console.error(`[Executor] SPRITE_SHOW: "${instruction.actor}" no está cargado.`);
-            return;
-        }
+        const character = await this.#getOrLoadCharacter(instruction.actor);
+        if (!character) return;
 
         const spritePath = buildAssetUrl(character.getSprite(instruction.pose));
 
@@ -424,7 +434,7 @@ export class InstructionExecutor {
 
     /** @param {InstructionOf<'DIALOGUE'>} instruction */
     async #renderDialogueLine(instruction) {
-        const character = this.#loadedCharacters.get(instruction.actor);
+        const character = await this.#getOrLoadCharacter(instruction.actor);
 
         if (this.#lastRenderedTextMode === 'narrate') {
             await this.#renderer.modeTransition(false);
