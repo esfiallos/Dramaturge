@@ -1,60 +1,86 @@
-// src/core/parser/Parser.js
+// src/core/parser/Parser.ts
 
-import { KDN_GRAMMAR } from './Grammar.js';
+import { KDN_GRAMMAR } from './Grammar.ts';
+import type {
+    ComparisonOp,
+    CondJumpInstruction,
+    Instruction,
+    JumpInstruction,
+    MatchedInstruction,
+} from './Instruction.ts';
 
-// ─── Typedefs ─────────────────────────────────────────────────────────────────
+export type * from './Instruction.ts';
 
-/**
- * @typedef {Object} ParseRule
- * @property {RegExp}                               regex
- * @property {string}                               type
- * @property {(groups: Record<string,string>) => Record<string,*>} [transform]
- */
-
-/**
- * Instrucción producida por el parser. Los campos extra dependen del tipo
- * (grupos con nombre de la gramática o resultado de `transform`).
- * Se tipará como unión discriminada en DRM-012.
- *
- * @typedef {{ type: string, line: number, raw?: string, targetIndex?: number, [field: string]: any }} RawInstruction
- */
-
-/** @typedef {RawInstruction} ParsedInstruction */
+// ─── Tipos internos ───────────────────────────────────────────────────────────
 
 /**
- * @typedef {Object} ConditionalFrame
- * @property {number}  jumpIdx  - Índice en `out` del COND_JUMP o JUMP pendiente
- * @property {boolean} hasElse  - Si ya se procesó un ELSE para este bloque
+ * Grupos con nombre de un match. Los grupos opcionales que no participan
+ * del match llegan como `undefined`.
  */
+type Groups = Record<string, string | undefined>;
+
+type RuleType = Exclude<MatchedInstruction['type'], 'UNKNOWN'>;
+type MatchedOf<T extends RuleType> = Extract<MatchedInstruction, { type: T }>;
+type FieldsOf<T extends RuleType> = Omit<MatchedOf<T>, 'type' | 'line'>;
+
+interface ParseRule {
+    type: RuleType;
+    regex: RegExp;
+    build: (groups: Groups, line: number) => MatchedInstruction;
+}
+
+/** Bloque `if` abierto durante la compilación: el salto que falta resolver. */
+interface ConditionalFrame {
+    pendingJump: CondJumpInstruction | JumpInstruction;
+    hasElse: boolean;
+}
+
+/** Línea lógica: una o varias líneas físicas unidas por un texto multilínea. */
+interface LogicalLine {
+    text: string;
+    lineIndex: number;
+    isUnterminated: boolean;
+}
+
+/**
+ * Crea una regla de parseo tipada: `fields` debe devolver exactamente
+ * los campos de la instrucción de tipo `type`.
+ */
+function rule<T extends RuleType>(
+    type: T,
+    regex: RegExp,
+    fields: (groups: Groups) => FieldsOf<T>,
+): ParseRule {
+    return {
+        type,
+        regex,
+        build: (groups, line) => ({ type, ...fields(groups), line }) as unknown as MatchedOf<T>,
+    };
+}
+
+/** Regla de una instrucción sin campos (`else`, `endif`). */
+function marker<T extends 'ELSE' | 'ENDIF'>(type: T, regex: RegExp): ParseRule {
+    return { type, regex, build: (_groups, line) => ({ type, line }) };
+}
 
 // ─── Texto entre comillas ─────────────────────────────────────────────────────
 
 /** Grupos de la gramática que contienen texto entre comillas. */
 const QUOTED_TEXT_GROUPS = ['text', 'passText', 'failText', 'title'];
 
-/** Tipos que abren un bloque `if` y se compilan a COND_JUMP. */
-const CONDITION_TYPES = new Set(['IF_FLAG', 'IF_SCORE', 'IF_INVENTORY']);
-
-/**
- * ¿Queda una comilla abierta? Cuenta las comillas no escapadas.
- * @param   {string}  line
- * @returns {boolean}
- */
-function hasOpenQuote(line) {
+/** ¿Queda una comilla abierta? Cuenta las comillas no escapadas. */
+function hasOpenQuote(line: string): boolean {
     const unescapedQuotes = (line.match(/\\.|"/g) ?? []).filter(token => token === '"');
     return unescapedQuotes.length % 2 === 1;
 }
 
-/**
- * Convierte `\"` en `"` y `\\` en `\` dentro de los grupos de texto.
- * @param   {Record<string, string>} groups
- * @returns {Record<string, string>}
- */
-function unescapeTextGroups(groups) {
+/** Convierte `\"` en `"` y `\\` en `\` dentro de los grupos de texto. */
+function unescapeTextGroups(groups: Groups): Groups {
     const result = { ...groups };
     for (const key of QUOTED_TEXT_GROUPS) {
-        if (typeof result[key] === 'string') {
-            result[key] = result[key].replace(/\\(["\\])/g, '$1');
+        const value = result[key];
+        if (typeof value === 'string') {
+            result[key] = value.replace(/\\(["\\])/g, '$1');
         }
     }
     return result;
@@ -69,52 +95,64 @@ function unescapeTextGroups(groups) {
  * - INVENTORY_ADD y INVENTORY_REMOVE antes que SET_FLAG (ambas empiezan con `set`)
  * - NARRATE antes que DIALOGUE (distintos prefijos, no colisionan)
  *
- * Para añadir una instrucción nueva: añadir una entrada aquí y el case en Engine.js.
- *
- * @type {ParseRule[]}
+ * Los campos se listan en el mismo orden que los grupos del regex.
  */
-const PARSE_RULES = [
+const PARSE_RULES: ParseRule[] = [
 
     // ── Personajes ─────────────────────────────────────────────────────────
-    {
-        regex:     KDN_GRAMMAR.PAWN_INSTANTIATE,
-        type:      'PAWN_LOAD',
-        transform: (groups) => ({ names: groups.names.split(',').map(name => name.trim()) }),
-    },
-    { regex: KDN_GRAMMAR.SHOW, type: 'SPRITE_SHOW' },
-    { regex: KDN_GRAMMAR.HIDE, type: 'SPRITE_HIDE' },
+    rule('PAWN_LOAD', KDN_GRAMMAR.PAWN_INSTANTIATE, g => ({
+        names: g.names.split(',').map(name => name.trim()),
+    })),
+    rule('SPRITE_SHOW', KDN_GRAMMAR.SHOW, g => ({
+        actor: g.actor, pose: g.pose, slot: g.slot, effect: g.effect,
+    })),
+    rule('SPRITE_HIDE', KDN_GRAMMAR.HIDE, g => ({ actor: g.actor, effect: g.effect })),
 
     // ── Diálogo y narración ────────────────────────────────────────────────
-    { regex: KDN_GRAMMAR.DIALOGUE, type: 'DIALOGUE' },
-    { regex: KDN_GRAMMAR.NARRATE,  type: 'NARRATE'  },
+    rule('DIALOGUE', KDN_GRAMMAR.DIALOGUE, g => ({
+        actor: g.actor, pose: g.pose, text: g.text, vo: g.vo,
+    })),
+    rule('NARRATE', KDN_GRAMMAR.NARRATE, g => ({ text: g.text })),
 
     // ── Escena y audio ─────────────────────────────────────────────────────
-    { regex: KDN_GRAMMAR.BG_COMMAND,    type: 'BG_CHANGE' },
-    { regex: KDN_GRAMMAR.AUDIO_COMMAND, type: 'AUDIO'     },
+    rule('BG_CHANGE', KDN_GRAMMAR.BG_COMMAND, g => ({
+        target: g.target, effect: g.effect, time: g.time,
+    })),
+    rule('AUDIO', KDN_GRAMMAR.AUDIO_COMMAND, g => ({
+        audioType: g.audioType as 'bgm' | 'se', action: g.action, param: g.param, vol: g.vol,
+    })),
 
     // ── Control de flujo ───────────────────────────────────────────────────
-    { regex: KDN_GRAMMAR.WAIT,   type: 'WAIT'   },
-    { regex: KDN_GRAMMAR.PUZZLE, type: 'PUZZLE' },
-    { regex: KDN_GRAMMAR.GOTO,   type: 'GOTO'   },
+    rule('WAIT', KDN_GRAMMAR.WAIT, g => ({ duration: g.duration })),
+    rule('PUZZLE', KDN_GRAMMAR.PUZZLE, g => ({
+        puzzleId: g.puzzleId, passText: g.passText, failText: g.failText,
+    })),
+    rule('GOTO', KDN_GRAMMAR.GOTO, g => ({
+        target: g.target, fadeColor: g.fadeColor as 'black' | 'white' | undefined,
+    })),
 
     // ── Efectos de pantalla ────────────────────────────────────────────────
-    { regex: KDN_GRAMMAR.FX_SHAKE,    type: 'FX_SHAKE'    },
-    { regex: KDN_GRAMMAR.FX_FLASH,    type: 'FX_FLASH'    },
-    { regex: KDN_GRAMMAR.FX_VIGNETTE, type: 'FX_VIGNETTE' },
+    rule('FX_SHAKE', KDN_GRAMMAR.FX_SHAKE, g => ({ duration: g.duration })),
+    rule('FX_FLASH', KDN_GRAMMAR.FX_FLASH, g => ({
+        color: g.color as 'white' | 'black', duration: g.duration,
+    })),
+    rule('FX_VIGNETTE', KDN_GRAMMAR.FX_VIGNETTE, g => ({ state: g.state as 'on' | 'off' })),
 
     // ── Estado — más específico primero dentro del grupo `set` ────────────
-    { regex: KDN_GRAMMAR.INVENTORY_ADD,    type: 'INVENTORY_ADD'    },
-    { regex: KDN_GRAMMAR.INVENTORY_REMOVE, type: 'INVENTORY_REMOVE' },
-    { regex: KDN_GRAMMAR.SET_FLAG,         type: 'SET_FLAG'         },
-    { regex: KDN_GRAMMAR.UNLOCK,           type: 'UNLOCK'           },
+    rule('INVENTORY_ADD',    KDN_GRAMMAR.INVENTORY_ADD,    g => ({ item: g.item })),
+    rule('INVENTORY_REMOVE', KDN_GRAMMAR.INVENTORY_REMOVE, g => ({ item: g.item })),
+    rule('SET_FLAG',         KDN_GRAMMAR.SET_FLAG,         g => ({ key: g.key, value: g.value })),
+    rule('UNLOCK',           KDN_GRAMMAR.UNLOCK,           g => ({ cgId: g.cgId, title: g.title })),
 
     // ── Condicionales — compilados a saltos en el segundo pase ────────────
-    // (los tipos de condición también deben estar en CONDITION_TYPES)
-    { regex: KDN_GRAMMAR.IF_FLAG,      type: 'IF_FLAG'      },
-    { regex: KDN_GRAMMAR.IF_SCORE,     type: 'IF_SCORE'     },
-    { regex: KDN_GRAMMAR.IF_INVENTORY, type: 'IF_INVENTORY' },
-    { regex: KDN_GRAMMAR.ELSE,         type: 'ELSE'         },
-    { regex: KDN_GRAMMAR.ENDIF,        type: 'ENDIF'        },
+    // (un tipo de condición nuevo también va en Condition y en #compileConditionalBlocks)
+    rule('IF_FLAG', KDN_GRAMMAR.IF_FLAG, g => ({
+        key: g.key, op: g.op as ComparisonOp, value: g.value,
+    })),
+    rule('IF_SCORE', KDN_GRAMMAR.IF_SCORE, g => ({ op: g.op as ComparisonOp, value: g.value })),
+    rule('IF_INVENTORY', KDN_GRAMMAR.IF_INVENTORY, g => ({ item: g.item })),
+    marker('ELSE',  KDN_GRAMMAR.ELSE),
+    marker('ENDIF', KDN_GRAMMAR.ENDIF),
 ];
 
 // ─── KParser ──────────────────────────────────────────────────────────────────
@@ -129,8 +167,8 @@ const PARSE_RULES = [
  *      instrucciones de salto (`COND_JUMP` / `JUMP`) con índices absolutos.
  *      El Engine ejecuta saltos directamente sin conocer la estructura de bloques.
  *
- * Para añadir una instrucción nueva: solo tocar `Grammar.js`, `PARSE_RULES` y `Engine.js`.
- * Este método `parse()` nunca necesita modificarse.
+ * Para añadir una instrucción nueva: `Instruction.ts`, `Grammar.ts`,
+ * `PARSE_RULES` y el handler del executor. `parse()` nunca necesita modificarse.
  *
  * @example
  * const parser = new KParser();
@@ -143,15 +181,14 @@ export class KParser {
      * Parsea un script .dan completo y devuelve el array de instrucciones listo
      * para ser ejecutado por el Engine.
      *
-     * @param   {string}            rawScript - Contenido completo del archivo .dan
-     * @returns {RawInstruction[]}
+     * @param rawScript - Contenido completo del archivo .dan
      */
-    parse(rawScript) {
+    parse(rawScript: string): Instruction[] {
         const scriptLines = rawScript.trim().split('\n');
         console.log(`[Parser] Procesando ${scriptLines.length} líneas...`);
 
-        const rawInstructions    = this.#matchAllLines(scriptLines);
-        const compiledInstructions = this.#compileConditionalBlocks(rawInstructions);
+        const matchedInstructions  = this.#matchAllLines(scriptLines);
+        const compiledInstructions = this.#compileConditionalBlocks(matchedInstructions);
 
         console.log('[Parser] Árbol generado:', compiledInstructions);
         return compiledInstructions;
@@ -161,12 +198,8 @@ export class KParser {
     // PASE 1 — Match de líneas
     // ─────────────────────────────────────────────────────────────────────────
 
-    /**
-     * @param   {string[]}          lines
-     * @returns {RawInstruction[]}
-     */
-    #matchAllLines(lines) {
-        const instructions = [];
+    #matchAllLines(lines: string[]): MatchedInstruction[] {
+        const instructions: MatchedInstruction[] = [];
 
         for (const { text, lineIndex, isUnterminated } of this.#joinLogicalLines(lines)) {
             if (isUnterminated) {
@@ -193,14 +226,10 @@ export class KParser {
      * siguientes; las líneas se unen con un espacio. Mientras hay comillas
      * abiertas, una línea que empieza con `#` es texto, no comentario.
      * La línea lógica conserva el índice de la línea donde empieza.
-     *
-     * @param   {string[]} lines
-     * @returns {{ text: string, lineIndex: number, isUnterminated: boolean }[]}
      */
-    #joinLogicalLines(lines) {
-        const logicalLines = [];
-        /** @type {{ parts: string[], lineIndex: number } | null} */
-        let open = null;
+    #joinLogicalLines(lines: string[]): LogicalLine[] {
+        const logicalLines: LogicalLine[] = [];
+        let open: { parts: string[]; lineIndex: number } | null = null;
 
         lines.forEach((rawLine, lineIndex) => {
             const trimmedLine = rawLine.trim();
@@ -232,22 +261,12 @@ export class KParser {
     /**
      * Compara una línea contra todas las reglas en orden.
      * Devuelve la primera que coincida, o tipo UNKNOWN si ninguna aplica.
-     *
-     * @param   {string}          trimmedLine
-     * @param   {number}          lineIndex
-     * @returns {RawInstruction}
      */
-    #matchSingleLine(trimmedLine, lineIndex) {
-        for (const rule of PARSE_RULES) {
-            const match = trimmedLine.match(rule.regex);
+    #matchSingleLine(trimmedLine: string, lineIndex: number): MatchedInstruction {
+        for (const parseRule of PARSE_RULES) {
+            const match = trimmedLine.match(parseRule.regex);
             if (!match) continue;
-
-            const groups        = unescapeTextGroups(match.groups ?? {});
-            const extractedData = rule.transform
-                ? rule.transform(groups)
-                : { ...groups };
-
-            return { type: rule.type, ...extractedData, line: lineIndex };
+            return parseRule.build(unescapeTextGroups(match.groups ?? {}), lineIndex);
         }
 
         return { type: 'UNKNOWN', raw: trimmedLine, line: lineIndex };
@@ -262,34 +281,31 @@ export class KParser {
      * con índices absolutos precalculados.
      *
      * Resultado para un bloque `if/else/endif`:
-     *   IF_FLAG   → COND_JUMP { targetIndex: índice del JUMP+1 }
+     *   IF_*      → COND_JUMP { targetIndex: índice del JUMP+1 }
      *   ...cuerpo del if...
      *   ELSE      → JUMP      { targetIndex: índice tras ENDIF }
      *   ...cuerpo del else...
      *   ENDIF     → (eliminado)
      *
      * Resultado para un bloque `if/endif` sin else:
-     *   IF_FLAG   → COND_JUMP { targetIndex: índice tras ENDIF }
+     *   IF_*      → COND_JUMP { targetIndex: índice tras ENDIF }
      *   ...cuerpo...
      *   ENDIF     → (eliminado)
-     *
-     * @param   {RawInstruction[]} rawInstructions
-     * @returns {RawInstruction[]}
      */
-    #compileConditionalBlocks(rawInstructions) {
-        const compiledOutput       = [];
-        const pendingJumpsStack    = []; // @type {ConditionalFrame[]}
+    #compileConditionalBlocks(matchedInstructions: MatchedInstruction[]): Instruction[] {
+        const compiledOutput: Instruction[]          = [];
+        const pendingJumpsStack: ConditionalFrame[] = [];
 
-        for (const instruction of rawInstructions) {
+        for (const instruction of matchedInstructions) {
 
-            if (CONDITION_TYPES.has(instruction.type)) {
-                const conditionalJump = {
+            if (instruction.type === 'IF_FLAG' || instruction.type === 'IF_SCORE' || instruction.type === 'IF_INVENTORY') {
+                const conditionalJump: CondJumpInstruction = {
                     type:        'COND_JUMP',
                     condition:   instruction,
                     targetIndex: -1, // se rellena al encontrar ELSE o ENDIF
                     line:        instruction.line,
                 };
-                pendingJumpsStack.push({ jumpIdx: compiledOutput.length, hasElse: false });
+                pendingJumpsStack.push({ pendingJump: conditionalJump, hasElse: false });
                 compiledOutput.push(conditionalJump);
 
             } else if (instruction.type === 'ELSE') {
@@ -299,15 +315,15 @@ export class KParser {
                     continue;
                 }
 
-                const unconditionalJump = {
+                const unconditionalJump: JumpInstruction = {
                     type:        'JUMP',
                     targetIndex: -1, // se rellena al encontrar ENDIF
                     line:        instruction.line,
                 };
 
                 // El COND_JUMP del IF apunta al índice siguiente al JUMP del ELSE
-                compiledOutput[currentFrame.jumpIdx].targetIndex = compiledOutput.length + 1;
-                currentFrame.jumpIdx = compiledOutput.length;
+                currentFrame.pendingJump.targetIndex = compiledOutput.length + 1;
+                currentFrame.pendingJump = unconditionalJump;
                 currentFrame.hasElse = true;
                 compiledOutput.push(unconditionalJump);
 
@@ -319,7 +335,7 @@ export class KParser {
                 }
 
                 // El último jump pendiente apunta al índice actual (tras el ENDIF)
-                compiledOutput[currentFrame.jumpIdx].targetIndex = compiledOutput.length;
+                currentFrame.pendingJump.targetIndex = compiledOutput.length;
                 // ENDIF no emite instrucción — se elimina del output
 
             } else {

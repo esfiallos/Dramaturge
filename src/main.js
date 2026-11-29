@@ -4,7 +4,7 @@
 import { db }                from './core/database/db.js';
 import { seedProductionDB }  from './core/database/seed.js';
 import { Dramaturge }        from './core/Engine.js';
-import { KParser }           from './core/parser/Parser.js';
+import { KParser }           from './core/parser/Parser.ts';
 import { Renderer }          from './modules/Renderer.js';
 import { AudioManager }      from './modules/Audio.js';
 import { GameState }         from './core/State.ts';

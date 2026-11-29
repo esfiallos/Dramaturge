@@ -91,8 +91,9 @@ Node.js 20.19+ o 22.12+ (requisito de Vite 7). Sin otras dependencias de sistema
 | `src/core/SaveManager.js` | `SaveManager` | Lectura/escritura a Dexie · export/import JSON |
 | `src/core/SceneManager.js` | `SceneManager` | Fetch de `.dan` · caché de instrucciones · goto vs continuar |
 | `src/core/models/Character.ts` | `Character` | Modelo de actor cargado en memoria |
-| `src/core/parser/Grammar.js` | — | Regex nombrados por tipo de instrucción Koedan |
-| `src/core/parser/Parser.js` | `Parser` | Table-Driven · 2 pases: match + `resolveBlocks` (if/else/endif → COND_JUMP/JUMP) |
+| `src/core/parser/Instruction.ts` | — | Tipos de las instrucciones: unión discriminada `Instruction` + `InstructionHandlers` |
+| `src/core/parser/Grammar.ts` | — | Regex nombrados por tipo de instrucción Koedan |
+| `src/core/parser/Parser.ts` | `KParser` | Table-Driven · 2 pases: match + `resolveBlocks` (if/else/endif → COND_JUMP/JUMP) |
 | `src/core/database/db.js` | `db` | Schema Dexie v3 · tablas: characters · puzzles · saves · gallery |
 | `src/core/database/seed.js` | — | Bootstrap de DB vacía · corre una vez · generado desde `/dev/characters.html` |
 | `src/modules/Renderer.js` | `Renderer` | PixiJS v8 · sprites · fondos · typewriter · letterbox 16:9 · resize |
@@ -160,7 +161,7 @@ Node.js 20.19+ o 22.12+ (requisito de Vite 7). Sin otras dependencias de sistema
 │   │   ├── Engine.js · InstructionExecutor.js · State.ts
 │   │   ├── SaveManager.js · SceneManager.js
 │   │   ├── models/Character.ts
-│   │   ├── parser/Grammar.js · Parser.js
+│   │   ├── parser/Instruction.ts · Grammar.ts · Parser.ts
 │   │   └── database/db.js · seed.js
 │   └── modules/
 │       ├── Renderer.js · Audio.js · PuzzleSystem.js · MenuSystem.js

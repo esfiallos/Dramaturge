@@ -25,7 +25,7 @@ export class SceneManager {
     /** @type {import('./Engine.js').Dramaturge} */
     #engine;
 
-    /** @type {import('./parser/Parser.js').KParser} */
+    /** @type {import('./parser/Parser.ts').KParser} */
     #parser;
 
     /** @type {string} */
@@ -40,7 +40,7 @@ export class SceneManager {
 
     /**
      * @param {import('./Engine.js').Dramaturge}      engine
-     * @param {import('./parser/Parser.js').KParser}  parser
+     * @param {import('./parser/Parser.ts').KParser}  parser
      * @param {string} [scriptsBasePath]
      */
     constructor(engine, parser, scriptsBasePath = `${import.meta.env.BASE_URL}scripts/`) {

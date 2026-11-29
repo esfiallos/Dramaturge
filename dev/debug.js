@@ -190,7 +190,7 @@ const savedScript = localStorage.getItem('dan_script');
 if (savedScript) {
     import('./editor.js').catch(() => {});
     // Solo parsear sin ejecutar para preview
-    import('../src/core/parser/Parser.js').then(({ KParser }) => {
+    import('../src/core/parser/Parser.ts').then(({ KParser }) => {
         try {
             const parser = new KParser();
             allInstructions = parser.parse(savedScript);

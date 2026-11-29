@@ -58,37 +58,48 @@ La DB se puebla automáticamente en el primer arranque desde `seed.js`.
 
 ## Añadir una instrucción al lenguaje Koedan
 
-Siempre son exactamente **tres archivos**, en este orden:
+Siempre son exactamente **cuatro archivos**, en este orden:
 
 ```
-src/core/parser/Grammar.js        ← regex con named groups (?<nombre>)
-src/core/parser/Parser.js         ← entrada en PARSE_RULES
-src/core/InstructionExecutor.js   ← entrada en #buildHandlerMap() + método privado
+src/core/parser/Instruction.ts    ← interfaz de la instrucción + añadirla a la unión
+src/core/parser/Grammar.ts        ← regex con named groups (?<nombre>)
+src/core/parser/Parser.ts         ← regla en PARSE_RULES
+src/core/InstructionExecutor.js   ← handler en #handlers + método privado
 ```
 
-Ejemplo completo para una instrucción hipotética `fx_rain`:
+Si falta el handler, `npm run typecheck` falla: `#handlers` está tipado con
+`InstructionHandlers`, que exige uno por cada tipo de la unión.
 
-**Grammar.js:**
-```js
+Ejemplo completo para una instrucción hipotética `fx rain`:
+
+**Instruction.ts:**
+```ts
+/** `fx rain heavy 2s` */
+export interface FxRainInstruction extends Base<'FX_RAIN'> {
+    intensity: 'light' | 'heavy';
+    duration?: string;
+}
+// …y añadir `| FxRainInstruction` a ExecutableInstruction
+```
+
+**Grammar.ts:**
+```ts
 FX_RAIN: /^fx\s+rain\s+(?<intensity>light|heavy)(?:\s+(?<duration>\d+(?:\.\d+)?(?:s|ms)))?/,
 ```
 
-**Parser.js:**
-```js
-{ regex: KDN_GRAMMAR.FX_RAIN, type: 'FX_RAIN' },
+**Parser.ts** (los campos en el mismo orden que los grupos del regex):
+```ts
+rule('FX_RAIN', KDN_GRAMMAR.FX_RAIN, g => ({
+    intensity: g.intensity as 'light' | 'heavy', duration: g.duration,
+})),
 ```
 
-**InstructionExecutor.js — en `#buildHandlerMap()`:**
+**InstructionExecutor.js — en `#handlers`:**
 ```js
-['FX_RAIN', (i) => this.#handleFxRain(i)],
-```
-
-**InstructionExecutor.js — método privado:**
-```js
-async #handleFxRain(instruction) {
-    await this.#renderer.fxRain(instruction.intensity, parseDurationMs(instruction.duration));
+FX_RAIN: async (instruction) => {
+    await this.#renderer.fxRain(instruction.intensity, instruction.duration);
     await this.#hooks.advance();
-}
+},
 ```
 
 Si la instrucción cambia el lenguaje → actualizar `docs/KOEDAN.md` en el mismo PR.
@@ -97,8 +108,8 @@ Si la instrucción cambia el lenguaje → actualizar `docs/KOEDAN.md` en el mism
 
 ## La regla más importante del executor
 
-Cada `case` de `InstructionExecutor.dispatch()` debe terminar de **exactamente
-una** de estas formas:
+Cada handler de `InstructionExecutor` (el mapa `#handlers`) debe terminar de
+**exactamente una** de estas formas:
 
 ```js
 await this.#hooks.advance();        // ejecutar la instrucción siguiente
@@ -213,7 +224,7 @@ de `Renderer.js`. Usar esas curvas — no definir nuevas inline.
 |---|---|---|
 | Clases | `PascalCase` | `AudioManager`, `InstructionExecutor` |
 | Campos privados | `#camelCase` | `#db`, `#handlers`, `#twRafId` |
-| Métodos privados | `#camelCase` | `#advance()`, `#buildHandlerMap()` |
+| Métodos privados | `#camelCase` | `#advance()`, `#evaluateCondition()` |
 | Constantes de módulo | `UPPER_SNAKE` | `FADE_MS`, `EASING`, `SLOT_X` |
 | Tipos de instrucción Koedan | `UPPER_SNAKE` | `SPRITE_SHOW`, `BG_CHANGE` |
 

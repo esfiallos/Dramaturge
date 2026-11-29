@@ -29,7 +29,7 @@
 
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { Dramaturge }          from '../src/core/Engine.js';
-import { KParser }             from '../src/core/parser/Parser.js';
+import { KParser }             from '../src/core/parser/Parser.ts';
 import { GameState }           from '../src/core/State.ts';
 
 // ─────────────────────────────────────────────────────────────────────────────

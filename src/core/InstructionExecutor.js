@@ -12,11 +12,24 @@
 //   llamar de vuelta en el engine (bloquear, avanzar, notificar fin de texto).
 //
 // PARA AÑADIR UNA INSTRUCCIÓN NUEVA:
-//   1. Grammar.js  — regex con named groups
-//   2. Parser.js   — entrada en PARSE_RULES
-//   3. Aquí        — case en dispatch() + método privado #handleNueva()
+//   1. parser/Instruction.ts — interfaz de la instrucción
+//   2. parser/Grammar.ts     — regex con named groups
+//   3. parser/Parser.ts      — entrada en PARSE_RULES
+//   4. Aquí                  — handler en #handlers (si falta, no compila)
 
 import { Character } from './models/Character.ts';
+
+/** @typedef {import('./parser/Instruction.ts').Instruction} Instruction */
+/** @typedef {import('./parser/Instruction.ts').Condition} Condition */
+/**
+ * @template R
+ * @typedef {import('./parser/Instruction.ts').InstructionHandlers<R>} InstructionHandlers
+ */
+/**
+ * @template {Instruction['type']} T
+ * @typedef {import('./parser/Instruction.ts').InstructionOf<T>} InstructionOf
+ */
+/** @typedef {{ jump: number } | null} DispatchResult */
 
 // ─── Utilidades de módulo ─────────────────────────────────────────────────────
 
@@ -198,160 +211,153 @@ export class InstructionExecutor {
     // ── Despachador ────────────────────────────────────────────────────────
 
     /**
-     * Ejecuta una instrucción Koedan.
+     * Un handler por tipo de instrucción. El tipo `InstructionHandlers` exige
+     * que estén todos: si se añade un tipo a `Instruction.ts` y falta su
+     * handler aquí, el typecheck falla.
      *
-     * Cada case es responsable de llamar `this.#hooks.advance()` para encadenar
-     * la instrucción siguiente, o `this.#hooks.setBlocked(true)` para esperar
-     * input del jugador.
+     * Cada handler es responsable de llamar `this.#hooks.advance()` para
+     * encadenar la instrucción siguiente, o `this.#hooks.setBlocked(true)`
+     * para esperar input del jugador. Puede devolver `{ jump }` para que el
+     * Engine salte a otro índice.
      *
      * Regla invariable: nunca llamar Engine.next() desde aquí —
      * siempre `this.#hooks.advance()` para evitar romper el re-entrancy guard.
      *
-     * @param {import('./parser/Parser.js').ParsedInstruction} instruction
+     * @type {InstructionHandlers<Promise<DispatchResult | void>>}
      */
-    async dispatch(instruction) {
-        switch (instruction.type) {
+    #handlers = {
 
-            // ── Personajes ─────────────────────────────────────────────────
+        // ── Personajes ─────────────────────────────────────────────────────
 
-            case 'PAWN_LOAD': {
-                await this.#loadCharactersIntoMemory(instruction.names);
-                await this.#hooks.advance();
-                break;
-            }
+        PAWN_LOAD: async (instruction) => {
+            await this.#loadCharactersIntoMemory(instruction.names);
+            await this.#hooks.advance();
+        },
 
-            case 'SPRITE_SHOW': {
-                await this.#showCharacterSprite(instruction);
-                await this.#hooks.advance();
-                break;
-            }
+        SPRITE_SHOW: async (instruction) => {
+            await this.#showCharacterSprite(instruction);
+            await this.#hooks.advance();
+        },
 
-            case 'SPRITE_HIDE': {
-                await this.#hideCharacterSprite(instruction);
-                await this.#hooks.advance();
-                break;
-            }
+        SPRITE_HIDE: async (instruction) => {
+            await this.#hideCharacterSprite(instruction);
+            await this.#hooks.advance();
+        },
 
-            // ── Escena y audio ─────────────────────────────────────────────
+        // ── Escena y audio ─────────────────────────────────────────────────
 
-            case 'BG_CHANGE': {
-                await this.#renderer.changeBackground(
-                    instruction.target, instruction.effect, instruction.time);
-                this.#hooks.getState().visualState.bg = instruction.target;
-                await this.#hooks.advance();
-                break;
-            }
+        BG_CHANGE: async (instruction) => {
+            await this.#renderer.changeBackground(
+                instruction.target, instruction.effect, instruction.time);
+            this.#hooks.getState().visualState.bg = instruction.target;
+            await this.#hooks.advance();
+        },
 
-            case 'AUDIO': {
-                await this.#handleAudioInstruction(instruction);
-                await this.#hooks.advance();
-                break;
-            }
+        AUDIO: async (instruction) => {
+            await this.#handleAudioInstruction(instruction);
+            await this.#hooks.advance();
+        },
 
-            // ── Diálogo y narración ────────────────────────────────────────
+        // ── Diálogo y narración ────────────────────────────────────────────
 
-            case 'DIALOGUE': {
-                await this.#renderDialogueLine(instruction);
-                break;
-            }
+        DIALOGUE: (instruction) => this.#renderDialogueLine(instruction),
 
-            case 'NARRATE': {
-                await this.#renderNarrationLine(instruction);
-                break;
-            }
+        NARRATE: (instruction) => this.#renderNarrationLine(instruction),
 
-            // ── Control de flujo ───────────────────────────────────────────
+        // ── Control de flujo ───────────────────────────────────────────────
 
-            case 'WAIT': {
-                await this.#waitIfNotSkipping(instruction.duration);
-                await this.#hooks.advance();
-                break;
-            }
+        WAIT: async (instruction) => {
+            await this.#waitIfNotSkipping(instruction.duration);
+            await this.#hooks.advance();
+        },
 
-            case 'PUZZLE': {
-                await this.#openAndResolvePuzzle(instruction);
-                break;
-            }
+        PUZZLE: (instruction) => this.#openAndResolvePuzzle(instruction),
 
-            case 'GOTO': {
-                await this.#navigateToScene(instruction);
-                break;
-            }
+        GOTO: (instruction) => this.#navigateToScene(instruction),
 
-            // ── Efectos de pantalla ────────────────────────────────────────
+        // ── Efectos de pantalla ────────────────────────────────────────────
 
-            case 'FX_SHAKE': {
-                await this.#renderer.fxShake(parseDurationToMs(instruction.duration));
-                await this.#hooks.advance();
-                break;
-            }
+        FX_SHAKE: async (instruction) => {
+            await this.#renderer.fxShake(parseDurationToMs(instruction.duration));
+            await this.#hooks.advance();
+        },
 
-            case 'FX_FLASH': {
-                await this.#renderer.fxFlash(
-                    instruction.color, parseDurationToMs(instruction.duration));
-                await this.#hooks.advance();
-                break;
-            }
+        FX_FLASH: async (instruction) => {
+            await this.#renderer.fxFlash(
+                instruction.color, parseDurationToMs(instruction.duration));
+            await this.#hooks.advance();
+        },
 
-            case 'FX_VIGNETTE': {
-                this.#renderer.fxVignette(instruction.state === 'on');
-                await this.#hooks.advance();
-                break;
-            }
+        FX_VIGNETTE: async (instruction) => {
+            this.#renderer.fxVignette(instruction.state === 'on');
+            await this.#hooks.advance();
+        },
 
-            // ── Estado del juego ───────────────────────────────────────────
+        // ── Estado del juego ───────────────────────────────────────────────
 
-            case 'SET_FLAG': {
-                this.#hooks.getState().setFlag(instruction.key, instruction.value);
-                await this.#hooks.advance();
-                break;
-            }
+        SET_FLAG: async (instruction) => {
+            this.#hooks.getState().setFlag(instruction.key, instruction.value);
+            await this.#hooks.advance();
+        },
 
-            case 'INVENTORY_ADD': {
-                this.#hooks.getState().addItem(instruction.item);
-                await this.#hooks.advance();
-                break;
-            }
+        INVENTORY_ADD: async (instruction) => {
+            this.#hooks.getState().addItem(instruction.item);
+            await this.#hooks.advance();
+        },
 
-            case 'INVENTORY_REMOVE': {
-                this.#hooks.getState().removeItem(instruction.item);
-                await this.#hooks.advance();
-                break;
-            }
+        INVENTORY_REMOVE: async (instruction) => {
+            this.#hooks.getState().removeItem(instruction.item);
+            await this.#hooks.advance();
+        },
 
-            case 'UNLOCK': {
-                await this.#unlockGalleryCg(instruction);
-                await this.#hooks.advance();
-                break;
-            }
+        UNLOCK: async (instruction) => {
+            await this.#unlockGalleryCg(instruction);
+            await this.#hooks.advance();
+        },
 
-            // ── Condicionales ──────────────────────────────────────────────
+        // ── Condicionales ──────────────────────────────────────────────────
 
-            case 'COND_JUMP': {
-                // Engine ajusta currentIndex antes de llamar a dispatch,
-                // pero la evaluación de la condición vive aquí porque
-                // accede al state y al inventario.
-                const conditionPasses = this.#evaluateCondition(instruction.condition);
-                if (!conditionPasses) {
-                    // Señalizamos el salto devolviendo el targetIndex.
-                    // Engine lo aplica antes del siguiente advance.
-                    return { jump: instruction.targetIndex };
-                }
-                await this.#hooks.advance();
-                break;
-            }
-
-            case 'JUMP': {
+        COND_JUMP: async (instruction) => {
+            // Engine ajusta currentIndex antes de llamar a dispatch,
+            // pero la evaluación de la condición vive aquí porque
+            // accede al state y al inventario.
+            if (!this.#evaluateCondition(instruction.condition)) {
+                // Señalizamos el salto devolviendo el targetIndex.
+                // Engine lo aplica antes del siguiente advance.
                 return { jump: instruction.targetIndex };
             }
+            await this.#hooks.advance();
+        },
 
-            default: {
-                console.warn(`[Executor] Instrucción desconocida: "${instruction.type}". Saltando.`);
-                await this.#hooks.advance();
-            }
+        JUMP: async (instruction) => ({ jump: instruction.targetIndex }),
+
+        // ── Líneas no reconocidas ──────────────────────────────────────────
+
+        UNKNOWN: async (instruction) => {
+            console.warn(`[Executor] Línea no reconocida (línea ${instruction.line + 1}): "${instruction.raw}". Saltando.`);
+            await this.#hooks.advance();
+        },
+    };
+
+    /**
+     * Ejecuta una instrucción Koedan con su handler.
+     *
+     * @param   {Instruction} instruction
+     * @returns {Promise<DispatchResult>} — `{ jump }` si hay que saltar, o null
+     */
+    async dispatch(instruction) {
+        const handler = /** @type {((instruction: Instruction) => Promise<DispatchResult | void>) | undefined} */ (
+            this.#handlers[instruction.type]);
+
+        if (!handler) {
+            // Solo posible con datos no producidos por el parser (p. ej. un tipo inventado).
+            console.warn(`[Executor] Instrucción desconocida: "${instruction.type}". Saltando.`);
+            await this.#hooks.advance();
+            return null;
         }
 
-        return null;
+        const result = await handler(instruction);
+        return result || null;
     }
 
     // ─────────────────────────────────────────────────────────────────────────
@@ -372,7 +378,7 @@ export class InstructionExecutor {
         }
     }
 
-    /** @param {object} instruction */
+    /** @param {InstructionOf<'SPRITE_SHOW'>} instruction */
     async #showCharacterSprite(instruction) {
         const character = this.#loadedCharacters.get(instruction.actor);
         if (!character) {
@@ -394,7 +400,7 @@ export class InstructionExecutor {
         };
     }
 
-    /** @param {object} instruction */
+    /** @param {InstructionOf<'SPRITE_HIDE'>} instruction */
     async #hideCharacterSprite(instruction) {
         const occupiedSlot = this.#findSlotOccupiedByCharacter(instruction.actor);
         if (!occupiedSlot) return;
@@ -405,18 +411,18 @@ export class InstructionExecutor {
         delete this.#hooks.getState().visualState.sprites[occupiedSlot];
     }
 
-    /** @param {object} instruction */
+    /** @param {InstructionOf<'AUDIO'>} instruction */
     async #handleAudioInstruction(instruction) {
         if (instruction.audioType === 'bgm') {
-            const volume = parseFloat(instruction.vol ?? 0.5);
+            const volume = instruction.vol !== undefined ? parseFloat(instruction.vol) : 0.5;
             this.#audio.playBGM(instruction.param, volume);
             this.#hooks.getState().visualState.bgm = { track: instruction.param, vol: volume };
         } else if (instruction.audioType === 'se') {
-            this.#audio.playSE(instruction.param, parseFloat(instruction.vol ?? 0.8));
+            this.#audio.playSE(instruction.param, instruction.vol !== undefined ? parseFloat(instruction.vol) : 0.8);
         }
     }
 
-    /** @param {object} instruction */
+    /** @param {InstructionOf<'DIALOGUE'>} instruction */
     async #renderDialogueLine(instruction) {
         const character = this.#loadedCharacters.get(instruction.actor);
 
@@ -447,7 +453,7 @@ export class InstructionExecutor {
         });
     }
 
-    /** @param {object} instruction */
+    /** @param {InstructionOf<'NARRATE'>} instruction */
     async #renderNarrationLine(instruction) {
         if (this.#lastRenderedTextMode === 'dialogue') {
             await this.#renderer.modeTransition(true);
@@ -474,7 +480,7 @@ export class InstructionExecutor {
         this.#hooks.setBlocked(false);
     }
 
-    /** @param {object} instruction */
+    /** @param {InstructionOf<'PUZZLE'>} instruction */
     async #openAndResolvePuzzle(instruction) {
         this.#hooks.setBlocked(true);
 
@@ -507,7 +513,7 @@ export class InstructionExecutor {
         });
     }
 
-    /** @param {object} instruction */
+    /** @param {InstructionOf<'GOTO'>} instruction */
     async #navigateToScene(instruction) {
         const sceneLoader = this.#hooks.getSceneLoader();
         if (!sceneLoader) {
@@ -518,7 +524,7 @@ export class InstructionExecutor {
         await sceneLoader(instruction.target, instruction.fadeColor ?? null);
     }
 
-    /** @param {object} instruction */
+    /** @param {InstructionOf<'UNLOCK'>} instruction */
     async #unlockGalleryCg(instruction) {
         const alreadyUnlocked = await this.#db.gallery?.get(instruction.cgId);
         if (alreadyUnlocked) return;
@@ -538,7 +544,7 @@ export class InstructionExecutor {
     // ─────────────────────────────────────────────────────────────────────────
 
     /**
-     * @param {object} condition
+     * @param {Condition} condition
      * @returns {boolean}
      */
     #evaluateCondition(condition) {
@@ -558,7 +564,9 @@ export class InstructionExecutor {
             return this.#compare(state.score, condition.op, Number(condition.value));
         }
 
-        console.warn(`[Executor] Tipo de condición desconocido: "${condition.type}"`);
+        /** @type {never} — si se añade un tipo a Condition sin evaluarlo aquí, no compila */
+        const unhandledCondition = condition;
+        console.warn(`[Executor] Tipo de condición desconocido: "${/** @type {any} */ (unhandledCondition).type}"`);
         return false;
     }
 
