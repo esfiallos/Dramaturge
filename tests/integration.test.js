@@ -628,3 +628,80 @@ narrate "No leída."
         expect(engine.highWaterMark).toBe(1);
     });
 });
+
+// ─────────────────────────────────────────────────────────────────────────────
+// DRM-079 — Puntaje acumulado
+// ─────────────────────────────────────────────────────────────────────────────
+
+describe('DRM-079 — puntaje acumulado', () => {
+
+    it('un puzzle resuelto suma su puntaje al estado', async () => {
+        const { engine } = createTestEngine();
+        engine.puzzleResolver = vi.fn()
+            .mockResolvedValueOnce({ passed: true, score: 10 })
+            .mockResolvedValueOnce({ passed: true, score: 25 });
+
+        await runScript(engine, [
+            'puzzle P01 pass:"Bien." fail:"Mal."',
+            'puzzle P02 pass:"Bien." fail:"Mal."',
+        ].join('\n'));
+
+        expect(engine.state.score).toBe(35);
+    });
+
+    it('un puzzle fallado no suma puntos aunque el resolver los informe', async () => {
+        const { engine } = createTestEngine();
+        engine.puzzleResolver = vi.fn().mockResolvedValue({ passed: false, score: 50 });
+
+        await runScript(engine, 'puzzle P01 pass:"Bien." fail:"Mal."');
+
+        expect(engine.state.score).toBe(0);
+        expect(engine.state.getFlag('P01_result')).toBe(false);
+    });
+
+    it('un resolver que devuelve solo un booleano sigue funcionando (0 puntos)', async () => {
+        const { engine } = createTestEngine(); // mock por defecto: true
+
+        await runScript(engine, 'puzzle P01 pass:"Bien." fail:"Mal."');
+
+        expect(engine.state.getFlag('P01_result')).toBe(true);
+        expect(engine.state.score).toBe(0);
+    });
+
+    it('if score compara contra el puntaje acumulado', async () => {
+        const { engine } = createTestEngine();
+        engine.puzzleResolver = vi.fn().mockResolvedValue({ passed: true, score: 120 });
+
+        await runScript(engine, `
+puzzle P01 pass:"Bien." fail:"Mal."
+if score >= 100
+    narrate "Final bueno."
+else
+    narrate "Final normal."
+endif
+if score < 50
+    narrate "No debería verse."
+endif
+        `.trim());
+
+        expect(engine.backlog.some(e => e.text === 'Final bueno.')).toBe(true);
+        expect(engine.backlog.some(e => e.text === 'Final normal.')).toBe(false);
+        expect(engine.backlog.some(e => e.text === 'No debería verse.')).toBe(false);
+    });
+
+    it('el puntaje se guarda en el snapshot, sobrevive a fromJSON y se reinicia con reset', () => {
+        const state = new GameState();
+        state.addScore(40);
+
+        const restored = GameState.fromJSON(JSON.parse(JSON.stringify(state.toJSON())));
+        expect(restored.score).toBe(40);
+
+        restored.reset();
+        expect(restored.score).toBe(0);
+    });
+
+    it('un save anterior a DRM-079 carga con puntaje 0', () => {
+        const oldSave = { currentFile: 'cap01/scene_01.dan', currentIndex: 3, flags: {} };
+        expect(GameState.fromJSON(oldSave).score).toBe(0);
+    });
+});

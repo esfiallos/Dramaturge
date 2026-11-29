@@ -16,6 +16,7 @@
 //     type:         'MULTIPLE_CHOICE' | 'FREE_TEXT' | 'INVENTORY',
 //     title:        string,   — título visible al jugador
 //     description:  string,   — enunciado del puzzle
+//     score?:       number,   — puntos que suma al resolverlo (opcional, 0 por defecto)
 //
 //     // Solo MULTIPLE_CHOICE:
 //     options:      string[], — lista de opciones
@@ -57,20 +58,30 @@ export class PuzzleSystem {
     // ─────────────────────────────────────────────────────────────────────────
 
     /**
-     * Abre el puzzle y devuelve una Promise que resuelve con true (pass) o false (fail).
+     * Abre el puzzle y resuelve con `{ passed, score }`.
+     * `score` son los puntos del campo `score` del puzzle si se resolvió, o 0.
      * Esta función es la que se inyecta como engine.puzzleResolver.
-     * @param   {string}           puzzleId
-     * @returns {Promise<boolean>}
+     * @param   {string} puzzleId
+     * @returns {Promise<import('../core/InstructionExecutor.js').PuzzleResult>}
      */
     async open(puzzleId) {
         const data = await this.db.puzzles.get(puzzleId);
 
         if (!data) {
             console.error(`[PuzzleSystem] Puzzle "${puzzleId}" no encontrado en DB.`);
-            return false;
+            return { passed: false, score: 0 };
         }
 
-        console.log(`[PuzzleSystem] Abriendo puzzle "${puzzleId}" tipo ${data.type}.`);
+        const passed = await this._play(data);
+        return { passed, score: passed ? (Number(data.score) || 0) : 0 };
+    }
+
+    /**
+     * @param   {object} data
+     * @returns {Promise<boolean>}
+     */
+    async _play(data) {
+        console.log(`[PuzzleSystem] Abriendo puzzle "${data.puzzleId}" tipo ${data.type}.`);
 
         // INVENTORY se resuelve sin mostrar UI — verificación silenciosa
         if (data.type === 'INVENTORY') {

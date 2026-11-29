@@ -67,6 +67,9 @@ const CHARACTERS = [
 //   MULTIPLE_CHOICE  { options: string[], answer: number (índice) }
 //   FREE_TEXT        { answer: string (comparación case-insensitive) }
 //   INVENTORY        { requiredItem: string (itemKey del inventario) }
+//
+// Campo común opcional:
+//   score            puntos que suma al resolverlo (puntaje acumulado, DRM-079)
 
 const PUZZLES = [
     {
@@ -76,6 +79,7 @@ const PUZZLES = [
         description: '¿Cuántos sellos tiene el sello mayor de la biblioteca antigua?',
         options:     ['Tres sellos', 'Siete sellos', 'Doce sellos'],
         answer:      1,
+        score:       10,
     },
     {
         puzzleId:    'P02',
@@ -83,6 +87,7 @@ const PUZZLES = [
         title:       'La Contraseña Olvidada',
         description: 'En el margen del diario encontraste una pista: «el nombre del primer guardián».',
         answer:      'aldric',
+        score:       20,
     },
     {
         puzzleId:    'P03',

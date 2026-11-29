@@ -93,6 +93,9 @@ export const KDN_GRAMMAR = {
     // if flag.intentos > 3
     IF_FLAG: /^if\s+flag\.(?<key>\w+)\s*(?<op>==|!=|>=|<=|>|<)\s*(?<value>true|false|\d+(?:\.\d+)?|\w+)/,
 
+    // if score >= 100
+    IF_SCORE: /^if\s+score\s*(?<op>==|!=|>=|<=|>|<)\s*(?<value>-?\d+(?:\.\d+)?)\s*$/,
+
     // if inventory.has llave_maestra
     IF_INVENTORY: /^if\s+inventory\.has\s+(?<item>\w+)/,
 

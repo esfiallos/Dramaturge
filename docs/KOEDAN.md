@@ -165,6 +165,8 @@ puzzle P01 pass:"¡Lo lograste!" fail:"Casi. Sigue pensando."
 
 Abre el puzzle con ese ID (debe existir en la base de datos). El texto de `pass` o `fail` se muestra como narración al resolver. El resultado queda en `flag.P01_result` como `true` o `false`, disponible para condicionales inmediatamente después.
 
+Si el puzzle tiene un campo `score` en su definición, resolverlo suma esos puntos al **puntaje acumulado** de la partida. Fallarlo no suma nada. El puntaje se guarda en el save y se consulta con `if score` (ver Condicionales).
+
 Tipos de puzzle soportados: `MULTIPLE_CHOICE`, `FREE_TEXT`, `INVENTORY`.
 
 ---
@@ -259,6 +261,12 @@ endif
 ```
 
 ```
+if score >= 100
+    narrate "Resolviste casi todo. Aldenmoor no tiene secretos para ti."
+endif
+```
+
+```
 if inventory.has llave_maestra
     goto sala_secreta
 else
@@ -269,6 +277,8 @@ endif
 El `else` es opcional. Siempre cerrar con `endif`. Los bloques pueden anidarse. El motor evalúa `true`/`false` como booleanos, números como números, el resto como strings.
 
 **Operadores soportados:** `==` `!=` `>` `<` `>=` `<=`
+
+`score` es el puntaje acumulado de la partida (la suma de los puzzles resueltos). Se compara siempre con un número. No confundir con `flag.score`, que sería un flag cualquiera.
 
 ---
 

@@ -51,6 +51,8 @@ export interface GameStateSnapshot {
     highWaterMark: number;
     flags: Record<string, FlagValue>;
     inventory: string[];
+    /** Puntaje acumulado de puzzles (DRM-079). Ausente en saves anteriores. */
+    score: number;
     audioSettings: AudioSettings;
     visualState: VisualState;
     savedAt: number | null;
@@ -118,6 +120,13 @@ export class GameState {
      */
     inventory: string[];
 
+    /**
+     * Puntaje acumulado de la partida (estilo *picarats*).
+     * Lo suman los puzzles resueltos; alimenta las condiciones `if score …`
+     * y, en E6, la elección del final.
+     */
+    score: number;
+
     // ── Preferencias persistentes ──────────────────────────────────────────
 
     audioSettings: AudioSettings;
@@ -140,6 +149,7 @@ export class GameState {
         this.highWaterMark = snapshot.highWaterMark ?? 0;
         this.flags         = snapshot.flags         ?? {};
         this.inventory     = snapshot.inventory     ?? [];
+        this.score         = snapshot.score         ?? 0;
         this.savedAt       = snapshot.savedAt       ?? null;
         this.playTime      = snapshot.playTime      ?? 0;
 
@@ -175,6 +185,13 @@ export class GameState {
         return this.inventory.includes(itemKey);
     }
 
+    // ── Puntaje ────────────────────────────────────────────────────────────
+
+    /** Suma puntos al puntaje acumulado. Ignora valores no numéricos. */
+    addScore(points: number): void {
+        if (Number.isFinite(points)) this.score += points;
+    }
+
     // ── Flags ──────────────────────────────────────────────────────────────
 
     /**
@@ -206,6 +223,7 @@ export class GameState {
             highWaterMark: this.highWaterMark,
             flags:         { ...this.flags },
             inventory:     [...this.inventory],
+            score:         this.score,
             audioSettings: { ...this.audioSettings },
             visualState: {
                 bg:      this.visualState.bg,
@@ -230,6 +248,7 @@ export class GameState {
         this.highWaterMark = 0;
         this.flags         = {};
         this.inventory     = [];
+        this.score         = 0;
         this.visualState   = { bg: null, sprites: {}, mode: null, bgm: null };
         this.savedAt       = null;
         this.playTime      = 0;
