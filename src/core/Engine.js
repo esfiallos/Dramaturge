@@ -13,7 +13,7 @@
 //   InstructionExecutor gestiona personajes, sprites, backlog y diálogos.
 //   La comunicación entre ambos es exclusivamente a través de EngineHooks.
 
-import { GameState }            from './State.js';
+import { GameState }            from './State.ts';
 import { InstructionExecutor }  from './InstructionExecutor.js';
 
 // ─── Constantes ───────────────────────────────────────────────────────────────

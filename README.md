@@ -87,10 +87,10 @@ Node.js 20.19+ o 22.12+ (requisito de Vite 7). Sin otras dependencias de sistema
 | `src/menu-additions.css` | — | HUD activo · backlog · galería · responsive · letterbox |
 | `src/core/Engine.js` | `Dramaturge` | Bucle de avance (CUÁNDO avanzar) · skip/auto · autosave |
 | `src/core/InstructionExecutor.js` | `InstructionExecutor` | Ejecución de cada instrucción (CÓMO) · condiciones · backlog |
-| `src/core/State.js` | `State` | GameState · flags · inventario · `highWaterMark` · `visualState` |
+| `src/core/State.ts` | `GameState` | Tipos del save (`GameStateSnapshot`, `SaveData`, `SaveSlotId`) · flags · inventario · `highWaterMark` · `visualState` |
 | `src/core/SaveManager.js` | `SaveManager` | Lectura/escritura a Dexie · export/import JSON |
 | `src/core/SceneManager.js` | `SceneManager` | Fetch de `.dan` · caché de instrucciones · goto vs continuar |
-| `src/core/models/Character.js` | `Character` | Modelo de actor cargado en memoria |
+| `src/core/models/Character.ts` | `Character` | Modelo de actor cargado en memoria |
 | `src/core/parser/Grammar.js` | — | Regex nombrados por tipo de instrucción Koedan |
 | `src/core/parser/Parser.js` | `Parser` | Table-Driven · 2 pases: match + `resolveBlocks` (if/else/endif → COND_JUMP/JUMP) |
 | `src/core/database/db.js` | `db` | Schema Dexie v3 · tablas: characters · puzzles · saves · gallery |
@@ -157,9 +157,9 @@ Node.js 20.19+ o 22.12+ (requisito de Vite 7). Sin otras dependencias de sistema
 │   ├── main.js · style.css · menu-additions.css
 │   ├── config/slots.js
 │   ├── core/
-│   │   ├── Engine.js · InstructionExecutor.js · State.js
+│   │   ├── Engine.js · InstructionExecutor.js · State.ts
 │   │   ├── SaveManager.js · SceneManager.js
-│   │   ├── models/Character.js
+│   │   ├── models/Character.ts
 │   │   ├── parser/Grammar.js · Parser.js
 │   │   └── database/db.js · seed.js
 │   └── modules/

@@ -1,21 +1,27 @@
-// src/core/models/Character.js
+// src/core/models/Character.ts
 
-// ─── Typedefs ─────────────────────────────────────────────────────────────────
+// ─── Tipos ────────────────────────────────────────────────────────────────────
 
-/**
- * @typedef {Object} PoseDefinition
- * @property {string|null} alias - Nombre usado en el script .dan (ej: 'neutral', 'triste')
- * @property {string|null} file  - Nombre del archivo relativo a basePath (sin extensión)
- */
+export interface PoseDefinition {
+    /** Nombre usado en el script .dan (ej: 'neutral', 'triste') */
+    alias: string | null;
+    /** Nombre del archivo relativo a basePath (sin extensión) */
+    file: string | null;
+}
 
-/**
- * @typedef {Object} CharacterData
- * @property {string}            id
- * @property {string}            name
- * @property {string}            basePath    - Ruta base de sprites, ej: '/assets/sprites/v/'
- * @property {string}            voicePrefix - Prefijo de archivos de voz, ej: 'VAL_'
- * @property {PoseDefinition[]}  poses
- */
+/** Personaje tal como se guarda en la DB (y, desde E2, en los archivos de contenido). */
+export interface CharacterData {
+    id: string;
+    name: string;
+    /** Ruta base de sprites, ej: '/assets/sprites/v/' */
+    basePath: string;
+    /** Prefijo de archivos de voz, ej: 'VAL_' */
+    voicePrefix: string;
+    poses: Array<Partial<PoseDefinition> | null>;
+}
+
+/** Número fijo de slots de pose del panel de personajes. */
+const POSE_SLOT_COUNT = 8;
 
 // ─── Character ────────────────────────────────────────────────────────────────
 
@@ -32,30 +38,28 @@
  */
 export class Character {
 
-    /** @type {string} */
-    id;
+    readonly id: string;
 
-    /** @type {string} — nombre visible en los diálogos */
-    name;
+    /** Nombre visible en los diálogos. */
+    readonly name: string;
 
-    /** @type {string} — ruta base de la carpeta de sprites */
-    basePath;
+    /** Ruta base de la carpeta de sprites. */
+    readonly basePath: string;
 
-    /** @type {string} — prefijo de archivos de voz, ej: 'VAL_' → 'VAL_001.mp3' */
-    voicePrefix;
+    /** Prefijo de archivos de voz, ej: 'VAL_' → 'VAL_001.mp3'. */
+    readonly voicePrefix: string;
 
-    /** @type {PoseDefinition[]} — poses disponibles para este personaje */
-    #poses;
+    /** Poses disponibles para este personaje. */
+    readonly #poses: PoseDefinition[];
 
-    /** @param {CharacterData} characterData */
-    constructor(characterData) {
+    constructor(characterData: CharacterData) {
         this.id          = characterData.id;
         this.name        = characterData.name;
         this.basePath    = characterData.basePath;
         this.voicePrefix = characterData.voicePrefix;
 
         // Normalizar a 8 slots — estructura fija del panel de personajes
-        this.#poses = Array(8).fill(null).map((_, index) => ({
+        this.#poses = Array.from({ length: POSE_SLOT_COUNT }, (_, index) => ({
             alias: characterData.poses?.[index]?.alias ?? null,
             file:  characterData.poses?.[index]?.file  ?? null,
         }));
@@ -67,11 +71,11 @@ export class Character {
      * Devuelve la ruta del sprite para el alias de pose dado.
      * La ruta no incluye extensión — el Renderer prueba webp → png → jpg.
      *
-     * @param   {string} poseAlias - ej: 'neutral', 'triste', 'sorpresa'
-     * @returns {string}           - ej: '/assets/sprites/v/v_idle'
-     * @throws  {Error}            - Si el alias no existe para este personaje
+     * @param poseAlias - ej: 'neutral', 'triste', 'sorpresa'
+     * @returns ej: '/assets/sprites/v/v_idle'
+     * @throws Si el alias no existe para este personaje
      */
-    getSprite(poseAlias) {
+    getSprite(poseAlias: string): string {
         const matchingPose = this.#poses.find(pose => pose.alias === poseAlias);
 
         if (!matchingPose?.file) {

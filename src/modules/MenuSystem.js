@@ -81,7 +81,7 @@ export class MenuSystem {
     /** @type {boolean} — bloquea acciones mientras una operación async está en curso */
     #isBusy = false;
 
-    /** @type {Record<string, import('../core/State.js').GameState|null>} */
+    /** @type {Record<string, import('../core/State.ts').GameState|null>} */
     #cachedSlots = {};
 
     /** @type {Promise<void>|null} */

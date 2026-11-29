@@ -35,7 +35,7 @@ export class PuzzleSystem {
 
     /**
      * @param {object}    db    - Instancia de Dexie
-     * @param {import('../core/State.js').GameState} state - Estado del juego (para verificar inventario)
+     * @param {import('../core/State.ts').GameState} state - Estado del juego (para verificar inventario)
      */
     constructor(db, state) {
         this.db    = db;

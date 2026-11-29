@@ -8,12 +8,12 @@
 //   Añadir un método aquí. Los módulos externos solo ven métodos
 //   con nombres de dominio (listUnlockedCGs, deleteSlot…), nunca tablas.
 
-import { GameState } from './State.js';
+import { GameState } from './State.ts';
 
 // ─── Typedefs ─────────────────────────────────────────────────────────────────
 
 /**
- * @typedef {'autosave' | 'slot_1' | 'slot_2' | 'slot_3'} SaveSlotId
+ * @typedef {import('./State.ts').SaveSlotId} SaveSlotId
  */
 
 /**
@@ -42,7 +42,7 @@ export class SaveManager {
      * Guarda el estado en el slot indicado. Sobrescribe si ya existía.
      * @param {GameState}  state
      * @param {SaveSlotId} slotId
-     * @returns {Promise<object>} — el snapshot guardado
+     * @returns {Promise<import('./State.ts').SaveData>} — el snapshot guardado
      */
     async save(state, slotId = 'autosave') {
         const snapshot = { slotId, ...state.toJSON(), savedAt: Date.now() };

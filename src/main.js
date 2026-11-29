@@ -7,7 +7,7 @@ import { Dramaturge }        from './core/Engine.js';
 import { KParser }           from './core/parser/Parser.js';
 import { Renderer }          from './modules/Renderer.js';
 import { AudioManager }      from './modules/Audio.js';
-import { GameState }         from './core/State.js';
+import { GameState }         from './core/State.ts';
 import { SaveManager }       from './core/SaveManager.js';
 import { PuzzleSystem }      from './modules/PuzzleSystem.js';
 import { SceneManager }      from './core/SceneManager.js';
