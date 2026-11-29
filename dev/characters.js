@@ -2,7 +2,7 @@
 // Panel de gestión de personajes — lee y escribe directamente a DramaturgeDB.
 // Incluye: formulario con derivación automática, poses dinámicas, export seed.js
 
-import { db } from '../src/core/database/db.js';
+import { db } from '../src/core/database/db.ts';
 
 // ─── Estado ───────────────────────────────────────────────────────────────────
 let editingId = null; // null = creación, string = edición

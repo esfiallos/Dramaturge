@@ -9,7 +9,7 @@
 //   1. Añadir su entrada en CHARACTERS
 //   2. Poner sus sprites en /public/assets/sprites/{carpeta}/
 //   3. Si ya corriste el juego antes, borrar la DB en DevTools → Application → IndexedDB
-//      o añadir una nueva versión en db.js para migrar automáticamente.
+//      o añadir una nueva versión en db.ts para migrar automáticamente.
 //
 // PARA AÑADIR UN PUZZLE NUEVO:
 //   1. Añadir su entrada en PUZZLES con un puzzleId único (P01, P02, ...)
@@ -71,6 +71,7 @@ const CHARACTERS = [
 // Campo común opcional:
 //   score            puntos que suma al resolverlo (puntaje acumulado, DRM-079)
 
+/** @type {import('./db.ts').PuzzleData[]} */
 const PUZZLES = [
     {
         puzzleId:    'P01',
@@ -106,7 +107,7 @@ const PUZZLES = [
  * Inserta los datos iniciales si la DB está vacía.
  * Idempotente: si ya hay personajes, no hace nada.
  *
- * @param {import('../database/db.js').DramaturgeDB} db
+ * @param {import('../database/db.ts').DramaturgeDB} db
  * @returns {Promise<boolean>} true si se ejecutó el seed, false si ya había datos
  */
 export async function seedProductionDB(db) {

@@ -1,6 +1,43 @@
-// src/core/database/db.js
+// src/core/database/db.ts
 
-import Dexie from 'dexie';
+import Dexie, { type Table } from 'dexie';
+import type { CharacterData } from '../models/Character.ts';
+import type { SaveData, SaveSlotId } from '../State.ts';
+
+// ─── Filas de cada tabla ──────────────────────────────────────────────────────
+
+export type PuzzleType = 'MULTIPLE_CHOICE' | 'FREE_TEXT' | 'INVENTORY';
+
+/** Definición de un puzzle (tabla `puzzles`). Pasa a archivos de contenido en E2. */
+export interface PuzzleData {
+    puzzleId: string;
+    type: PuzzleType;
+    /** Título visible al jugador. */
+    title?: string;
+    /** Enunciado del puzzle. */
+    description?: string;
+    /** Puntos que suma al resolverlo (DRM-079). */
+    score?: number;
+    /** MULTIPLE_CHOICE: opciones visibles. */
+    options?: string[];
+    /** MULTIPLE_CHOICE: índice correcto · FREE_TEXT: respuesta (sin distinguir mayúsculas). */
+    answer?: number | string;
+    /** INVENTORY: ítem que debe estar en el inventario. */
+    requiredItem?: string;
+}
+
+/** CG desbloqueado (tabla `gallery`). Meta-progreso: sobrevive a nuevas partidas. */
+export interface CgEntry {
+    id: string;
+    title: string;
+    path: string;
+    unlockedAt: number;
+}
+
+/** Tabla heredada de la versión 1; el inventario vive en el save. */
+export interface LegacyInventoryRow {
+    itemKey: string;
+}
 
 // ─── DramaturgeDB ─────────────────────────────────────────────────────────────
 
@@ -12,6 +49,7 @@ import Dexie from 'dexie';
  * - `puzzles`    — definición de puzzles del juego.
  * - `saves`      — partidas guardadas (autosave + 3 slots manuales).
  * - `gallery`    — CGs desbloqueados. Meta-progreso: sobrevive a nuevas partidas.
+ * - `inventory`  — heredada de la versión 1, sin uso.
  *
  * Regla de migración:
  *   Nunca modificar una versión ya publicada.
@@ -21,17 +59,15 @@ import Dexie from 'dexie';
  * Solo se declaran como índices los campos usados en `.where()` o `.get()`.
  * El resto de los campos se almacenan automáticamente sin declararlos.
  */
-/**
- * @typedef {import('dexie').Dexie & {
- *   characters: import('dexie').Table<import('../models/Character.ts').CharacterData, string>,
- *   puzzles:    import('dexie').Table<any, string>,
- *   inventory:  import('dexie').Table<any, string>,
- *   saves:      import('dexie').Table<import('../State.ts').SaveData, string>,
- *   gallery:    import('dexie').Table<any, string>,
- * }} DramaturgeDB
- */
+export type DramaturgeDB = Dexie & {
+    characters: Table<CharacterData, string>;
+    puzzles:    Table<PuzzleData, string>;
+    inventory:  Table<LegacyInventoryRow, string>;
+    saves:      Table<SaveData, SaveSlotId>;
+    gallery:    Table<CgEntry, string>;
+};
 
-export const db = /** @type {DramaturgeDB} */ (new Dexie('DramaturgeDB'));
+export const db = new Dexie('DramaturgeDB') as DramaturgeDB;
 
 db.version(1).stores({
     characters: 'id, name',

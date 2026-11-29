@@ -255,7 +255,7 @@ Un commit por cambio lógico. Un PR por feature — no mezclar cambios no relaci
 - Si toca el lenguaje → actualizar `docs/KOEDAN.md` en el mismo PR
 - Si toca el workflow de assets → actualizar `docs/WORKFLOW.md` en el mismo PR
 - `npm test` en verde (el CI lo exige)
-- Si añade tabla o modifica schema → versión incrementada en `db.js`
+- Si añade tabla o modifica schema → versión incrementada en `db.ts`
 
 ---
 

@@ -58,7 +58,7 @@ export class Dramaturge {
 
     // ── Dependencias ───────────────────────────────────────────────────────
 
-    /** @type {import('./database/db.js').DramaturgeDB} */
+    /** @type {import('./database/db.ts').DramaturgeDB} */
     #db;
 
     /** @type {import('../modules/Renderer.js').Renderer} */
@@ -70,7 +70,7 @@ export class Dramaturge {
     /** @type {GameState} */
     state;
 
-    /** @type {import('./SaveManager.js').SaveManager|null} */
+    /** @type {import('./SaveManager.ts').SaveManager|null} */
     #saveManager;
 
     /** @type {InstructionExecutor} */
@@ -137,11 +137,11 @@ export class Dramaturge {
     #sessionStartTimestamp = Date.now();
 
     /**
-     * @param {import('./database/db.js').DramaturgeDB} db
+     * @param {import('./database/db.ts').DramaturgeDB} db
      * @param {import('../modules/Renderer.js').Renderer}      renderer
      * @param {import('../modules/Audio.js').AudioManager}     audio
      * @param {GameState}                                      [state]
-     * @param {import('./SaveManager.js').SaveManager|null}    [saveManager]
+     * @param {import('./SaveManager.ts').SaveManager|null}    [saveManager]
      */
     constructor(db, renderer, audio, state = null, saveManager = null) {
         this.#db          = db;
@@ -311,7 +311,7 @@ export class Dramaturge {
 
     // ── Save / Load ────────────────────────────────────────────────────────
 
-    /** @param {import('./SaveManager.js').SaveSlotId} [slotId] */
+    /** @param {import('./SaveManager.ts').SaveSlotId} [slotId] */
     async saveToSlot(slotId = 'slot_1') {
         if (!this.#saveManager) {
             console.warn('[Engine] saveToSlot: no hay SaveManager.');
@@ -321,7 +321,7 @@ export class Dramaturge {
         await this.#saveManager.save(this.state, slotId);
     }
 
-    /** @param {import('./SaveManager.js').SaveSlotId} [slotId] */
+    /** @param {import('./SaveManager.ts').SaveSlotId} [slotId] */
     async loadFromSlot(slotId = 'slot_1') {
         if (!this.#saveManager) return;
         const savedState = await this.#saveManager.load(slotId);
