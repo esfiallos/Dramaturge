@@ -23,10 +23,10 @@ import Dexie from 'dexie';
  */
 /**
  * @typedef {import('dexie').Dexie & {
- *   characters: import('dexie').Table<any, string>,
+ *   characters: import('dexie').Table<import('../models/Character.ts').CharacterData, string>,
  *   puzzles:    import('dexie').Table<any, string>,
  *   inventory:  import('dexie').Table<any, string>,
- *   saves:      import('dexie').Table<any, string>,
+ *   saves:      import('dexie').Table<import('../State.ts').SaveData, string>,
  *   gallery:    import('dexie').Table<any, string>,
  * }} DramaturgeDB
  */

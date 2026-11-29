@@ -1,46 +1,77 @@
-// src/core/State.js
+// src/core/State.ts
 
-// ─── Typedefs ─────────────────────────────────────────────────────────────────
+// ─── Tipos ────────────────────────────────────────────────────────────────────
+
+/** Valor de un flag de historia tras parsear `set flag.key = value`. */
+export type FlagValue = boolean | number | string;
+
+/** Slots de guardado disponibles. */
+export type SaveSlotId = 'autosave' | 'slot_1' | 'slot_2' | 'slot_3';
+
+export interface AudioSettings {
+    /** 0.0 a 1.0 */
+    bgmVolume: number;
+    /** 0.0 a 1.0 */
+    sfxVolume: number;
+    /** 0.0 a 1.0 */
+    voiceVolume: number;
+}
+
+export interface ActiveBgmState {
+    /** Nombre del archivo sin extensión */
+    track: string;
+    /** Volumen al momento de guardar (0.0 a 1.0) */
+    vol: number;
+}
+
+export interface SpriteSlotState {
+    /** ID del personaje ocupando el slot */
+    actorId: string;
+    /** Ruta completa del sprite activo */
+    path: string;
+}
+
+export type TextboxMode = 'dialogue' | 'narrate';
+
+export interface VisualState {
+    /** Nombre del fondo activo o null */
+    bg: string | null;
+    /** Estado de cada slot de sprite */
+    sprites: Record<string, SpriteSlotState>;
+    /** Modo de textbox activo */
+    mode: TextboxMode | null;
+    /** BGM activo o null */
+    bgm: ActiveBgmState | null;
+}
+
+/** Snapshot plano de una partida: lo que se serializa a Dexie o a JSON. */
+export interface GameStateSnapshot {
+    currentFile: string;
+    currentIndex: number;
+    highWaterMark: number;
+    flags: Record<string, FlagValue>;
+    inventory: string[];
+    audioSettings: AudioSettings;
+    visualState: VisualState;
+    savedAt: number | null;
+    playTime: number;
+}
+
+/** Fila de la tabla `saves` de IndexedDB. */
+export interface SaveData extends GameStateSnapshot {
+    slotId: SaveSlotId;
+}
 
 /**
- * @typedef {Object} AudioSettings
- * @property {number} bgmVolume   - 0.0 a 1.0
- * @property {number} sfxVolume   - 0.0 a 1.0
- * @property {number} voiceVolume - 0.0 a 1.0
+ * Snapshot de entrada al reconstruir un estado. Todo es opcional porque los
+ * saves antiguos o importados pueden no tener los campos más nuevos.
  */
+export type GameStateInput = Partial<Omit<GameStateSnapshot, 'audioSettings' | 'visualState'>> & {
+    audioSettings?: Partial<AudioSettings>;
+    visualState?: Partial<VisualState>;
+};
 
-/**
- * @typedef {Object} ActiveBgmState
- * @property {string} track - Nombre del archivo sin extensión
- * @property {number} vol   - Volumen al momento de guardar (0.0 a 1.0)
- */
-
-/**
- * @typedef {Object} SpriteSlotState
- * @property {string} actorId - ID del personaje ocupando el slot
- * @property {string} path    - Ruta completa del sprite activo
- */
-
-/**
- * @typedef {Object} VisualState
- * @property {string|null}                       bg      - Nombre del fondo activo o null
- * @property {Record<string, SpriteSlotState>}   sprites - Estado de cada slot de sprite
- * @property {'dialogue' | 'narrate' | null}     mode    - Modo de textbox activo
- * @property {ActiveBgmState|null}               bgm     - BGM activo o null
- */
-
-/**
- * @typedef {Object} GameStateSnapshot
- * @property {string}                    currentFile
- * @property {number}                    currentIndex
- * @property {number}                    highWaterMark
- * @property {Record<string, *>}         flags
- * @property {string[]}                  inventory
- * @property {AudioSettings}             audioSettings
- * @property {VisualState}               visualState
- * @property {number|null}               savedAt
- * @property {number}                    playTime
- */
+const DEFAULT_FILE = 'inicio.dan';
 
 // ─── GameState ────────────────────────────────────────────────────────────────
 
@@ -63,55 +94,48 @@ export class GameState {
 
     // ── Progreso narrativo ─────────────────────────────────────────────────
 
-    /** @type {string} — archivo .dan activo, necesario para reanudar la partida */
-    currentFile;
+    /** Archivo .dan activo, necesario para reanudar la partida. */
+    currentFile: string;
 
-    /** @type {number} — índice de la próxima instrucción a ejecutar */
-    currentIndex;
+    /** Índice de la próxima instrucción a ejecutar. */
+    currentIndex: number;
 
     /**
-     * Índice más alto completado por el jugador en esta partida.
+     * Cantidad de instrucciones leídas en la escena actual.
+     * La instrucción `i` cuenta como leída si `i < highWaterMark`.
      * El modo skip solo avanza hasta este punto — nunca más allá.
-     * @type {number}
      */
-    highWaterMark;
+    highWaterMark: number;
 
     // ── Historia y objetos ─────────────────────────────────────────────────
 
-    /**
-     * Flags de historia activados con `set flag.key = value`.
-     * @type {Record<string, boolean|number|string>}
-     */
-    flags;
+    /** Flags de historia activados con `set flag.key = value`. */
+    flags: Record<string, FlagValue>;
 
     /**
      * Inventario del jugador. Array sin duplicados.
      * Modificado con `set inventory.add` y `set inventory.remove`.
-     * @type {string[]}
      */
-    inventory;
+    inventory: string[];
 
     // ── Preferencias persistentes ──────────────────────────────────────────
 
-    /** @type {AudioSettings} */
-    audioSettings;
+    audioSettings: AudioSettings;
 
     // ── Estado visual y de audio para restaurar al cargar ─────────────────
 
-    /** @type {VisualState} */
-    visualState;
+    visualState: VisualState;
 
     // ── Metadata del save ──────────────────────────────────────────────────
 
-    /** @type {number|null} — timestamp del último guardado */
-    savedAt;
+    /** Timestamp del último guardado. */
+    savedAt: number | null;
 
-    /** @type {number} — segundos acumulados de juego */
-    playTime;
+    /** Segundos acumulados de juego. */
+    playTime: number;
 
-    /** @param {Partial<GameStateSnapshot>} [snapshot] */
-    constructor(snapshot = {}) {
-        this.currentFile   = snapshot.currentFile   ?? 'inicio.dan';
+    constructor(snapshot: GameStateInput = {}) {
+        this.currentFile   = snapshot.currentFile   ?? DEFAULT_FILE;
         this.currentIndex  = snapshot.currentIndex  ?? 0;
         this.highWaterMark = snapshot.highWaterMark ?? 0;
         this.flags         = snapshot.flags         ?? {};
@@ -135,29 +159,19 @@ export class GameState {
 
     // ── Inventario ─────────────────────────────────────────────────────────
 
-    /**
-     * Añade un ítem al inventario si no existe ya.
-     * @param {string} itemKey
-     */
-    addItem(itemKey) {
+    /** Añade un ítem al inventario si no existe ya. */
+    addItem(itemKey: string): void {
         if (!this.inventory.includes(itemKey)) {
             this.inventory.push(itemKey);
         }
     }
 
-    /**
-     * Elimina un ítem del inventario.
-     * @param {string} itemKey
-     */
-    removeItem(itemKey) {
+    /** Elimina un ítem del inventario. */
+    removeItem(itemKey: string): void {
         this.inventory = this.inventory.filter(key => key !== itemKey);
     }
 
-    /**
-     * @param {string} itemKey
-     * @returns {boolean}
-     */
-    hasItem(itemKey) {
+    hasItem(itemKey: string): boolean {
         return this.inventory.includes(itemKey);
     }
 
@@ -167,32 +181,25 @@ export class GameState {
      * Establece un flag parseando el valor a su tipo nativo.
      * `'true'`/`'false'` → boolean, numéricos → number, resto → string.
      *
-     * @param {string} key
-     * @param {string} rawValue — valor como string desde el Parser
+     * @param rawValue — valor como string desde el Parser
      */
-    setFlag(key, rawValue) {
+    setFlag(key: string, rawValue: string): void {
         if (rawValue === 'true')       this.flags[key] = true;
         else if (rawValue === 'false') this.flags[key] = false;
         else if (!Number.isNaN(Number(rawValue))) this.flags[key] = Number(rawValue);
         else                           this.flags[key] = rawValue;
     }
 
-    /**
-     * @param {string} key
-     * @param {*}      [fallback=null]
-     * @returns {boolean|number|string|null}
-     */
-    getFlag(key, fallback = null) {
+    getFlag(key: string): FlagValue | null;
+    getFlag<T>(key: string, fallback: T): FlagValue | T;
+    getFlag(key: string, fallback: unknown = null): unknown {
         return this.flags[key] ?? fallback;
     }
 
     // ── Serialización ──────────────────────────────────────────────────────
 
-    /**
-     * Devuelve un snapshot plano listo para Dexie o exportar a JSON.
-     * @returns {GameStateSnapshot}
-     */
-    toJSON() {
+    /** Devuelve un snapshot plano listo para Dexie o exportar a JSON. */
+    toJSON(): GameStateSnapshot {
         return {
             currentFile:   this.currentFile,
             currentIndex:  this.currentIndex,
@@ -215,10 +222,10 @@ export class GameState {
      * Resetea todos los campos narrativos para una partida nueva.
      * Preserva `audioSettings` — son preferencias del jugador, no del juego.
      */
-    reset() {
+    reset(): void {
         const preservedAudioSettings = { ...this.audioSettings };
 
-        this.currentFile   = 'inicio.dan';
+        this.currentFile   = DEFAULT_FILE;
         this.currentIndex  = 0;
         this.highWaterMark = 0;
         this.flags         = {};
@@ -229,12 +236,8 @@ export class GameState {
         this.audioSettings = preservedAudioSettings;
     }
 
-    /**
-     * Crea una instancia desde un snapshot plano (Dexie o JSON importado).
-     * @param {GameStateSnapshot} snapshot
-     * @returns {GameState}
-     */
-    static fromJSON(snapshot) {
+    /** Crea una instancia desde un snapshot plano (Dexie o JSON importado). */
+    static fromJSON(snapshot: GameStateInput): GameState {
         return new GameState(snapshot);
     }
 }

@@ -16,7 +16,7 @@
 //   2. Parser.js   — entrada en PARSE_RULES
 //   3. Aquí        — case en dispatch() + método privado #handleNueva()
 
-import { Character } from './models/Character.js';
+import { Character } from './models/Character.ts';
 
 // ─── Utilidades de módulo ─────────────────────────────────────────────────────
 
@@ -61,7 +61,7 @@ function parseDurationToMs(durationString) {
  * el executor con el engine — nada más.
  *
  * @typedef {Object} EngineHooks
- * @property {() => import('./State.js').GameState}  getState         - Estado actual
+ * @property {() => import('./State.ts').GameState}  getState         - Estado actual
  * @property {() => boolean}                         getSkipMode      - Si skip está activo
  * @property {() => Function|null}                   getPuzzleResolver
  * @property {() => Function|null}                   getSceneLoader
