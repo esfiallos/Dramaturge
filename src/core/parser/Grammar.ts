@@ -1,4 +1,4 @@
-// src/core/parser/Grammar.js
+// src/core/parser/Grammar.ts
 
 /**
  * Expresiones regulares del lenguaje Koedan (.dan).
@@ -8,10 +8,9 @@
  *
  * Para añadir una instrucción nueva al lenguaje:
  *   1. Definir el regex aquí con named groups
- *   2. Añadir la entrada en `PARSE_RULES` (Parser.js)
- *   3. Añadir el `case` correspondiente en `Engine.js`
- *
- * @type {Record<string, RegExp>}
+ *   2. Definir su tipo en `Instruction.ts`
+ *   3. Añadir la entrada en `PARSE_RULES` (Parser.ts)
+ *   4. Añadir el handler en `InstructionExecutor.js`
  */
 export const KDN_GRAMMAR = {
 
@@ -101,4 +100,4 @@ export const KDN_GRAMMAR = {
 
     ELSE:  /^else$/,
     ENDIF: /^endif$/,
-};
+} satisfies Record<string, RegExp>;

@@ -42,7 +42,7 @@ Engine (Dramaturge)
 InstructionExecutor
   — Sabe CÓMO ejecutar cada instrucción
   — Gestiona: personajes cargados, slots ocupados, backlog
-  — Contiene: dispatch() con un case por tipo de instrucción
+  — Contiene: #handlers, un handler por tipo de instrucción (exhaustivo por tipos)
   — NO sabe cuándo avanzar — llama hooks.advance(), o devuelve { jump } en saltos
 ```
 
@@ -86,7 +86,7 @@ MenuSystem.init()
 [engine.next() — InputGate → re-entrancy guard → #advance()]
   └─ instruction = instructions[currentIndex++]
   └─ renderer.activateInstantMode() si skip activo y texto ya visto
-  └─ executor.dispatch(instruction)       ← switch (instruction.type)
+  └─ executor.dispatch(instruction)       ← #handlers[instruction.type]
        ├─ instrucción no-bloqueante → hooks.advance()   ← encadena
        ├─ instrucción bloqueante    → hooks.setBlocked(true) → espera
        └─ salto condicional         → return { jump: index }
@@ -134,26 +134,29 @@ El InputGate en `main.js` añade un cooldown de 60ms adicional.
 
 ## InstructionExecutor — dispatch
 
-`dispatch(instruction)` es un `switch` sobre `instruction.type` con un `case`
-por instrucción. Leer el switch = saber todas las instrucciones que existen.
+`dispatch(instruction)` busca el handler de `instruction.type` en `#handlers`,
+un objeto con un handler por tipo de instrucción. Leer `#handlers` = saber todas
+las instrucciones que existen.
 
-Cada `case` termina de una de estas formas, sin excepciones:
+`#handlers` está tipado con `InstructionHandlers` (de `parser/Instruction.ts`):
+cada handler recibe la instrucción concreta de su tipo, y si un tipo de la unión
+`Instruction` no tiene handler, el typecheck falla.
+
+Cada handler termina de una de estas formas, sin excepciones:
 - `await this.#hooks.advance()` — ejecutar la instrucción siguiente
 - `this.#hooks.setBlocked(true)` — instrucción bloqueante; el avance llega con el clic
 - `return { jump: index }` — salto condicional; Engine lo aplica
 
-Si un `case` no hace ninguna, el engine se cuelga silenciosamente.
+Si un handler no hace ninguna, el engine se cuelga silenciosamente.
 Es el bug más probable al añadir una instrucción nueva.
-
-> Pendiente (DRM-012): pasar a un handler map tipado, con exhaustividad
-> comprobada por TypeScript (un tipo sin handler no compila).
 
 ---
 
 ## Evaluación de condiciones
 
 `InstructionExecutor.#evaluateCondition(condition)` evalúa `IF_FLAG`
-(operadores `== != > < >= <=`, con conversión a tipo nativo) e `IF_INVENTORY`.
+(operadores `== != > < >= <=`, con conversión a tipo nativo), `IF_SCORE` e
+`IF_INVENTORY`. Un tipo de `Condition` sin evaluar no compila.
 Lee el estado a través de `hooks.getState()`. Hoy solo se prueba
 indirectamente, desde los tests de integración.
 
@@ -165,19 +168,25 @@ indirectamente, desde los tests de integración.
 
 ## Parser — Table-Driven pattern
 
-`PARSE_RULES` en `Parser.js` es un array de `{ regex, type }`.
-`parse()` nunca se modifica — solo se añaden entradas al array.
+`PARSE_RULES` en `Parser.ts` es un array de reglas creadas con
+`rule(type, regex, fields)`. `fields` convierte los grupos del regex en los campos
+de la instrucción, y TypeScript comprueba que coincidan con su interfaz en
+`Instruction.ts`. `parse()` nunca se modifica — solo se añaden reglas.
 
 El parser hace dos pases:
-1. **Match** — recorre líneas y aplica `PARSE_RULES`, produciendo instrucciones tipadas
+1. **Match** — recorre líneas y aplica `PARSE_RULES`, produciendo `MatchedInstruction[]`
 2. **resolveBlocks** — convierte `IF/ELSE/ENDIF` en `COND_JUMP` y `JUMP` con índices absolutos
 
-Para añadir una instrucción nueva al lenguaje siempre son exactamente tres archivos:
+El resultado final es `Instruction[]`: una unión discriminada por `type`.
+
+Para añadir una instrucción nueva al lenguaje siempre son exactamente cuatro archivos
+(ejemplo completo en `CONTRIBUTING.md`):
 
 ```
-Grammar.js            ← regex con named groups (?<nombre>)
-Parser.js             ← { regex: KDN_GRAMMAR.NUEVA, type: 'NUEVA' }
-InstructionExecutor.js ← nuevo case en dispatch()
+Instruction.ts         ← interfaz + añadirla a la unión
+Grammar.ts             ← regex con named groups (?<nombre>)
+Parser.ts              ← rule('NUEVA', KDN_GRAMMAR.NUEVA, g => ({ … }))
+InstructionExecutor.js ← handler en #handlers (si falta, no compila)
 ```
 
 El orden en `PARSE_RULES` importa. `INVENTORY_ADD` y `INVENTORY_REMOVE`

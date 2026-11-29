@@ -1,0 +1,229 @@
+// src/core/parser/Instruction.ts
+//
+// Tipos de las instrucciones Koedan (DRM-012).
+//
+// Cada instrucción es una interfaz propia y todas forman una unión
+// discriminada por `type`. Para añadir una instrucción nueva:
+//   1. Definir su interfaz aquí y añadirla a `MatchedInstruction`
+//   2. Definir el regex en Grammar.ts
+//   3. Añadir su regla en PARSE_RULES (Parser.ts)
+//   4. Añadir su handler en InstructionExecutor — si falta, no compila
+
+// ─── Base ─────────────────────────────────────────────────────────────────────
+
+interface Base<T extends string> {
+    type: T;
+    /** Índice (0-based) de la línea del .dan donde empieza la instrucción. */
+    line: number;
+}
+
+export type ComparisonOp = '==' | '!=' | '>' | '<' | '>=' | '<=';
+
+// ─── Personajes ───────────────────────────────────────────────────────────────
+
+/** `pawn valeria, miki` */
+export interface PawnLoadInstruction extends Base<'PAWN_LOAD'> {
+    names: string[];
+}
+
+/** `show valeria:neutral at center fade` */
+export interface SpriteShowInstruction extends Base<'SPRITE_SHOW'> {
+    actor: string;
+    pose: string;
+    slot: string;
+    effect?: string;
+}
+
+/** `hide valeria fade` */
+export interface SpriteHideInstruction extends Base<'SPRITE_HIDE'> {
+    actor: string;
+    effect?: string;
+}
+
+// ─── Diálogo y narración ──────────────────────────────────────────────────────
+
+/** `valeria:triste "Texto." [001]` */
+export interface DialogueInstruction extends Base<'DIALOGUE'> {
+    actor: string;
+    pose: string;
+    text: string;
+    vo?: string;
+}
+
+/** `narrate "Texto."` */
+export interface NarrateInstruction extends Base<'NARRATE'> {
+    text: string;
+}
+
+// ─── Escena y audio ───────────────────────────────────────────────────────────
+
+/** `bg.set mansion fade 2s` */
+export interface BgChangeInstruction extends Base<'BG_CHANGE'> {
+    target: string;
+    effect?: string;
+    time?: string;
+}
+
+/** `audio.bgm play[track_01] 0.4` */
+export interface AudioInstruction extends Base<'AUDIO'> {
+    audioType: 'bgm' | 'se';
+    action: string;
+    param: string;
+    vol?: string;
+}
+
+// ─── Control de flujo ─────────────────────────────────────────────────────────
+
+/** `wait 1.5s` */
+export interface WaitInstruction extends Base<'WAIT'> {
+    duration: string;
+}
+
+/** `puzzle P01 pass:"…" fail:"…"` */
+export interface PuzzleInstruction extends Base<'PUZZLE'> {
+    puzzleId: string;
+    passText: string;
+    failText: string;
+}
+
+/** `goto cap02/scene_01 fade:black` */
+export interface GotoInstruction extends Base<'GOTO'> {
+    target: string;
+    fadeColor?: 'black' | 'white';
+}
+
+// ─── Efectos de pantalla ──────────────────────────────────────────────────────
+
+/** `fx shake 0.4s` */
+export interface FxShakeInstruction extends Base<'FX_SHAKE'> {
+    duration: string;
+}
+
+/** `fx flash white 0.3s` */
+export interface FxFlashInstruction extends Base<'FX_FLASH'> {
+    color: 'white' | 'black';
+    duration: string;
+}
+
+/** `fx vignette on` */
+export interface FxVignetteInstruction extends Base<'FX_VIGNETTE'> {
+    state: 'on' | 'off';
+}
+
+// ─── Estado del juego ─────────────────────────────────────────────────────────
+
+/** `set flag.key = value` — `value` llega como texto y GameState lo convierte. */
+export interface SetFlagInstruction extends Base<'SET_FLAG'> {
+    key: string;
+    value: string;
+}
+
+/** `set inventory.add llave` */
+export interface InventoryAddInstruction extends Base<'INVENTORY_ADD'> {
+    item: string;
+}
+
+/** `set inventory.remove llave` */
+export interface InventoryRemoveInstruction extends Base<'INVENTORY_REMOVE'> {
+    item: string;
+}
+
+/** `unlock cg_01 title:"…"` */
+export interface UnlockInstruction extends Base<'UNLOCK'> {
+    cgId: string;
+    title?: string;
+}
+
+// ─── Condiciones ──────────────────────────────────────────────────────────────
+
+/** `if flag.key == value` */
+export interface IfFlagCondition extends Base<'IF_FLAG'> {
+    key: string;
+    op: ComparisonOp;
+    value: string;
+}
+
+/** `if score >= 100` */
+export interface IfScoreCondition extends Base<'IF_SCORE'> {
+    op: ComparisonOp;
+    value: string;
+}
+
+/** `if inventory.has llave` */
+export interface IfInventoryCondition extends Base<'IF_INVENTORY'> {
+    item: string;
+}
+
+/** Condición que abre un bloque `if`. */
+export type Condition = IfFlagCondition | IfScoreCondition | IfInventoryCondition;
+
+export type ElseMarker  = Base<'ELSE'>;
+export type EndifMarker = Base<'ENDIF'>;
+
+// ─── Instrucciones especiales ─────────────────────────────────────────────────
+
+/** Línea que no coincide con ninguna regla (o con comillas sin cerrar). */
+export interface UnknownInstruction extends Base<'UNKNOWN'> {
+    raw: string;
+}
+
+/** Salto si la condición NO se cumple (compilado desde `if`). */
+export interface CondJumpInstruction extends Base<'COND_JUMP'> {
+    condition: Condition;
+    targetIndex: number;
+}
+
+/** Salto incondicional (compilado desde `else`). */
+export interface JumpInstruction extends Base<'JUMP'> {
+    targetIndex: number;
+}
+
+// ─── Uniones ──────────────────────────────────────────────────────────────────
+
+/** Instrucciones que ejecuta el motor tal cual salen del primer pase. */
+export type ExecutableInstruction =
+    | PawnLoadInstruction
+    | SpriteShowInstruction
+    | SpriteHideInstruction
+    | DialogueInstruction
+    | NarrateInstruction
+    | BgChangeInstruction
+    | AudioInstruction
+    | WaitInstruction
+    | PuzzleInstruction
+    | GotoInstruction
+    | FxShakeInstruction
+    | FxFlashInstruction
+    | FxVignetteInstruction
+    | SetFlagInstruction
+    | InventoryAddInstruction
+    | InventoryRemoveInstruction
+    | UnlockInstruction;
+
+/** Resultado del primer pase (match de líneas), antes de compilar los bloques. */
+export type MatchedInstruction =
+    | ExecutableInstruction
+    | Condition
+    | ElseMarker
+    | EndifMarker
+    | UnknownInstruction;
+
+/** Instrucción final que produce `KParser.parse()` y ejecuta el motor. */
+export type Instruction =
+    | ExecutableInstruction
+    | UnknownInstruction
+    | CondJumpInstruction
+    | JumpInstruction;
+
+export type InstructionType = Instruction['type'];
+
+/** La instrucción concreta de un tipo: `InstructionOf<'DIALOGUE'>`. */
+export type InstructionOf<T extends InstructionType> = Extract<Instruction, { type: T }>;
+
+/**
+ * Mapa con un handler por cada tipo de instrucción. Es exhaustivo:
+ * si falta el handler de un tipo, el mapa no compila.
+ */
+export type InstructionHandlers<R> = {
+    [T in InstructionType]: (instruction: InstructionOf<T>) => R;
+};

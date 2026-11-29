@@ -24,11 +24,7 @@ const AUTO_ADVANCE_DEFAULT_MS  = 1800;
 
 // ─── Typedefs ─────────────────────────────────────────────────────────────────
 
-/**
- * @typedef {Object} ParsedInstruction
- * @property {string} type
- * @property {number} line
- */
+/** @typedef {import('./parser/Instruction.ts').Instruction} ParsedInstruction */
 
 /** @typedef {import('./InstructionExecutor.js').PuzzleResolver} PuzzleResolver */
 

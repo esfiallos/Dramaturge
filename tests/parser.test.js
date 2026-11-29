@@ -3,9 +3,10 @@
 // Tests unitarios del Parser de Koedan (sin Engine).
 
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { KParser } from '../src/core/parser/Parser.js';
+import { KParser } from '../src/core/parser/Parser.ts';
 
 const parser = new KParser();
+/** @type {(script: string) => any[]} — los tests leen campos de tipos concretos */
 const parse  = (script) => parser.parse(script);
 
 beforeEach(() => {

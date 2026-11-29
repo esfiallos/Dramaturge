@@ -5,7 +5,7 @@
 
 import { db }           from '../src/core/database/db.js';
 import { Dramaturge }  from '../src/core/Engine.js';
-import { KParser }      from '../src/core/parser/Parser.js';
+import { KParser }      from '../src/core/parser/Parser.ts';
 import { Renderer }   from '../src/modules/Renderer.js';
 import { AudioManager }      from '../src/modules/Audio.js';
 import { GameState }    from '../src/core/State.ts';

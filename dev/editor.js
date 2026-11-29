@@ -2,7 +2,7 @@
 // Lógica del editor de scripts .dan
 // Comunicación con canvas: localStorage['dan_script'] + localStorage['dan_filename']
 
-import { KParser } from '../src/core/parser/Parser.js';
+import { KParser } from '../src/core/parser/Parser.ts';
 
 const parser   = new KParser();
 
