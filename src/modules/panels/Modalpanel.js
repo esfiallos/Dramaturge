@@ -148,7 +148,7 @@ export class ModalPanel {
     #replaceButtonWithFreshClone(buttonRole, onClick) {
         const isConfirm   = buttonRole === 'confirm';
         const staleButton = isConfirm ? this.#confirmButton : this.#cancelButton;
-        const freshClone  = staleButton.cloneNode(true);
+        const freshClone  = /** @type {HTMLButtonElement} */ (staleButton.cloneNode(true));
 
         freshClone.addEventListener('click', onClick);
         staleButton.replaceWith(freshClone);

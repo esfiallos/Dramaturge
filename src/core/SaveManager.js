@@ -28,10 +28,10 @@ import { GameState } from './State.js';
 
 export class SaveManager {
 
-    /** @type {import('dexie').Dexie} */
+    /** @type {import('./database/db.js').DramaturgeDB} */
     #db;
 
-    /** @param {import('dexie').Dexie} db */
+    /** @param {import('./database/db.js').DramaturgeDB} db */
     constructor(db) {
         this.#db = db;
     }
@@ -120,7 +120,7 @@ export class SaveManager {
             input.type     = 'file';
             input.accept   = '.json';
             input.onchange = async (e) => {
-                const file = e.target.files[0];
+                const file = /** @type {HTMLInputElement} */ (e.target).files[0];
                 if (!file) { resolve(null); return; }
                 try {
                     const text = await file.text();

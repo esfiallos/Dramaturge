@@ -32,10 +32,10 @@ export const KDN_GRAMMAR = {
     // ── Diálogo y narración ───────────────────────────────────────────────────
     // valeria:neutral "Texto del diálogo."
     // valeria:triste  "Texto." [001]
-    DIALOGUE: /^(?<actor>\w+):(?<pose>\w+)\s+"(?<text>[^"]+)"(?:\s+\[(?<vo>\w+)\])?/s,
+    DIALOGUE: /^(?<actor>\w+):(?<pose>\w+)\s+"(?<text>(?:[^"\\]|\\.)+)"(?:\s+\[(?<vo>\w+)\])?/s,
 
     // narrate "Texto de narración sin personaje."
-    NARRATE: /^narrate\s+"(?<text>[^"]+)"/,
+    NARRATE: /^narrate\s+"(?<text>(?:[^"\\]|\\.)+)"/,
 
     // ── Escena ────────────────────────────────────────────────────────────────
     // bg.set forest
@@ -54,7 +54,7 @@ export const KDN_GRAMMAR = {
     WAIT: /^wait\s+(?<duration>\d+(?:\.\d+)?(?:s|ms))/,
 
     // puzzle P01 pass:"¡Lo lograste!" fail:"Casi. Sigamos."
-    PUZZLE: /^puzzle\s+(?<puzzleId>\w+)\s+pass:"(?<passText>[^"]+)"\s+fail:"(?<failText>[^"]+)"/,
+    PUZZLE: /^puzzle\s+(?<puzzleId>\w+)\s+pass:"(?<passText>(?:[^"\\]|\\.)+)"\s+fail:"(?<failText>(?:[^"\\]|\\.)+)"/,
 
     // goto cap01/scene_02
     // goto cap02/scene_01 fade:black
@@ -85,7 +85,7 @@ export const KDN_GRAMMAR = {
     // ── Galería ───────────────────────────────────────────────────────────────
     // unlock cg_01
     // unlock cg_reunion title:"La reunión"
-    UNLOCK: /^unlock\s+(?<cgId>\w+)(?:\s+title:"(?<title>[^"]+)")?/,
+    UNLOCK: /^unlock\s+(?<cgId>\w+)(?:\s+title:"(?<title>(?:[^"\\]|\\.)+)")?/,
 
     // ── Condicionales ─────────────────────────────────────────────────────────
     // Operadores soportados: == != > < >= <=

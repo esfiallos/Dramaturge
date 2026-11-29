@@ -18,7 +18,7 @@ import { SLOT_CONFIG } from '../../config/slots.js';
 
 /**
  * @typedef {Object} SlotData
- * @property {string}      slotId
+ * @property {import("../../config/slots.js").SlotId} slotId
  * @property {string}      displayName
  * @property {number|null} savedAt
  * @property {string|null} currentFile
@@ -26,9 +26,9 @@ import { SLOT_CONFIG } from '../../config/slots.js';
 
 /**
  * @typedef {Object} SlotPanelEvents
- * @property {(slotId: string) => void}                       onSaveRequested
- * @property {(slotId: string) => void}                       onLoadRequested
- * @property {(slotId: string, displayName: string) => void}  onDeleteRequested
+ * @property {(slotId: import("../../config/slots.js").SlotId) => void}                       onSaveRequested
+ * @property {(slotId: import("../../config/slots.js").SlotId) => void}                       onLoadRequested
+ * @property {(slotId: import("../../config/slots.js").SlotId, displayName: string) => void}  onDeleteRequested
  * @property {() => void}                                     onClose
  */
 
@@ -167,7 +167,7 @@ export class SlotPanel {
     }
 
     /**
-     * @param {string}        slotId
+     * @param {import("../../config/slots.js").SlotId} slotId
      * @param {string}        displayName
      * @param {SlotData|null} slotData
      */
@@ -207,7 +207,7 @@ export class SlotPanel {
     }
 
     /**
-     * @param {string} slotId
+     * @param {import("../../config/slots.js").SlotId} slotId
      * @param {string} displayName
      */
     #buildDeleteButton(slotId, displayName) {

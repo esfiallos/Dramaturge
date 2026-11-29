@@ -294,7 +294,7 @@ export class Renderer {
         }
 
         const sprite     = new Sprite(texture);
-        sprite._dramSlot = slot;
+        /** @type {any} */ (sprite)._dramSlot = slot;
         this.#positionSprite(sprite, slot);
         sprite.alpha = 0;
         this.spriteLayer.addChild(sprite);
@@ -800,7 +800,8 @@ export class Renderer {
             this.bgCurrent.height = height;
         }
         for (const [, sprite] of this.activeSprites) {
-            if (sprite._dramSlot) this.#positionSprite(sprite, sprite._dramSlot);
+            const slot = /** @type {any} */ (sprite)._dramSlot;
+            if (slot) this.#positionSprite(sprite, slot);
         }
     }
 
