@@ -49,6 +49,18 @@ A 3 pts/semana, **el MVP (solo Must) son ~53 sprints ≈ 12–13 meses** (el edi
 | DRM-004 | Limpiar deriva documental | 1 | M | D8 | README sin roadmap duplicado (apunta a BACKLOG); audio = Howler; archivos renombrados a `KOEDAN.md`/`WORKFLOW.md` o enlaces corregidos; `ConditionEvaluator` descrito como es; TODO.md enlaza a BACKLOG. |
 | DRM-005 | Limpiar ramas mergeadas y prototipos | 1 | M | D9 | Ramas mergeadas borradas (las remotas, con confirmación previa); `legacy novel/` e `intento de factorizacion novel/` archivados fuera del flujo de trabajo. |
 
+### Rendimiento y tiempos (sprint S9, tras la validación del 2026-11-29)
+
+Medido en el equipo de pruebas (4 núcleos, ~4 GB): la BGM tardaba ~2 s en decodificarse y ocupaba ~65 MB; cada fondo o sprite pedía 1–2 formatos inexistentes antes del real; las transiciones de texto se pisaban.
+
+| ID | Historia | Pts | Prio | Ref | Criterios de aceptación |
+|---|---|---|---|---|---|
+| DRM-130 | Música de fondo en streaming | 1 | M | §6 | La BGM empieza a sonar sin descargar ni decodificar el archivo completo; voz y efectos siguen en Web Audio; ducking y volumen sin cambios. |
+| DRM-131 | Duraciones unificadas | 1 | M | — | Una sola función `parseDuration` (`2s`, `1.5s`, `500ms`) para `bg.set`, `wait` y `fx`; `bg.set x fade 500ms` dura 0,5 s (antes 500 s). |
+| DRM-132 | Recordar el formato de cada imagen | 1 | M | D7 | Cada imagen prueba formatos una sola vez por sesión; las siguientes cargas van directo al archivo real. (La solución definitiva es el manifiesto, DRM-024.) |
+| DRM-133 | Animaciones que no se pisan y transiciones con su duración | 2 | M | SC1 | Una animación nueva sobre un objeto cancela la anterior; la transición a narración termina antes de escribir; el texto tras un puzzle espera a que se cierre la ventana del puzzle. |
+| DRM-134 | Medición de rendimiento con el panel visible | 1 | M | §6 | FPS y tiempos de escena medidos en el equipo de pruebas y anotados aquí. |
+
 ## E1 — Migración gradual a TypeScript
 
 > Regla: un módulo se migra **justo antes** de tocarlo para una feature, salvo el núcleo (011–015), que se migra al inicio.
@@ -192,9 +204,11 @@ A 3 pts/semana, **el MVP (solo Must) son ~53 sprints ≈ 12–13 meses** (el edi
 | **S6** | Instrucciones tipadas de forma exhaustiva | DRM-012 | 3 |
 | **S7** | El guionista ve errores claros (en tests/consola del editor) | DRM-030, DRM-013** | 4 |
 | **S8** | Núcleo del motor tipado | DRM-014 | 3 |
+| **S9** | Los tiempos se respetan y la escena carga rápido | DRM-130–134 | 6 |
 
 \* DRM-079 se adelanta porque es pequeña y define el campo `score` del estado tipado.
 \** S7 queda en 4 pts a propósito; si la velocidad real de S1–S6 es menor, DRM-013 pasa a S8.
+S9 se añadió tras la validación en el equipo de pruebas: son arreglos pequeños que afectan a todo lo que se prueba después. Las fases F1–F6 se corren un sprint.
 
 ### Hoja de ruta por fases (a partir de S9; se replanifica cada 3 sprints)
 

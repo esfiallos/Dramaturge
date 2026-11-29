@@ -132,6 +132,11 @@ export class AudioManager {
             src:    this.#buildSourceUrls(trackName, 'bgm'),
             volume: targetVolume,
             loop:   true,
+            // Streaming (HTML5 Audio): la pista empieza a sonar mientras se
+            // descarga. Con Web Audio, Howler descarga y decodifica el archivo
+            // entero antes de sonar (~2 s y ~65 MB para una pista de 3 min).
+            // Voz y efectos siguen en Web Audio: son cortos y necesitan latencia baja.
+            html5:  true,
             onloaderror: (id, error) => {
                 console.error(`[Audio] BGM no encontrado: "${trackName}"`, error);
             },
