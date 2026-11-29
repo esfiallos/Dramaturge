@@ -1,7 +1,7 @@
 # RFC — Koedan 2.0
 
-> **Historia:** DRM-032 · **Estado:** 🟡 Borrador, pendiente de aprobación del usuario · **Fecha:** 2026-11-28
-> **Cubre:** PRD K3–K9, K11, SC1–SC6 · **No se implementa nada hasta que este documento esté aprobado.**
+> **Historia:** DRM-032 · **Estado:** 🟢 Aprobado por el usuario el 2026-11-28 (D1–D10) · **Fecha:** 2026-11-28
+> **Cubre:** PRD K3–K9, K11, SC1–SC6 · Las historias de E3/E4 implementan este documento.
 > Referencia del lenguaje actual (1.x): [`KOEDAN.md`](../KOEDAN.md).
 
 ---
@@ -76,7 +76,7 @@ Las etiquetas van entre llaves. Las de estilo se cierran con `{/nombre}`; las de
 
 | Etiqueta | Efecto |
 |---|---|
-| `{rojo}…{/rojo}` · `{azul}…{/azul}` · `{dorado}…{/dorado}` | Color con nombre (la verdad roja y la azul, al estilo Umineko). |
+| `{rojo}…{/rojo}` · `{azul}…{/azul}` · `{dorado}…{/dorado}` | Color con nombre. El significado de cada color lo decide la narrativa de la novela; el motor solo cambia el color. |
 | `{color #a04040}…{/color}` | Color libre. |
 | `{b}…{/b}` · `{i}…{/i}` | Negrita · cursiva. |
 | `{temblor}…{/temblor}` | Letras que tiemblan. |
@@ -89,7 +89,7 @@ Las etiquetas van entre llaves. Las de estilo se cierran con `{/nombre}`; las de
 Para escribir una llave literal se usa `\{`.
 
 ```dan
-valeria:sorpresa "Eso {rojo}no{/rojo} es verdad.{p 0.6} {temblor}No puede ser.{/temblor}"
+valeria:sorpresa "Eso {rojo}no{/rojo} pasó así.{p 0.6} {temblor}No puede ser.{/temblor}"
 narrate "Primera línea.{br}Segunda línea, en el mismo cuadro."
 ```
 
@@ -437,5 +437,6 @@ goto cap03/scene_02 fade:black
 
 ## 14. Aprobación
 
-- [ ] D1–D10 aprobadas, o modificadas en este mismo PR.
-- [ ] Al aprobar: el estado pasa a 🟢 Aprobado, y `KOEDAN.md` se actualiza en cada historia de E3/E4 conforme se implementa cada parte.
+- [x] D1–D10 aprobadas por el usuario (2026-11-28), tal como se recomendaban.
+- [x] Ajuste en la revisión: los colores del marcado (`{rojo}`, `{azul}`…) son solo colores. No se copia ninguna mecánica de otra obra; el significado narrativo de cada color lo define la novela.
+- [ ] `KOEDAN.md` se actualiza en cada historia de E3/E4 conforme se implementa cada parte.
