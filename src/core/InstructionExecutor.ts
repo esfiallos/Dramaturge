@@ -412,6 +412,14 @@ export class InstructionExecutor {
     }
 
     async #renderNarrationLine(instruction: InstructionOf<'NARRATE'>): Promise<void> {
+        await this.#typeNarration(instruction.text);
+    }
+
+    /**
+     * Escribe un texto de narración: transición desde el diálogo si hace falta,
+     * historial y typewriter. Lo usan `narrate` y el texto tras un puzzle.
+     */
+    async #typeNarration(text: string): Promise<void> {
         if (this.#lastRenderedTextMode === 'dialogue') {
             await this.#renderer.modeTransition(true);
         }
@@ -419,10 +427,10 @@ export class InstructionExecutor {
         this.#lastRenderedTextMode              = 'narrate';
         this.#hooks.getState().visualState.mode = 'narrate';
 
-        this.#pushToBacklog({ speaker: null, text: instruction.text });
+        this.#pushToBacklog({ speaker: null, text });
 
         this.#hooks.setBlocked(true);
-        await this.#renderer.typewriter(null, instruction.text, () => {
+        await this.#renderer.typewriter(null, text, () => {
             this.#hooks.setBlocked(false);
             this.#hooks.onTextComplete();
         });
@@ -458,13 +466,9 @@ export class InstructionExecutor {
         this.#incrementPuzzleCounter(puzzlePassed);
         console.log(`[Executor] Puzzle "${instruction.puzzleId}" → ${puzzlePassed ? 'PASS' : 'FAIL'} (+${puzzlePassed ? result.score : 0} pts, total ${state.score})`);
 
-        state.visualState.mode = 'narrate';
-        const resultText       = puzzlePassed ? instruction.passText : instruction.failText;
-
-        await this.#renderer.typewriter(null, resultText, () => {
-            this.#hooks.setBlocked(false);
-            this.#hooks.onTextComplete();
-        });
+        // El texto de acierto/fallo es narración normal: con su transición
+        // desde el diálogo y en el historial (DRM-133).
+        await this.#typeNarration(puzzlePassed ? instruction.passText : instruction.failText);
     }
 
     async #navigateToScene(instruction: InstructionOf<'GOTO'>): Promise<void> {
