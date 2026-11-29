@@ -21,14 +21,14 @@
 //   applyNarrationMode(on)  → Engine llama al restaurar estado desde save
 
 import { Application, Assets, Sprite, Container } from 'pixi.js';
+import { parseDuration } from '../core/duration.ts';
+import { createFormatResolver } from './imageFormats.ts';
 
 // ─── Constantes ───────────────────────────────────────────────────────────────
 
 /** Posición X normalizada de cada slot de sprite en pantalla. */
 const SLOT_X = Object.freeze({ left: 0.20, center: 0.50, right: 0.80 });
 
-/** Formatos de imagen probados en orden de preferencia. */
-const IMAGE_FORMATS = ['webp', 'png', 'jpg', 'jpeg'];
 
 /** Altura máxima de un sprite como fracción de la pantalla. */
 const SPRITE_HEIGHT_RATIO = 0.82;
@@ -62,27 +62,13 @@ const EASING = Object.freeze({
 // ─── Helpers de módulo ────────────────────────────────────────────────────────
 
 /**
- * Carga una textura probando formatos en orden de preferencia.
- * Si el path ya tiene extensión conocida, la intenta primero.
+ * Carga una textura sin extensión probando formatos una sola vez por sesión
+ * (DRM-132). PixiJS Assets necesita la extensión para elegir el parser y
+ * cachea las texturas cargadas; el resolver recuerda qué formato existe.
  *
- * PixiJS Assets necesita extensión explícita para seleccionar el parser correcto.
- *
- * @param   {string} path — con o sin extensión ('v_idle.webp' | 'v_idle')
- * @returns {Promise<import('pixi.js').Texture|null>}
+ * @type {(path: string) => Promise<import('pixi.js').Texture|null>}
  */
-async function loadTexture(path) {
-    const existingExt = IMAGE_FORMATS.find(f => path.toLowerCase().endsWith(`.${f}`));
-    const base        = existingExt ? path.slice(0, -(existingExt.length + 1)) : path;
-    const order       = existingExt
-        ? [existingExt, ...IMAGE_FORMATS.filter(f => f !== existingExt)]
-        : IMAGE_FORMATS;
-
-    for (const fmt of order) {
-        try { return await Assets.load(`${base}.${fmt}`); }
-        catch { /* continuar con el siguiente formato */ }
-    }
-    return null;
-}
+const loadTexture = createFormatResolver((url) => Assets.load(url));
 
 /**
  * Aplica una curva de easing a un valor t normalizado (0–1) para animaciones Ticker.
@@ -354,7 +340,7 @@ export class Renderer {
      * @param {string|number} [time]
      */
     async changeBackground(target, effect = 'fade', time = '1s') {
-        const ms      = this.#parseTime(time);
+        const ms      = parseDuration(time, 1000);
         const path    = `${import.meta.env.BASE_URL}assets/bg/${target}`;
         const texture = await loadTexture(path);
 
@@ -803,13 +789,6 @@ export class Renderer {
             const slot = /** @type {any} */ (sprite)._dramSlot;
             if (slot) this.#positionSprite(sprite, slot);
         }
-    }
-
-    /** @param {string|number} value — '2s' | '500ms' | número en ms */
-    #parseTime(value) {
-        if (typeof value === 'number') return value;
-        if (value.endsWith('ms')) return parseInt(value);
-        return parseFloat(value) * 1000;
     }
 
     /** @param {boolean} visible */

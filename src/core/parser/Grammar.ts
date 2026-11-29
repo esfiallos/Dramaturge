@@ -39,8 +39,8 @@ export const KDN_GRAMMAR = {
     // ── Escena ────────────────────────────────────────────────────────────────
     // bg.set forest
     // bg.set mansion fade 2s
-    // bg.set void fade:500ms
-    BG_COMMAND: /^bg\.set\s+(?<target>\w+)(?:\s+(?<effect>\w+)(?:[:\s](?<time>[\d.]+s?))?)?/,
+    // bg.set void fade:500ms   (sin unidad = segundos)
+    BG_COMMAND: /^bg\.set\s+(?<target>\w+)(?:\s+(?<effect>\w+)(?:[:\s](?<time>\d+(?:\.\d+)?(?:ms|s)?))?)?/,
 
     // ── Audio ─────────────────────────────────────────────────────────────────
     // audio.bgm play[track_01]
