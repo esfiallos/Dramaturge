@@ -85,8 +85,8 @@ Node.js 20.19+ o 22.12+ (requisito de Vite 7). Sin otras dependencias de sistema
 | `src/main.js` | — | Bootstrap · instancia todos los módulos · **InputGate** centralizado |
 | `src/style.css` | — | Sistema de diseño · tokens CSS · fuentes · layout base |
 | `src/menu-additions.css` | — | HUD activo · backlog · galería · responsive · letterbox |
-| `src/core/Engine.js` | `Dramaturge` | Bucle de avance (CUÁNDO avanzar) · skip/auto · autosave |
-| `src/core/InstructionExecutor.js` | `InstructionExecutor` | Ejecución de cada instrucción (CÓMO) · condiciones · backlog |
+| `src/core/Engine.ts` | `Dramaturge` | Bucle de avance (CUÁNDO avanzar) · skip/auto · autosave |
+| `src/core/InstructionExecutor.ts` | `InstructionExecutor` | Ejecución de cada instrucción (CÓMO) · condiciones · backlog |
 | `src/core/State.ts` | `GameState` | Tipos del save (`GameStateSnapshot`, `SaveData`, `SaveSlotId`) · flags · inventario · `highWaterMark` · `visualState` |
 | `src/core/SaveManager.ts` | `SaveManager` | Lectura/escritura a Dexie · export/import JSON |
 | `src/core/SceneManager.js` | `SceneManager` | Fetch de `.dan` · caché de instrucciones · goto vs continuar |
@@ -158,7 +158,7 @@ Node.js 20.19+ o 22.12+ (requisito de Vite 7). Sin otras dependencias de sistema
 │   ├── main.js · style.css · menu-additions.css
 │   ├── config/slots.js
 │   ├── core/
-│   │   ├── Engine.js · InstructionExecutor.js · State.ts
+│   │   ├── Engine.ts · InstructionExecutor.ts · EngineHooks.ts · State.ts
 │   │   ├── SaveManager.ts · SceneManager.js
 │   │   ├── models/Character.ts
 │   │   ├── parser/Instruction.ts · Grammar.ts · Parser.ts

@@ -4,7 +4,7 @@
 // Emite estado al debug vía BroadcastChannel('dan-debug').
 
 import { db }           from '../src/core/database/db.ts';
-import { Dramaturge }  from '../src/core/Engine.js';
+import { Dramaturge }  from '../src/core/Engine.ts';
 import { KParser }      from '../src/core/parser/Parser.ts';
 import { Renderer }   from '../src/modules/Renderer.js';
 import { AudioManager }      from '../src/modules/Audio.js';

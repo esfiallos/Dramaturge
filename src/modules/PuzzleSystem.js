@@ -62,7 +62,7 @@ export class PuzzleSystem {
      * `score` son los puntos del campo `score` del puzzle si se resolvió, o 0.
      * Esta función es la que se inyecta como engine.puzzleResolver.
      * @param   {string} puzzleId
-     * @returns {Promise<import('../core/InstructionExecutor.js').PuzzleResult>}
+     * @returns {Promise<import('../core/InstructionExecutor.ts').PuzzleResult>}
      */
     async open(puzzleId) {
         const data = await this.db.puzzles.get(puzzleId);

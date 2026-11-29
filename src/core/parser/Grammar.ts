@@ -10,7 +10,7 @@
  *   1. Definir el regex aquí con named groups
  *   2. Definir su tipo en `Instruction.ts`
  *   3. Añadir la entrada en `PARSE_RULES` (Parser.ts)
- *   4. Añadir el handler en `InstructionExecutor.js`
+ *   4. Añadir el handler en `InstructionExecutor.ts`
  */
 export const KDN_GRAMMAR = {
 

@@ -1,4 +1,4 @@
-// src/core/Engine.js
+// src/core/Engine.ts
 //
 // RESPONSABILIDAD:
 //   Saber CUÁNDO avanzar y gestionar el flujo de ejecución.
@@ -13,27 +13,27 @@
 //   InstructionExecutor gestiona personajes, sprites, backlog y diálogos.
 //   La comunicación entre ambos es exclusivamente a través de EngineHooks.
 
-import { GameState }            from './State.ts';
-import { InstructionExecutor }  from './InstructionExecutor.js';
+import { GameState, type AudioSettings, type SaveSlotId, type VisualState } from './State.ts';
+import { InstructionExecutor } from './InstructionExecutor.ts';
+import type { DramaturgeDB } from './database/db.ts';
+import type { SaveManager } from './SaveManager.ts';
+import type { Instruction } from './parser/Instruction.ts';
+import type {
+    BacklogEntry,
+    EngineAudio,
+    EngineHooks,
+    EngineRenderer,
+    PuzzleResolver,
+    SceneLoader,
+} from './EngineHooks.ts';
+
+export type { PuzzleResolver, SceneLoader };
 
 // ─── Constantes ───────────────────────────────────────────────────────────────
 
 const AUTOSAVE_DEBOUNCE_MS     = 2500;
 const SKIP_ADVANCE_INTERVAL_MS = 30;
 const AUTO_ADVANCE_DEFAULT_MS  = 1800;
-
-// ─── Typedefs ─────────────────────────────────────────────────────────────────
-
-/** @typedef {import('./parser/Instruction.ts').Instruction} ParsedInstruction */
-
-/** @typedef {import('./InstructionExecutor.js').PuzzleResolver} PuzzleResolver */
-
-/**
- * @callback SceneLoader
- * @param {string}      target
- * @param {string|null} fadeColor
- * @returns {Promise<void>}
- */
 
 // ─── Engine ───────────────────────────────────────────────────────────────────
 
@@ -58,52 +58,33 @@ export class Dramaturge {
 
     // ── Dependencias ───────────────────────────────────────────────────────
 
-    /** @type {import('./database/db.ts').DramaturgeDB} */
-    #db;
-
-    /** @type {import('../modules/Renderer.js').Renderer} */
-    renderer;
-
-    /** @type {import('../modules/Audio.js').AudioManager} */
-    audio;
-
-    /** @type {GameState} */
-    state;
-
-    /** @type {import('./SaveManager.ts').SaveManager|null} */
-    #saveManager;
-
-    /** @type {InstructionExecutor} */
-    #executor;
+    renderer: EngineRenderer;
+    audio: EngineAudio;
+    state: GameState;
+    readonly #saveManager: SaveManager | null;
+    readonly #executor: InstructionExecutor;
 
     // ── Callbacks externos ─────────────────────────────────────────────────
 
-    /** @type {PuzzleResolver|null} */
-    puzzleResolver = null;
-
-    /** @type {SceneLoader|null} */
-    sceneLoader = null;
+    puzzleResolver: PuzzleResolver | null = null;
+    sceneLoader: SceneLoader | null = null;
 
     // ── Estado de ejecución ────────────────────────────────────────────────
 
-    /** @type {ParsedInstruction[]} */
-    instructions = [];
+    instructions: Instruction[] = [];
 
-    /** @type {number} — índice de la próxima instrucción a ejecutar */
+    /** Índice de la próxima instrucción a ejecutar. */
     currentIndex = 0;
 
-    /** @type {boolean} — true mientras el engine espera input del jugador */
+    /** true mientras el engine espera input del jugador. */
     isBlocked = false;
 
     // ── Modos de lectura ───────────────────────────────────────────────────
 
-    /** @type {boolean} */
     autoMode = false;
-
-    /** @type {boolean} */
     skipMode = false;
 
-    /** @type {number} — ms entre avances en modo automático */
+    /** ms entre avances en modo automático. */
     autoAdvanceDelayMs = AUTO_ADVANCE_DEFAULT_MS;
 
     /**
@@ -111,44 +92,37 @@ export class Dramaturge {
      * La instrucción con índice `i` está leída si `i < highWaterMark`;
      * 0 significa "nada leído en esta escena". Se reinicia en cada `loadScript()`.
      * El modo skip solo avanza hasta este punto — nunca más allá.
-     * @type {number}
      */
     highWaterMark = 0;
 
     // ── Guards y timers ────────────────────────────────────────────────────
 
-    /** @type {boolean} — previene re-entrancia en next() */
+    /** Previene re-entrancia en next(). */
     #isAdvancing = false;
 
-    /** @type {ReturnType<typeof setTimeout>|null} */
-    #readingModeTimer = null;
+    #readingModeTimer: ReturnType<typeof setTimeout> | null = null;
+    #autosaveTimer: ReturnType<typeof setTimeout> | null = null;
 
-    /** @type {ReturnType<typeof setTimeout>|null} */
-    #autosaveTimer = null;
-
-    /** @type {Function|null} — callback cuando el skip para automáticamente */
-    #onSkipStop = null;
+    /** Callback cuando el skip para automáticamente. */
+    #onSkipStop: (() => void) | null = null;
 
     /**
      * Timestamp de inicio de la sesión actual.
      * Se resetea cada vez que #syncStateSnapshot() acumula el tiempo.
-     * @type {number}
      */
     #sessionStartTimestamp = Date.now();
 
-    /**
-     * @param {import('./database/db.ts').DramaturgeDB} db
-     * @param {import('../modules/Renderer.js').Renderer}      renderer
-     * @param {import('../modules/Audio.js').AudioManager}     audio
-     * @param {GameState}                                      [state]
-     * @param {import('./SaveManager.ts').SaveManager|null}    [saveManager]
-     */
-    constructor(db, renderer, audio, state = null, saveManager = null) {
-        this.#db          = db;
+    constructor(
+        db: DramaturgeDB,
+        renderer: EngineRenderer,
+        audio: EngineAudio,
+        state: GameState | null = null,
+        saveManager: SaveManager | null = null,
+    ) {
         this.renderer     = renderer;
         this.audio        = audio;
-        this.state        = state       ?? new GameState();
-        this.#saveManager = saveManager ?? null;
+        this.state        = state ?? new GameState();
+        this.#saveManager = saveManager;
 
         this.#executor = new InstructionExecutor(
             { db, renderer, audio },
@@ -163,26 +137,21 @@ export class Dramaturge {
     /**
      * Milisegundos transcurridos desde el inicio de la sesión actual.
      * Usado por MenuSystem para actualizar el HUD de tiempo en vivo.
-     * @returns {number}
      */
-    get sessionElapsedMs() {
+    get sessionElapsedMs(): number {
         return Date.now() - this.#sessionStartTimestamp;
     }
 
     /**
      * Historial de diálogos y narraciones (máx 80 entradas).
      * Expuesto para que MenuSystem lo pase al BacklogPanel.
-     * @returns {import('./InstructionExecutor.js').BacklogEntry[]}
      */
-    get backlog() {
+    get backlog(): BacklogEntry[] {
         return this.#executor.backlog;
     }
 
-    /**
-     * Carga instrucciones parseadas y reinicia el cursor de ejecución.
-     * @param {ParsedInstruction[]} parsedInstructions
-     */
-    async loadScript(parsedInstructions) {
+    /** Carga instrucciones parseadas y reinicia el cursor de ejecución. */
+    async loadScript(parsedInstructions: Instruction[]): Promise<void> {
         this.instructions  = parsedInstructions;
         this.currentIndex  = 0;
         // El progreso leído es por escena: un índice de otra escena no aplica aquí.
@@ -198,7 +167,7 @@ export class Dramaturge {
      * Si el engine está bloqueado → no hace nada.
      * Guard de re-entrancia → descarta llamadas mientras ya está avanzando.
      */
-    async next() {
+    async next(): Promise<void> {
         if (this.#isAdvancing) return;
 
         if (this.isBlocked) {
@@ -219,17 +188,14 @@ export class Dramaturge {
         }
     }
 
-    /**
-     * Restaura el engine desde un GameState guardado.
-     * @param {GameState} savedState
-     */
-    async resumeFromState(savedState) {
+    /** Restaura el engine desde un GameState guardado. */
+    async resumeFromState(savedState: GameState): Promise<void> {
         this.state         = savedState;
         this.currentIndex  = savedState.currentIndex;
         this.highWaterMark = savedState.highWaterMark ?? 0;
 
         this.#restoreAudioVolumes(savedState.audioSettings);
-        await this.#restoreVisualState(savedState.visualState ?? {});
+        await this.#restoreVisualState(savedState.visualState);
 
         console.log(`[Engine] Reanudando desde índice ${this.currentIndex}.`);
     }
@@ -238,7 +204,7 @@ export class Dramaturge {
      * Resetea el engine para iniciar una partida nueva.
      * Preserva las preferencias de audio del jugador.
      */
-    reset() {
+    reset(): void {
         this.state.reset();
         this.instructions  = [];
         this.currentIndex  = 0;
@@ -249,7 +215,7 @@ export class Dramaturge {
         this.skipMode      = false;
         this.#onSkipStop   = null;
 
-        clearTimeout(this.#readingModeTimer);
+        clearTimeout(this.#readingModeTimer ?? undefined);
         this.#executor.reset();
         this.renderer.clearScene?.();
 
@@ -259,21 +225,21 @@ export class Dramaturge {
     /**
      * Activa o desactiva el modo automático.
      * Mutuamente excluyente con skipMode.
-     * @returns {boolean} — estado resultante del modo auto
+     * @returns estado resultante del modo auto
      */
-    toggleAutoMode() {
+    toggleAutoMode(): boolean {
         this.autoMode = !this.autoMode;
         this.skipMode = false;
-        if (!this.autoMode) clearTimeout(this.#readingModeTimer);
+        if (!this.autoMode) clearTimeout(this.#readingModeTimer ?? undefined);
         return this.autoMode;
     }
 
     /**
      * Inicia el modo skip si hay progreso previo, o lo cancela si ya estaba activo.
-     * @param {Function} [onStop] - llamado cuando el skip para
-     * @returns {boolean} — true si el skip arrancó
+     * @param onStop - llamado cuando el skip para
+     * @returns true si el skip arrancó
      */
-    triggerSkipMode(onStop) {
+    triggerSkipMode(onStop?: () => void): boolean {
         if (this.skipMode) {
             this.#cancelSkipMode();
             onStop?.();
@@ -287,9 +253,9 @@ export class Dramaturge {
 
         this.skipMode    = true;
         this.autoMode    = false;
-        this.#onSkipStop = onStop;
+        this.#onSkipStop = onStop ?? null;
 
-        if (!this.isBlocked) this.next();
+        if (!this.isBlocked) void this.next();
         return true;
     }
 
@@ -297,11 +263,11 @@ export class Dramaturge {
      * Detiene todos los modos de lectura y fuerza un autosave inmediato.
      * Llamar al abrir el menú de pausa.
      */
-    stopAllReadingModes() {
+    stopAllReadingModes(): void {
         this.autoMode = false;
         this.skipMode = false;
-        clearTimeout(this.#readingModeTimer);
-        clearTimeout(this.#autosaveTimer);
+        clearTimeout(this.#readingModeTimer ?? undefined);
+        clearTimeout(this.#autosaveTimer ?? undefined);
 
         if (this.#saveManager && this.state) {
             this.#saveManager.save(this.state, 'autosave')
@@ -311,8 +277,7 @@ export class Dramaturge {
 
     // ── Save / Load ────────────────────────────────────────────────────────
 
-    /** @param {import('./SaveManager.ts').SaveSlotId} [slotId] */
-    async saveToSlot(slotId = 'slot_1') {
+    async saveToSlot(slotId: SaveSlotId = 'slot_1'): Promise<void> {
         if (!this.#saveManager) {
             console.warn('[Engine] saveToSlot: no hay SaveManager.');
             return;
@@ -321,20 +286,19 @@ export class Dramaturge {
         await this.#saveManager.save(this.state, slotId);
     }
 
-    /** @param {import('./SaveManager.ts').SaveSlotId} [slotId] */
-    async loadFromSlot(slotId = 'slot_1') {
+    async loadFromSlot(slotId: SaveSlotId = 'slot_1'): Promise<void> {
         if (!this.#saveManager) return;
         const savedState = await this.#saveManager.load(slotId);
         if (savedState) await this.resumeFromState(savedState);
     }
 
-    exportSaveToFile() {
+    exportSaveToFile(): void {
         if (!this.#saveManager) return;
         this.#syncStateSnapshot();
         this.#saveManager.exportToFile(this.state);
     }
 
-    async importSaveFromFile() {
+    async importSaveFromFile(): Promise<void> {
         if (!this.#saveManager) return;
         const importedState = await this.#saveManager.importFromFile();
         if (importedState) await this.resumeFromState(importedState);
@@ -351,7 +315,7 @@ export class Dramaturge {
      * Solo InstructionExecutor llama este método (a través de hooks.advance).
      * Los métodos públicos de Engine usan next().
      */
-    async #advance() {
+    async #advance(): Promise<void> {
         if (this.currentIndex >= this.instructions.length) {
             console.log('[Engine] Fin del script.');
             return;
@@ -366,7 +330,7 @@ export class Dramaturge {
 
         // El executor señaliza saltos condicionales devolviendo { jump: index }.
         // Engine aplica el salto y continúa el avance.
-        if (result?.jump !== undefined) {
+        if (result) {
             this.currentIndex = result.jump;
             await this.#advance();
         }
@@ -375,9 +339,8 @@ export class Dramaturge {
     /**
      * Si el skip está activo y la instrucción es texto ya visto,
      * activa el modo instantáneo en el renderer para esta línea.
-     * @param {ParsedInstruction} instruction
      */
-    #activateInstantModeIfSkipping(instruction) {
+    #activateInstantModeIfSkipping(instruction: Instruction): void {
         const isTextInstruction = instruction.type === 'DIALOGUE'
                                || instruction.type === 'NARRATE';
         const isAlreadySeen     = (this.currentIndex - 1) < this.highWaterMark;
@@ -393,15 +356,13 @@ export class Dramaturge {
 
     /**
      * Crea el objeto de hooks que InstructionExecutor usa para comunicarse
-     * con Engine. Bound en el constructor — no recrear por cada instrucción.
+     * con Engine. Se crea una vez en el constructor.
      *
      * Diseño intencional: hooks es un objeto plano con funciones, no una
      * referencia al Engine. Queda explícito qué puede hacer el executor
-     * con el engine — nada más que lo listado aquí.
-     *
-     * @returns {import('./InstructionExecutor.js').EngineHooks}
+     * con el engine — nada más que lo listado en EngineHooks.
      */
-    #buildEngineHooks() {
+    #buildEngineHooks(): EngineHooks {
         return {
             getState:          () => this.state,
             getSkipMode:       () => this.skipMode,
@@ -422,7 +383,7 @@ export class Dramaturge {
      * una línea de texto. Actualiza highWaterMark, programa autosave
      * y gestiona el avance automático si hay modo activo.
      */
-    #onTextLineComplete() {
+    #onTextLineComplete(): void {
         // currentIndex ya apunta a la instrucción siguiente: equivale a la
         // cantidad de instrucciones leídas hasta la línea recién completada.
         const readCount = this.currentIndex;
@@ -436,42 +397,43 @@ export class Dramaturge {
 
     // ── Modo skip ──────────────────────────────────────────────────────────
 
-    #cancelSkipMode() {
+    #cancelSkipMode(): void {
         this.skipMode = false;
-        clearTimeout(this.#readingModeTimer);
+        clearTimeout(this.#readingModeTimer ?? undefined);
         this.#onSkipStop?.();
         this.#onSkipStop = null;
     }
 
     // ── Autosave y scheduling ──────────────────────────────────────────────
 
-    #syncStateSnapshot() {
+    #syncStateSnapshot(): void {
         this.state.currentIndex  = this.currentIndex;
         this.state.highWaterMark = this.highWaterMark;
         this.state.playTime     += Math.floor(this.sessionElapsedMs / 1000);
         this.#sessionStartTimestamp = Date.now();
     }
 
-    #scheduleAutosave() {
-        if (!this.#saveManager) return;
-        clearTimeout(this.#autosaveTimer);
+    #scheduleAutosave(): void {
+        const saveManager = this.#saveManager;
+        if (!saveManager) return;
+        clearTimeout(this.#autosaveTimer ?? undefined);
         this.#autosaveTimer = setTimeout(() => {
-            this.#saveManager.save(this.state, 'autosave')
+            saveManager.save(this.state, 'autosave')
                 .catch(err => console.error('[Engine] Autosave falló:', err));
         }, AUTOSAVE_DEBOUNCE_MS);
     }
 
-    #scheduleNextAdvanceIfReadingMode() {
+    #scheduleNextAdvanceIfReadingMode(): void {
         if (this.autoMode) {
-            clearTimeout(this.#readingModeTimer);
+            clearTimeout(this.#readingModeTimer ?? undefined);
             this.#readingModeTimer = setTimeout(() => {
-                if (this.autoMode && !this.isBlocked) this.next();
+                if (this.autoMode && !this.isBlocked) void this.next();
             }, this.autoAdvanceDelayMs);
 
         } else if (this.skipMode) {
             const stillHasSeenContent = this.currentIndex < this.highWaterMark;
             if (stillHasSeenContent) {
-                clearTimeout(this.#readingModeTimer);
+                clearTimeout(this.#readingModeTimer ?? undefined);
                 this.#readingModeTimer = setTimeout(() => {
                     if (!this.skipMode || this.#isAdvancing) return;
                     this.#isAdvancing = true;
@@ -487,15 +449,13 @@ export class Dramaturge {
     // RESTAURACIÓN DE ESTADO AL CARGAR
     // ─────────────────────────────────────────────────────────────────────────
 
-    /** @param {{ bgmVolume: number, sfxVolume: number, voiceVolume: number }} settings */
-    #restoreAudioVolumes(settings) {
+    #restoreAudioVolumes(settings: AudioSettings): void {
         this.audio.setVolume('bgm',   settings.bgmVolume);
         this.audio.setVolume('se',    settings.sfxVolume);
         this.audio.setVolume('voice', settings.voiceVolume);
     }
 
-    /** @param {object} visualState */
-    async #restoreVisualState(visualState) {
+    async #restoreVisualState(visualState: Partial<VisualState> = {}): Promise<void> {
         if (visualState.bg) {
             await this.renderer.changeBackground(visualState.bg, 'none');
         }
