@@ -22,7 +22,7 @@
  */
 export class SceneManager {
 
-    /** @type {import('./Engine.js').Dramaturge} */
+    /** @type {import('./Engine.ts').Dramaturge} */
     #engine;
 
     /** @type {import('./parser/Parser.ts').KParser} */
@@ -39,7 +39,7 @@ export class SceneManager {
     #parsedInstructionsCache = new Map();
 
     /**
-     * @param {import('./Engine.js').Dramaturge}      engine
+     * @param {import('./Engine.ts').Dramaturge}      engine
      * @param {import('./parser/Parser.ts').KParser}  parser
      * @param {string} [scriptsBasePath]
      */

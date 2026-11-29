@@ -3,7 +3,7 @@
 
 import { db }                from './core/database/db.ts';
 import { seedProductionDB }  from './core/database/seed.js';
-import { Dramaturge }        from './core/Engine.js';
+import { Dramaturge }        from './core/Engine.ts';
 import { KParser }           from './core/parser/Parser.ts';
 import { Renderer }          from './modules/Renderer.js';
 import { AudioManager }      from './modules/Audio.js';

@@ -13,7 +13,7 @@ import { SLOT_CONFIG }  from '../config/slots.js';
 
 /**
  * @typedef {Object} MenuSystemConfig
- * @property {import('../core/Engine.js').Dramaturge}         engine
+ * @property {import('../core/Engine.ts').Dramaturge}         engine
  * @property {import('../core/SaveManager.ts').SaveManager}   saveManager
  * @property {import('../core/SceneManager.js').SceneManager} sceneManager
  * @property {import('./Audio.js').AudioManager}              audio
@@ -50,7 +50,7 @@ export class MenuSystem {
 
     // ── Dependencias ───────────────────────────────────────────────────────
 
-    /** @type {import('../core/Engine.js').Dramaturge} */
+    /** @type {import('../core/Engine.ts').Dramaturge} */
     #engine;
 
     /** @type {import('../core/SaveManager.ts').SaveManager} */

@@ -1,4 +1,4 @@
-// src/core/InstructionExecutor.js
+// src/core/InstructionExecutor.ts
 //
 // Ejecuta instrucciones individuales del lenguaje Koedan.
 //
@@ -18,85 +18,75 @@
 //   4. Aquí                  — handler en #handlers (si falta, no compila)
 
 import { Character } from './models/Character.ts';
+import type { DramaturgeDB } from './database/db.ts';
+import type { SpriteSlotState } from './State.ts';
+import type {
+    ComparisonOp,
+    Condition,
+    Instruction,
+    InstructionHandlers,
+    InstructionOf,
+} from './parser/Instruction.ts';
+import type {
+    BacklogEntry,
+    DispatchResult,
+    EngineAudio,
+    EngineHooks,
+    EngineRenderer,
+    PuzzleResult,
+    SpriteSlot,
+} from './EngineHooks.ts';
 
-/** @typedef {import('./parser/Instruction.ts').Instruction} Instruction */
-/** @typedef {import('./parser/Instruction.ts').Condition} Condition */
-/**
- * @template R
- * @typedef {import('./parser/Instruction.ts').InstructionHandlers<R>} InstructionHandlers
- */
-/**
- * @template {Instruction['type']} T
- * @typedef {import('./parser/Instruction.ts').InstructionOf<T>} InstructionOf
- */
-/** @typedef {{ jump: number } | null} DispatchResult */
+export type * from './EngineHooks.ts';
 
 // ─── Utilidades de módulo ─────────────────────────────────────────────────────
 
 const DEPLOYMENT_BASE_URL  = import.meta.env.BASE_URL;
 const BACKLOG_MAX_ENTRIES  = 80;
 
-/**
- * @param {string} relativePath
- * @returns {string}
- */
-function buildAssetUrl(relativePath) {
+function buildAssetUrl(relativePath: string): string {
     return `${DEPLOYMENT_BASE_URL}${relativePath.replace(/^\//, '')}`;
 }
 
-/**
- * @param {string} durationString — '2s', '500ms', '1.5s'
- * @returns {number} — milisegundos
- */
-function parseDurationToMs(durationString) {
+/** '2s', '500ms', '1.5s' → milisegundos */
+function parseDurationToMs(durationString: string): number {
     if (durationString.endsWith('ms')) return parseInt(durationString);
     return Math.round(parseFloat(durationString) * 1000);
 }
 
-// ─── Typedefs ─────────────────────────────────────────────────────────────────
+/** Convierte un valor a su tipo nativo para comparaciones de condiciones. */
+function coerceToNativeType(rawValue: unknown): unknown {
+    if (rawValue === 'true')  return true;
+    if (rawValue === 'false') return false;
+    const asNumber = Number(rawValue);
+    return Number.isNaN(asNumber) ? rawValue : asNumber;
+}
 
-/**
- * @typedef {'left' | 'center' | 'right'} SpriteSlot
- */
-
-/**
- * @typedef {Object} BacklogEntry
- * @property {string|null} speaker
- * @property {string}      text
- */
-
-/**
- * Resultado de resolver un puzzle.
- * @typedef {Object} PuzzleResult
- * @property {boolean} passed - Si el jugador lo resolvió
- * @property {number}  score  - Puntos que suma al puntaje acumulado (0 si falló)
- */
-
-/**
- * Abre un puzzle y espera la respuesta del jugador. Por compatibilidad,
- * puede devolver solo un booleano (equivale a `{ passed, score: 0 }`).
- * @typedef {(puzzleId: string) => Promise<boolean | PuzzleResult>} PuzzleResolver
- */
-
-/**
- * Conjunto de funciones que InstructionExecutor necesita llamar en Engine.
- * Engine las construye y las pasa al crear el executor.
- *
- * Usando un objeto de hooks en lugar de una referencia directa al Engine
- * se evita el acoplamiento circular y queda explícito qué puede hacer
- * el executor con el engine — nada más.
- *
- * @typedef {Object} EngineHooks
- * @property {() => import('./State.ts').GameState}  getState         - Estado actual
- * @property {() => boolean}                         getSkipMode      - Si skip está activo
- * @property {() => PuzzleResolver|null}             getPuzzleResolver
- * @property {() => Function|null}                   getSceneLoader
- * @property {() => Promise<void>}                   advance          - Avanza al siguiente paso
- * @property {(blocked: boolean) => void}            setBlocked       - Bloquea o desbloquea
- * @property {() => void}                            onTextComplete   - Fin de typewriter
- */
+function compare(left: unknown, op: ComparisonOp, right: unknown): boolean {
+    switch (op) {
+        case '==': return left == right;
+        case '!=': return left != right;
+        case '>':  return Number(left) >  Number(right);
+        case '<':  return Number(left) <  Number(right);
+        case '>=': return Number(left) >= Number(right);
+        case '<=': return Number(left) <= Number(right);
+        default: {
+            const unknownOp: never = op;
+            console.warn(`[Executor] Operador desconocido: "${unknownOp as string}"`);
+            return false;
+        }
+    }
+}
 
 // ─── InstructionExecutor ──────────────────────────────────────────────────────
+
+export interface ExecutorDependencies {
+    db: DramaturgeDB;
+    renderer: EngineRenderer;
+    audio: EngineAudio;
+}
+
+type HandlerResult = Promise<DispatchResult | void>;
 
 /**
  * Ejecuta instrucciones individuales del lenguaje Koedan.
@@ -112,44 +102,28 @@ export class InstructionExecutor {
 
     // ── Dependencias externas ──────────────────────────────────────────────
 
-    /** @type {import('./database/db.ts').DramaturgeDB} */
-    #db;
-
-    /** @type {import('../modules/Renderer.js').Renderer} */
-    #renderer;
-
-    /** @type {import('../modules/Audio.js').AudioManager} */
-    #audio;
-
-    /** @type {EngineHooks} */
-    #hooks;
+    readonly #db: DramaturgeDB;
+    readonly #renderer: EngineRenderer;
+    readonly #audio: EngineAudio;
+    readonly #hooks: EngineHooks;
 
     // ── Estado de escena ───────────────────────────────────────────────────
 
-    /** @type {Map<string, Character>} — actores cargados en memoria */
-    #loadedCharacters = new Map();
+    /** Actores cargados en memoria. */
+    #loadedCharacters = new Map<string, Character>();
 
-    /**
-     * ActorId que ocupa cada slot de sprite en pantalla.
-     * @type {Record<SpriteSlot, string|null>}
-     */
-    #occupiedSlots = { left: null, center: null, right: null };
+    /** ActorId que ocupa cada slot de sprite en pantalla. */
+    #occupiedSlots: Record<SpriteSlot, string | null> = { left: null, center: null, right: null };
 
     // ── Historial de diálogos ──────────────────────────────────────────────
 
-    /** @type {BacklogEntry[]} */
-    #backlog = [];
+    #backlog: BacklogEntry[] = [];
 
     // ── Tracking de modo de texto ──────────────────────────────────────────
 
-    /** @type {'dialogue' | 'narrate' | null} */
-    #lastRenderedTextMode = null;
+    #lastRenderedTextMode: 'dialogue' | 'narrate' | null = null;
 
-    /**
-     * @param {{ db: import('./database/db.ts').DramaturgeDB, renderer: object, audio: object }} deps
-     * @param {EngineHooks} hooks
-     */
-    constructor({ db, renderer, audio }, hooks) {
+    constructor({ db, renderer, audio }: ExecutorDependencies, hooks: EngineHooks) {
         this.#db       = db;
         this.#renderer = renderer;
         this.#audio    = audio;
@@ -158,31 +132,20 @@ export class InstructionExecutor {
 
     // ── API pública ────────────────────────────────────────────────────────
 
-    /**
-     * El historial de diálogos. Engine lo expone hacia el exterior (MenuSystem).
-     * @returns {BacklogEntry[]}
-     */
-    get backlog() { return this.#backlog; }
+    /** El historial de diálogos. Engine lo expone hacia el exterior (MenuSystem). */
+    get backlog(): BacklogEntry[] { return this.#backlog; }
 
-    /**
-     * Personajes cargados en memoria.
-     * Engine lo necesita en resumeFromState para restaurar sprites.
-     * @returns {Map<string, Character>}
-     */
-    get loadedCharacters() { return this.#loadedCharacters; }
+    /** Personajes cargados en memoria. */
+    get loadedCharacters(): Map<string, Character> { return this.#loadedCharacters; }
 
-    /**
-     * Slots ocupados por actores.
-     * Engine lo necesita en resumeFromState para restaurar sprites.
-     * @returns {Record<SpriteSlot, string|null>}
-     */
-    get occupiedSlots() { return this.#occupiedSlots; }
+    /** Slots ocupados por actores. */
+    get occupiedSlots(): Record<SpriteSlot, string | null> { return this.#occupiedSlots; }
 
     /**
      * Limpia el estado de escena para una partida nueva.
      * Llamar desde Engine.reset().
      */
-    reset() {
+    reset(): void {
         this.#loadedCharacters.clear();
         this.#occupiedSlots        = { left: null, center: null, right: null };
         this.#backlog              = [];
@@ -192,13 +155,11 @@ export class InstructionExecutor {
     /**
      * Restaura los sprites activos al cargar una partida guardada.
      * Llamar desde Engine.resumeFromState().
-     *
-     * @param {Record<SpriteSlot, { actorId: string, path: string }>} savedSprites
      */
-    async restoreSprites(savedSprites) {
+    async restoreSprites(savedSprites: Record<string, SpriteSlotState>): Promise<void> {
         for (const [slot, { actorId, path }] of Object.entries(savedSprites)) {
             await this.#getOrLoadCharacter(actorId);
-            this.#occupiedSlots[slot] = actorId;
+            this.#occupiedSlots[slot as SpriteSlot] = actorId;
             await this.#renderer.renderSprite(actorId, path, slot, 'none');
         }
     }
@@ -217,10 +178,8 @@ export class InstructionExecutor {
      *
      * Regla invariable: nunca llamar Engine.next() desde aquí —
      * siempre `this.#hooks.advance()` para evitar romper el re-entrancy guard.
-     *
-     * @type {InstructionHandlers<Promise<DispatchResult | void>>}
      */
-    #handlers = {
+    #handlers: InstructionHandlers<HandlerResult> = {
 
         // ── Personajes ─────────────────────────────────────────────────────
 
@@ -336,13 +295,11 @@ export class InstructionExecutor {
 
     /**
      * Ejecuta una instrucción Koedan con su handler.
-     *
-     * @param   {Instruction} instruction
-     * @returns {Promise<DispatchResult>} — `{ jump }` si hay que saltar, o null
+     * @returns `{ jump }` si hay que saltar, o null
      */
-    async dispatch(instruction) {
-        const handler = /** @type {((instruction: Instruction) => Promise<DispatchResult | void>) | undefined} */ (
-            this.#handlers[instruction.type]);
+    async dispatch(instruction: Instruction): Promise<DispatchResult> {
+        const handler = this.#handlers[instruction.type] as
+            ((instruction: Instruction) => HandlerResult) | undefined;
 
         if (!handler) {
             // Solo posible con datos no producidos por el parser (p. ej. un tipo inventado).
@@ -359,8 +316,7 @@ export class InstructionExecutor {
     // HANDLERS PRIVADOS
     // ─────────────────────────────────────────────────────────────────────────
 
-    /** @param {string[]} characterIds */
-    async #loadCharactersIntoMemory(characterIds) {
+    async #loadCharactersIntoMemory(characterIds: string[]): Promise<void> {
         for (const characterId of characterIds) {
             await this.#getOrLoadCharacter(characterId);
         }
@@ -373,10 +329,9 @@ export class InstructionExecutor {
      * una partida solo se restauran los que estaban en pantalla. Por eso
      * `show` y los diálogos cargan bajo demanda a cualquier otro personaje.
      *
-     * @param   {string} characterId
-     * @returns {Promise<Character|null>} null si no existe en la DB
+     * @returns null si no existe en la DB
      */
-    async #getOrLoadCharacter(characterId) {
+    async #getOrLoadCharacter(characterId: string): Promise<Character | null> {
         const loaded = this.#loadedCharacters.get(characterId);
         if (loaded) return loaded;
 
@@ -391,15 +346,15 @@ export class InstructionExecutor {
         return character;
     }
 
-    /** @param {InstructionOf<'SPRITE_SHOW'>} instruction */
-    async #showCharacterSprite(instruction) {
+    async #showCharacterSprite(instruction: InstructionOf<'SPRITE_SHOW'>): Promise<void> {
         const character = await this.#getOrLoadCharacter(instruction.actor);
         if (!character) return;
 
         const spritePath = buildAssetUrl(character.getSprite(instruction.pose));
+        const slot       = instruction.slot as SpriteSlot;
 
         this.#removeCharacterFromOccupiedSlots(instruction.actor);
-        this.#occupiedSlots[instruction.slot] = instruction.actor;
+        this.#occupiedSlots[slot] = instruction.actor;
 
         await this.#renderer.renderSprite(
             instruction.actor, spritePath, instruction.slot, instruction.effect);
@@ -410,8 +365,7 @@ export class InstructionExecutor {
         };
     }
 
-    /** @param {InstructionOf<'SPRITE_HIDE'>} instruction */
-    async #hideCharacterSprite(instruction) {
+    async #hideCharacterSprite(instruction: InstructionOf<'SPRITE_HIDE'>): Promise<void> {
         const occupiedSlot = this.#findSlotOccupiedByCharacter(instruction.actor);
         if (!occupiedSlot) return;
 
@@ -421,8 +375,7 @@ export class InstructionExecutor {
         delete this.#hooks.getState().visualState.sprites[occupiedSlot];
     }
 
-    /** @param {InstructionOf<'AUDIO'>} instruction */
-    async #handleAudioInstruction(instruction) {
+    async #handleAudioInstruction(instruction: InstructionOf<'AUDIO'>): Promise<void> {
         if (instruction.audioType === 'bgm') {
             const volume = instruction.vol !== undefined ? parseFloat(instruction.vol) : 0.5;
             this.#audio.playBGM(instruction.param, volume);
@@ -432,16 +385,15 @@ export class InstructionExecutor {
         }
     }
 
-    /** @param {InstructionOf<'DIALOGUE'>} instruction */
-    async #renderDialogueLine(instruction) {
+    async #renderDialogueLine(instruction: InstructionOf<'DIALOGUE'>): Promise<void> {
         const character = await this.#getOrLoadCharacter(instruction.actor);
 
         if (this.#lastRenderedTextMode === 'narrate') {
             await this.#renderer.modeTransition(false);
         }
 
-        this.#lastRenderedTextMode                   = 'dialogue';
-        this.#hooks.getState().visualState.mode      = 'dialogue';
+        this.#lastRenderedTextMode              = 'dialogue';
+        this.#hooks.getState().visualState.mode = 'dialogue';
 
         if (instruction.pose && character) {
             const posePath   = buildAssetUrl(character.getSprite(instruction.pose));
@@ -463,8 +415,7 @@ export class InstructionExecutor {
         });
     }
 
-    /** @param {InstructionOf<'NARRATE'>} instruction */
-    async #renderNarrationLine(instruction) {
+    async #renderNarrationLine(instruction: InstructionOf<'NARRATE'>): Promise<void> {
         if (this.#lastRenderedTextMode === 'dialogue') {
             await this.#renderer.modeTransition(true);
         }
@@ -481,8 +432,7 @@ export class InstructionExecutor {
         });
     }
 
-    /** @param {string} duration */
-    async #waitIfNotSkipping(duration) {
+    async #waitIfNotSkipping(duration: string): Promise<void> {
         if (this.#hooks.getSkipMode()) return;
 
         this.#hooks.setBlocked(true);
@@ -490,13 +440,11 @@ export class InstructionExecutor {
         this.#hooks.setBlocked(false);
     }
 
-    /** @param {InstructionOf<'PUZZLE'>} instruction */
-    async #openAndResolvePuzzle(instruction) {
+    async #openAndResolvePuzzle(instruction: InstructionOf<'PUZZLE'>): Promise<void> {
         this.#hooks.setBlocked(true);
 
         const puzzleResolver = this.#hooks.getPuzzleResolver();
-        /** @type {PuzzleResult} */
-        let result = { passed: false, score: 0 };
+        let result: PuzzleResult = { passed: false, score: 0 };
 
         if (puzzleResolver) {
             const rawResult = await puzzleResolver(instruction.puzzleId);
@@ -523,8 +471,7 @@ export class InstructionExecutor {
         });
     }
 
-    /** @param {InstructionOf<'GOTO'>} instruction */
-    async #navigateToScene(instruction) {
+    async #navigateToScene(instruction: InstructionOf<'GOTO'>): Promise<void> {
         const sceneLoader = this.#hooks.getSceneLoader();
         if (!sceneLoader) {
             this.#hooks.getState().currentFile = `${instruction.target}.dan`;
@@ -534,8 +481,7 @@ export class InstructionExecutor {
         await sceneLoader(instruction.target, instruction.fadeColor ?? null);
     }
 
-    /** @param {InstructionOf<'UNLOCK'>} instruction */
-    async #unlockGalleryCg(instruction) {
+    async #unlockGalleryCg(instruction: InstructionOf<'UNLOCK'>): Promise<void> {
         const alreadyUnlocked = await this.#db.gallery?.get(instruction.cgId);
         if (alreadyUnlocked) return;
 
@@ -553,50 +499,29 @@ export class InstructionExecutor {
     // EVALUADOR DE CONDICIONES
     // ─────────────────────────────────────────────────────────────────────────
 
-    /**
-     * @param {Condition} condition
-     * @returns {boolean}
-     */
-    #evaluateCondition(condition) {
+    #evaluateCondition(condition: Condition): boolean {
         const state = this.#hooks.getState();
 
-        if (condition.type === 'IF_INVENTORY') {
-            return state.hasItem(condition.item);
-        }
+        switch (condition.type) {
+            case 'IF_INVENTORY':
+                return state.hasItem(condition.item);
 
-        if (condition.type === 'IF_FLAG') {
-            const storedValue   = this.#coerceToNativeType(state.getFlag(condition.key, null));
-            const expectedValue = this.#coerceToNativeType(condition.value);
-            return this.#compare(storedValue, condition.op, expectedValue);
-        }
+            case 'IF_FLAG':
+                return compare(
+                    coerceToNativeType(state.getFlag(condition.key, null)),
+                    condition.op,
+                    coerceToNativeType(condition.value),
+                );
 
-        if (condition.type === 'IF_SCORE') {
-            return this.#compare(state.score, condition.op, Number(condition.value));
-        }
+            case 'IF_SCORE':
+                return compare(state.score, condition.op, Number(condition.value));
 
-        /** @type {never} — si se añade un tipo a Condition sin evaluarlo aquí, no compila */
-        const unhandledCondition = condition;
-        console.warn(`[Executor] Tipo de condición desconocido: "${/** @type {any} */ (unhandledCondition).type}"`);
-        return false;
-    }
-
-    /**
-     * @param {*}      left
-     * @param {string} op
-     * @param {*}      right
-     * @returns {boolean}
-     */
-    #compare(left, op, right) {
-        switch (op) {
-            case '==': return left == right;
-            case '!=': return left != right;
-            case '>':  return Number(left) >  Number(right);
-            case '<':  return Number(left) <  Number(right);
-            case '>=': return Number(left) >= Number(right);
-            case '<=': return Number(left) <= Number(right);
-            default:
-                console.warn(`[Executor] Operador desconocido: "${op}"`);
+            default: {
+                // Si se añade un tipo a Condition sin evaluarlo aquí, no compila.
+                const unhandledCondition: never = condition;
+                console.warn(`[Executor] Tipo de condición desconocido: "${(unhandledCondition as Condition).type}"`);
                 return false;
+            }
         }
     }
 
@@ -604,42 +529,22 @@ export class InstructionExecutor {
     // UTILIDADES PRIVADAS
     // ─────────────────────────────────────────────────────────────────────────
 
-    /**
-     * Convierte un string a su tipo nativo para comparaciones de condiciones.
-     * @param {*} rawValue
-     * @returns {boolean|number|string}
-     */
-    #coerceToNativeType(rawValue) {
-        if (rawValue === 'true')  return true;
-        if (rawValue === 'false') return false;
-        const asNumber = Number(rawValue);
-        return isNaN(asNumber) ? rawValue : asNumber;
+    #findSlotOccupiedByCharacter(actorId: string): SpriteSlot | null {
+        const slots = Object.keys(this.#occupiedSlots) as SpriteSlot[];
+        return slots.find(slot => this.#occupiedSlots[slot] === actorId) ?? null;
     }
 
-    /**
-     * @param {string} actorId
-     * @returns {SpriteSlot|null}
-     */
-    #findSlotOccupiedByCharacter(actorId) {
-        const slot = Object.keys(this.#occupiedSlots)
-            .find(slotKey => this.#occupiedSlots[slotKey] === actorId);
-        return /** @type {SpriteSlot|undefined} */ (slot) ?? null;
-    }
-
-    /** @param {string} actorId */
-    #removeCharacterFromOccupiedSlots(actorId) {
+    #removeCharacterFromOccupiedSlots(actorId: string): void {
         const previousSlot = this.#findSlotOccupiedByCharacter(actorId);
         if (previousSlot) this.#occupiedSlots[previousSlot] = null;
     }
 
-    /** @param {BacklogEntry} entry */
-    #pushToBacklog(entry) {
+    #pushToBacklog(entry: BacklogEntry): void {
         this.#backlog.push(entry);
         if (this.#backlog.length > BACKLOG_MAX_ENTRIES) this.#backlog.shift();
     }
 
-    /** @param {boolean} puzzlePassed */
-    #incrementPuzzleCounter(puzzlePassed) {
+    #incrementPuzzleCounter(puzzlePassed: boolean): void {
         const counterKey   = puzzlePassed ? 'puzzles_solved' : 'puzzles_failed';
         const state        = this.#hooks.getState();
         const currentCount = state.getFlag(counterKey, 0) ?? 0;

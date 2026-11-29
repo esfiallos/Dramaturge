@@ -46,12 +46,15 @@ InstructionExecutor
   — NO sabe cuándo avanzar — llama hooks.advance(), o devuelve { jump } en saltos
 ```
 
-La comunicación entre ambos es exclusivamente a través de `EngineHooks`:
+La comunicación entre ambos es exclusivamente a través de `EngineHooks`, una
+interfaz de `src/core/EngineHooks.ts`. Ese archivo define también los puertos
+`EngineRenderer` y `EngineAudio`: la parte del Renderer y del AudioManager que
+usan Engine e InstructionExecutor.
 
-```js
+```ts
 // Engine construye este objeto y lo pasa al executor en el constructor
 {
-    getState:          () => this.#state,
+    getState:          () => this.state,
     getSkipMode:       () => this.skipMode,
     getPuzzleResolver: () => this.puzzleResolver,
     getSceneLoader:    () => this.sceneLoader,
@@ -65,7 +68,8 @@ Los saltos condicionales no usan un hook: `dispatch()` devuelve `{ jump: index }
 y Engine fija `currentIndex` y continúa.
 
 Si hace falta un nuevo punto de comunicación entre ambos módulos,
-se añade al objeto EngineHooks explícitamente. Nada más cambia.
+se añade a la interfaz `EngineHooks` y al objeto que construye Engine;
+si falta en uno de los dos, no compila.
 
 ---
 
@@ -186,7 +190,7 @@ Para añadir una instrucción nueva al lenguaje siempre son exactamente cuatro a
 Instruction.ts         ← interfaz + añadirla a la unión
 Grammar.ts             ← regex con named groups (?<nombre>)
 Parser.ts              ← rule('NUEVA', KDN_GRAMMAR.NUEVA, g => ({ … }))
-InstructionExecutor.js ← handler en #handlers (si falta, no compila)
+InstructionExecutor.ts ← handler en #handlers (si falta, no compila)
 ```
 
 El orden en `PARSE_RULES` importa. `INVENTORY_ADD` y `INVENTORY_REMOVE`

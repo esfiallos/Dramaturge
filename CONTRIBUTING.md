@@ -45,7 +45,7 @@ La DB se puebla automáticamente en el primer arranque desde `seed.js`.
 - Nuevos tipos de puzzle
 - Cambios al schema de la DB
 - Cambios al sistema de audio
-- Cambios al ciclo de avance de `Engine.js` o `InstructionExecutor.js`
+- Cambios al ciclo de avance de `Engine.ts` o `InstructionExecutor.ts`
 - Cambios de diseño visual
 
 ### No se aceptan
@@ -64,7 +64,7 @@ Siempre son exactamente **cuatro archivos**, en este orden:
 src/core/parser/Instruction.ts    ← interfaz de la instrucción + añadirla a la unión
 src/core/parser/Grammar.ts        ← regex con named groups (?<nombre>)
 src/core/parser/Parser.ts         ← regla en PARSE_RULES
-src/core/InstructionExecutor.js   ← handler en #handlers + método privado
+src/core/InstructionExecutor.ts   ← handler en #handlers + método privado
 ```
 
 Si falta el handler, `npm run typecheck` falla: `#handlers` está tipado con
@@ -94,7 +94,7 @@ rule('FX_RAIN', KDN_GRAMMAR.FX_RAIN, g => ({
 })),
 ```
 
-**InstructionExecutor.js — en `#handlers`:**
+**InstructionExecutor.ts — en `#handlers`:**
 ```js
 FX_RAIN: async (instruction) => {
     await this.#renderer.fxRain(instruction.intensity, instruction.duration);
