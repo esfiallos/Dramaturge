@@ -1,6 +1,7 @@
 // src/core/parser/Parser.ts
 
 import { KDN_GRAMMAR } from './Grammar.ts';
+import { diagnoseUnknownLine, formatDiagnostic, type Diagnostic } from './Diagnostics.ts';
 import type {
     ComparisonOp,
     CondJumpInstruction,
@@ -10,6 +11,13 @@ import type {
 } from './Instruction.ts';
 
 export type * from './Instruction.ts';
+export type { Diagnostic, DiagnosticSeverity } from './Diagnostics.ts';
+
+/** Resultado completo del análisis de un script. */
+export interface ParseResult {
+    instructions: Instruction[];
+    diagnostics: Diagnostic[];
+}
 
 // ─── Tipos internos ───────────────────────────────────────────────────────────
 
@@ -33,13 +41,31 @@ interface ParseRule {
 interface ConditionalFrame {
     pendingJump: CondJumpInstruction | JumpInstruction;
     hasElse: boolean;
+    /** Línea (0-based) y columna (1-based) del `if`, para diagnosticar si no se cierra. */
+    line: number;
+    column: number;
 }
 
 /** Línea lógica: una o varias líneas físicas unidas por un texto multilínea. */
 interface LogicalLine {
     text: string;
     lineIndex: number;
+    /** Columna (1-based) donde empieza el texto en la línea física. */
+    column: number;
     isUnterminated: boolean;
+}
+
+/** Columna (1-based) del primer carácter no blanco. */
+function firstColumn(rawLine: string): number {
+    return rawLine.length - rawLine.trimStart().length + 1;
+}
+
+/** Índice de la primera comilla no escapada, o -1. */
+function firstQuoteIndex(text: string): number {
+    for (const match of text.matchAll(/\\.|"/g)) {
+        if (match[0] === '"') return match.index;
+    }
+    return -1;
 }
 
 /**
@@ -179,31 +205,57 @@ export class KParser {
 
     /**
      * Parsea un script .dan completo y devuelve el array de instrucciones listo
-     * para ser ejecutado por el Engine.
+     * para ser ejecutado por el Engine. Los diagnósticos se escriben en consola;
+     * para obtenerlos como datos, usar `analyze()`.
      *
      * @param rawScript - Contenido completo del archivo .dan
      */
     parse(rawScript: string): Instruction[] {
-        const scriptLines = rawScript.trim().split('\n');
-        console.log(`[Parser] Procesando ${scriptLines.length} líneas...`);
+        const { instructions, diagnostics } = this.analyze(rawScript);
 
-        const matchedInstructions  = this.#matchAllLines(scriptLines);
-        const compiledInstructions = this.#compileConditionalBlocks(matchedInstructions);
+        for (const diagnostic of diagnostics) {
+            if (diagnostic.severity === 'error') console.error(formatDiagnostic(diagnostic));
+            else                                 console.warn(formatDiagnostic(diagnostic));
+        }
 
-        console.log('[Parser] Árbol generado:', compiledInstructions);
-        return compiledInstructions;
+        console.log('[Parser] Árbol generado:', instructions);
+        return instructions;
+    }
+
+    /**
+     * Parsea un script y devuelve las instrucciones junto con los diagnósticos
+     * (errores en español con línea, columna y sugerencia). No escribe en consola.
+     *
+     * @param rawScript - Contenido completo del archivo .dan
+     */
+    analyze(rawScript: string): ParseResult {
+        // Sin trim() al inicio: las líneas en blanco del principio cuentan para la numeración.
+        const scriptLines = rawScript.replace(/^\uFEFF/, '').split('\n');
+        const diagnostics: Diagnostic[] = [];
+
+        const matchedInstructions = this.#matchAllLines(scriptLines, diagnostics);
+        const instructions        = this.#compileConditionalBlocks(matchedInstructions, diagnostics);
+
+        diagnostics.sort((a, b) => a.line - b.line || a.column - b.column);
+        return { instructions, diagnostics };
     }
 
     // ─────────────────────────────────────────────────────────────────────────
     // PASE 1 — Match de líneas
     // ─────────────────────────────────────────────────────────────────────────
 
-    #matchAllLines(lines: string[]): MatchedInstruction[] {
+    #matchAllLines(lines: string[], diagnostics: Diagnostic[]): MatchedInstruction[] {
         const instructions: MatchedInstruction[] = [];
 
-        for (const { text, lineIndex, isUnterminated } of this.#joinLogicalLines(lines)) {
+        for (const { text, lineIndex, column, isUnterminated } of this.#joinLogicalLines(lines)) {
             if (isUnterminated) {
-                console.error(`[Parser] Comillas sin cerrar desde la línea ${lineIndex + 1}: "${text}"`);
+                diagnostics.push({
+                    line:       lineIndex + 1,
+                    column:     column + Math.max(firstQuoteIndex(text), 0),
+                    severity:   'error',
+                    message:    'Comillas sin cerrar: el texto empieza aquí y nunca se cierra.',
+                    suggestion: 'Cierra el texto con `"`. Para escribir comillas dentro del texto usa `\\"`.',
+                });
                 instructions.push({ type: 'UNKNOWN', raw: text, line: lineIndex });
                 continue;
             }
@@ -212,7 +264,7 @@ export class KParser {
             instructions.push(instruction);
 
             if (instruction.type === 'UNKNOWN') {
-                console.warn(`[Parser] Línea ${lineIndex + 1} no reconocida: "${text}"`);
+                diagnostics.push(diagnoseUnknownLine(text, lineIndex + 1, column));
             }
         }
 
@@ -229,7 +281,7 @@ export class KParser {
      */
     #joinLogicalLines(lines: string[]): LogicalLine[] {
         const logicalLines: LogicalLine[] = [];
-        let open: { parts: string[]; lineIndex: number } | null = null;
+        let open: { parts: string[]; lineIndex: number; column: number } | null = null;
 
         lines.forEach((rawLine, lineIndex) => {
             const trimmedLine = rawLine.trim();
@@ -238,22 +290,23 @@ export class KParser {
                 if (trimmedLine) open.parts.push(trimmedLine);
                 const joined = open.parts.join(' ');
                 if (hasOpenQuote(joined)) return;
-                logicalLines.push({ text: joined, lineIndex: open.lineIndex, isUnterminated: false });
+                logicalLines.push({ text: joined, lineIndex: open.lineIndex, column: open.column, isUnterminated: false });
                 open = null;
                 return;
             }
 
             if (!trimmedLine || trimmedLine.startsWith('#')) return;
 
+            const column = firstColumn(rawLine);
             if (hasOpenQuote(trimmedLine)) {
-                open = { parts: [trimmedLine], lineIndex };
+                open = { parts: [trimmedLine], lineIndex, column };
                 return;
             }
-            logicalLines.push({ text: trimmedLine, lineIndex, isUnterminated: false });
+            logicalLines.push({ text: trimmedLine, lineIndex, column, isUnterminated: false });
         });
 
         if (open) {
-            logicalLines.push({ text: open.parts.join(' '), lineIndex: open.lineIndex, isUnterminated: true });
+            logicalLines.push({ text: open.parts.join(' '), lineIndex: open.lineIndex, column: open.column, isUnterminated: true });
         }
         return logicalLines;
     }
@@ -292,7 +345,7 @@ export class KParser {
      *   ...cuerpo...
      *   ENDIF     → (eliminado)
      */
-    #compileConditionalBlocks(matchedInstructions: MatchedInstruction[]): Instruction[] {
+    #compileConditionalBlocks(matchedInstructions: MatchedInstruction[], diagnostics: Diagnostic[]): Instruction[] {
         const compiledOutput: Instruction[]          = [];
         const pendingJumpsStack: ConditionalFrame[] = [];
 
@@ -305,13 +358,25 @@ export class KParser {
                     targetIndex: -1, // se rellena al encontrar ELSE o ENDIF
                     line:        instruction.line,
                 };
-                pendingJumpsStack.push({ pendingJump: conditionalJump, hasElse: false });
+                pendingJumpsStack.push({ pendingJump: conditionalJump, hasElse: false, line: instruction.line, column: 1 });
                 compiledOutput.push(conditionalJump);
 
             } else if (instruction.type === 'ELSE') {
                 const currentFrame = pendingJumpsStack[pendingJumpsStack.length - 1];
                 if (!currentFrame) {
-                    console.error(`[Parser] ELSE sin IF en línea ${instruction.line + 1}`);
+                    diagnostics.push({
+                        line: instruction.line + 1, column: 1, severity: 'error',
+                        message:    '`else` sin un `if` abierto.',
+                        suggestion: 'Cada `else` va dentro de un bloque `if … endif`.',
+                    });
+                    continue;
+                }
+                if (currentFrame.hasElse) {
+                    diagnostics.push({
+                        line: instruction.line + 1, column: 1, severity: 'error',
+                        message:    'Este `if` ya tiene un `else`.',
+                        suggestion: 'Un bloque `if` admite un solo `else`. Para más casos, anida otro `if` dentro del `else`.',
+                    });
                     continue;
                 }
 
@@ -330,7 +395,11 @@ export class KParser {
             } else if (instruction.type === 'ENDIF') {
                 const currentFrame = pendingJumpsStack.pop();
                 if (!currentFrame) {
-                    console.error(`[Parser] ENDIF sin IF en línea ${instruction.line + 1}`);
+                    diagnostics.push({
+                        line: instruction.line + 1, column: 1, severity: 'error',
+                        message:    '`endif` sin un `if` abierto.',
+                        suggestion: 'Sobra este `endif`, o falta el `if` que lo abre.',
+                    });
                     continue;
                 }
 
@@ -343,8 +412,12 @@ export class KParser {
             }
         }
 
-        if (pendingJumpsStack.length > 0) {
-            console.error(`[Parser] ${pendingJumpsStack.length} bloque(s) if sin cerrar con endif.`);
+        for (const unclosedFrame of pendingJumpsStack) {
+            diagnostics.push({
+                line: unclosedFrame.line + 1, column: unclosedFrame.column, severity: 'error',
+                message:    'Este `if` no tiene `endif`.',
+                suggestion: 'Cierra el bloque con `endif` en su propia línea.',
+            });
         }
 
         return compiledOutput;

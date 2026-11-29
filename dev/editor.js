@@ -13,6 +13,8 @@ const filenameEl = document.getElementById('filename');
 const statusPos  = document.getElementById('status-pos');
 const statusCount= document.getElementById('status-count');
 const savedBadge = document.getElementById('saved-badge');
+const statusErrors    = document.getElementById('status-errors');
+const diagnosticsList = document.getElementById('diagnostics-list');
 
 // ─── Constantes de sintaxis ────────────────────────────────────────────────
 
@@ -115,19 +117,72 @@ function render() {
     highlightEl.scrollTop  = editorEl.scrollTop;
     highlightEl.scrollLeft = editorEl.scrollLeft;
 
-    // Debounced parse count
+    // Debounced parse + diagnósticos (DRM-030)
     clearTimeout(_parseTimeout);
     _parseTimeout = setTimeout(() => {
         try {
-            const inst = parser.parse(text);
-            const real = inst.filter(i => i.type !== 'UNKNOWN').length;
+            const { instructions, diagnostics } = parser.analyze(text);
+            const real = instructions.filter(i => i.type !== 'UNKNOWN').length;
             statusCount.textContent = `${real} instrucciones`;
-        } catch { statusCount.textContent = 'Error de parseo'; }
+            renderDiagnostics(diagnostics);
+        } catch (err) {
+            statusCount.textContent = 'Error de parseo';
+            console.error('[Editor] Error inesperado del parser:', err);
+        }
     }, 400);
 
     // Persist to localStorage for canvas
     localStorage.setItem('dan_script', text);
     localStorage.setItem('dan_filename', filenameEl.value || 'script');
+}
+
+// ─── Diagnósticos (DRM-030) ───────────────────────────────────────────────
+
+/** Convierte `código` en <code> tras escapar el HTML. */
+function formatMessage(text) {
+    return escape(text).replace(/`([^`]+)`/g, '<code>$1</code>');
+}
+
+/** @param {import('../src/core/parser/Parser.ts').Diagnostic[]} diagnostics */
+function renderDiagnostics(diagnostics) {
+    const errorCount = diagnostics.filter(d => d.severity === 'error').length;
+    statusErrors.textContent = errorCount === 0 ? 'Sin errores'
+        : errorCount === 1 ? '1 error' : `${errorCount} errores`;
+    statusErrors.classList.toggle('has-errors', errorCount > 0);
+
+    const errorLines = new Set(diagnostics.map(d => d.line));
+    [...lineNumEl.children].forEach((el, i) => el.classList.toggle('has-error', errorLines.has(i + 1)));
+    [...highlightEl.children].forEach((el, i) => el.classList.toggle('has-error', errorLines.has(i + 1)));
+
+    if (diagnostics.length === 0) {
+        diagnosticsList.innerHTML = '<p class="diag-empty">✓ No se encontraron errores.</p>';
+        return;
+    }
+
+    diagnosticsList.innerHTML = diagnostics.map((d, index) => `
+        <button class="diag-item ${d.severity}" data-index="${index}">
+            <div class="diag-where">Línea ${d.line}, columna ${d.column}</div>
+            <div>${formatMessage(d.message)}</div>
+            ${d.suggestion ? `<div class="diag-hint">${formatMessage(d.suggestion)}</div>` : ''}
+        </button>`).join('');
+
+    diagnosticsList.querySelectorAll('.diag-item').forEach(button => {
+        button.addEventListener('click', () => {
+            const d = diagnostics[Number(/** @type {HTMLElement} */ (button).dataset.index)];
+            goToPosition(d.line, d.column);
+        });
+    });
+}
+
+/** Lleva el cursor a una línea y columna (1-based) y la hace visible. */
+function goToPosition(line, column) {
+    const lines  = editorEl.value.split('\n');
+    const offset = lines.slice(0, line - 1).reduce((sum, l) => sum + l.length + 1, 0) + column - 1;
+    editorEl.focus();
+    editorEl.setSelectionRange(offset, offset);
+    const lineHeight = parseFloat(getComputedStyle(editorEl).lineHeight);
+    editorEl.scrollTop = Math.max(0, (line - 4) * lineHeight);
+    updateCursor();
 }
 
 // ─── Cursor position ──────────────────────────────────────────────────────

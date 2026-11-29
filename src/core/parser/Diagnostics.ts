@@ -1,0 +1,138 @@
+// src/core/parser/Diagnostics.ts
+//
+// Diagnósticos del parser para el guionista (DRM-030).
+// Todo mensaje está en español, con ubicación y, si se puede, una sugerencia.
+
+export type DiagnosticSeverity = 'error' | 'warning';
+
+/**
+ * Un problema encontrado en el script.
+ *
+ * `line` y `column` empiezan en 1, como en cualquier editor de texto
+ * (a diferencia de `Instruction.line`, que empieza en 0).
+ */
+export interface Diagnostic {
+    line: number;
+    column: number;
+    /** Columna (exclusiva) donde termina el tramo marcado, si se conoce. */
+    endColumn?: number;
+    severity: DiagnosticSeverity;
+    message: string;
+    suggestion?: string;
+}
+
+// ─── Instrucciones conocidas ──────────────────────────────────────────────────
+
+/** Primera palabra de cada instrucción y su forma correcta. */
+export const KEYWORD_USAGE: Readonly<Record<string, string>> = {
+    'pawn':       '`pawn valeria, miki`',
+    'show':       '`show actor:pose at left|center|right [fade|slide]`',
+    'hide':       '`hide actor [fade]`',
+    'narrate':    '`narrate "Texto."`',
+    'bg.set':     '`bg.set fondo [efecto] [tiempo]`, por ejemplo `bg.set forest fade 2s`',
+    'audio.bgm':  '`audio.bgm play[pista] [volumen]`',
+    'audio.se':   '`audio.se play[efecto] [volumen]`',
+    'wait':       '`wait 2s` o `wait 500ms`',
+    'puzzle':     '`puzzle P01 pass:"Texto si acierta." fail:"Texto si falla."`',
+    'goto':       '`goto carpeta/escena [fade:black|fade:white]`',
+    'fx':         '`fx shake 0.4s`, `fx flash white 0.3s` o `fx vignette on`',
+    'set':        '`set flag.nombre = valor`, `set inventory.add ítem` o `set inventory.remove ítem`',
+    'unlock':     '`unlock cg_id [title:"Título"]`',
+    'if':         '`if flag.nombre == valor`, `if score >= 100` o `if inventory.has ítem`',
+    'else':       '`else`, solo, en su propia línea',
+    'endif':      '`endif`, solo, en su propia línea',
+};
+
+const KEYWORDS = Object.keys(KEYWORD_USAGE);
+
+const DIALOGUE_HEAD = /^\w+:\w+$/;
+
+// ─── Distancia de edición ─────────────────────────────────────────────────────
+
+/** Distancia de Levenshtein (inserciones, borrados y sustituciones). */
+export function editDistance(a: string, b: string): number {
+    const previous = Array.from({ length: b.length + 1 }, (_, i) => i);
+    for (let i = 1; i <= a.length; i++) {
+        let diagonal = previous[0];
+        previous[0] = i;
+        for (let j = 1; j <= b.length; j++) {
+            const above = previous[j];
+            previous[j] = a[i - 1] === b[j - 1]
+                ? diagonal
+                : 1 + Math.min(diagonal, above, previous[j - 1]);
+            diagonal = above;
+        }
+    }
+    return previous[b.length];
+}
+
+/** La palabra clave más parecida, o null si ninguna está cerca. */
+export function closestKeyword(word: string): string | null {
+    const maxDistance = word.length <= 4 ? 1 : 2;
+    let best: string | null = null;
+    let bestDistance = Infinity;
+    for (const keyword of KEYWORDS) {
+        const distance = editDistance(word.toLowerCase(), keyword);
+        if (distance < bestDistance) {
+            best = keyword;
+            bestDistance = distance;
+        }
+    }
+    return bestDistance <= maxDistance ? best : null;
+}
+
+// ─── Diagnóstico de una línea no reconocida ──────────────────────────────────
+
+/**
+ * Explica por qué una línea no coincide con ninguna instrucción.
+ *
+ * @param text   - Línea lógica sin sangría
+ * @param line   - Línea (1-based)
+ * @param column - Columna (1-based) donde empieza el texto
+ */
+export function diagnoseUnknownLine(text: string, line: number, column: number): Diagnostic {
+    const firstWord = text.split(/\s+/)[0];
+    const wordSpan  = { line, column, endColumn: column + firstWord.length };
+
+    if (KEYWORD_USAGE[firstWord]) {
+        return {
+            ...wordSpan,
+            severity:   'error',
+            message:    `La instrucción \`${firstWord}\` no tiene el formato esperado.`,
+            suggestion: `Forma: ${KEYWORD_USAGE[firstWord]}.`,
+        };
+    }
+
+    if (DIALOGUE_HEAD.test(firstWord)) {
+        return {
+            ...wordSpan,
+            severity:   'error',
+            message:    'Diálogo mal formado.',
+            suggestion: 'Forma: `actor:pose "Texto." [001]`. El texto va entre comillas y la voz es opcional.',
+        };
+    }
+
+    const closest = closestKeyword(firstWord);
+    if (closest) {
+        return {
+            ...wordSpan,
+            severity:   'error',
+            message:    `Instrucción desconocida \`${firstWord}\`.`,
+            suggestion: `¿Quisiste decir \`${closest}\`?`,
+        };
+    }
+
+    return {
+        ...wordSpan,
+        severity:   'error',
+        message:    `Línea no reconocida: \`${firstWord}\` no es una instrucción de Koedan.`,
+        suggestion: 'Revisa la referencia del lenguaje en docs/KOEDAN.md.',
+    };
+}
+
+/** Texto de un diagnóstico para la consola. */
+export function formatDiagnostic(diagnostic: Diagnostic): string {
+    const where = `(línea ${diagnostic.line}, col ${diagnostic.column})`;
+    const hint  = diagnostic.suggestion ? ` — ${diagnostic.suggestion}` : '';
+    return `[Parser] ${diagnostic.message} ${where}${hint}`;
+}
