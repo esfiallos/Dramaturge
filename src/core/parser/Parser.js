@@ -27,6 +27,36 @@ import { KDN_GRAMMAR } from './Grammar.js';
  * @property {boolean} hasElse  - Si ya se procesó un ELSE para este bloque
  */
 
+// ─── Texto entre comillas ─────────────────────────────────────────────────────
+
+/** Grupos de la gramática que contienen texto entre comillas. */
+const QUOTED_TEXT_GROUPS = ['text', 'passText', 'failText', 'title'];
+
+/**
+ * ¿Queda una comilla abierta? Cuenta las comillas no escapadas.
+ * @param   {string}  line
+ * @returns {boolean}
+ */
+function hasOpenQuote(line) {
+    const unescapedQuotes = (line.match(/\\.|"/g) ?? []).filter(token => token === '"');
+    return unescapedQuotes.length % 2 === 1;
+}
+
+/**
+ * Convierte `\"` en `"` y `\\` en `\` dentro de los grupos de texto.
+ * @param   {Record<string, string>} groups
+ * @returns {Record<string, string>}
+ */
+function unescapeTextGroups(groups) {
+    const result = { ...groups };
+    for (const key of QUOTED_TEXT_GROUPS) {
+        if (typeof result[key] === 'string') {
+            result[key] = result[key].replace(/\\(["\\])/g, '$1');
+        }
+    }
+    return result;
+}
+
 // ─── Tabla de reglas ──────────────────────────────────────────────────────────
 
 /**
@@ -133,19 +163,65 @@ export class KParser {
     #matchAllLines(lines) {
         const instructions = [];
 
-        lines.forEach((rawLine, lineIndex) => {
-            const trimmedLine = rawLine.trim();
-            if (!trimmedLine || trimmedLine.startsWith('#')) return;
+        for (const { text, lineIndex, isUnterminated } of this.#joinLogicalLines(lines)) {
+            if (isUnterminated) {
+                console.error(`[Parser] Comillas sin cerrar desde la línea ${lineIndex + 1}: "${text}"`);
+                instructions.push({ type: 'UNKNOWN', raw: text, line: lineIndex });
+                continue;
+            }
 
-            const instruction = this.#matchSingleLine(trimmedLine, lineIndex);
+            const instruction = this.#matchSingleLine(text, lineIndex);
             instructions.push(instruction);
 
             if (instruction.type === 'UNKNOWN') {
-                console.warn(`[Parser] Línea ${lineIndex + 1} no reconocida: "${trimmedLine}"`);
+                console.warn(`[Parser] Línea ${lineIndex + 1} no reconocida: "${text}"`);
             }
-        });
+        }
 
         return instructions;
+    }
+
+    /**
+     * Agrupa las líneas físicas en líneas lógicas.
+     *
+     * Un texto entre comillas que no se cierra en su línea continúa en las
+     * siguientes; las líneas se unen con un espacio. Mientras hay comillas
+     * abiertas, una línea que empieza con `#` es texto, no comentario.
+     * La línea lógica conserva el índice de la línea donde empieza.
+     *
+     * @param   {string[]} lines
+     * @returns {{ text: string, lineIndex: number, isUnterminated: boolean }[]}
+     */
+    #joinLogicalLines(lines) {
+        const logicalLines = [];
+        /** @type {{ parts: string[], lineIndex: number } | null} */
+        let open = null;
+
+        lines.forEach((rawLine, lineIndex) => {
+            const trimmedLine = rawLine.trim();
+
+            if (open) {
+                if (trimmedLine) open.parts.push(trimmedLine);
+                const joined = open.parts.join(' ');
+                if (hasOpenQuote(joined)) return;
+                logicalLines.push({ text: joined, lineIndex: open.lineIndex, isUnterminated: false });
+                open = null;
+                return;
+            }
+
+            if (!trimmedLine || trimmedLine.startsWith('#')) return;
+
+            if (hasOpenQuote(trimmedLine)) {
+                open = { parts: [trimmedLine], lineIndex };
+                return;
+            }
+            logicalLines.push({ text: trimmedLine, lineIndex, isUnterminated: false });
+        });
+
+        if (open) {
+            logicalLines.push({ text: open.parts.join(' '), lineIndex: open.lineIndex, isUnterminated: true });
+        }
+        return logicalLines;
     }
 
     /**
@@ -161,9 +237,10 @@ export class KParser {
             const match = trimmedLine.match(rule.regex);
             if (!match) continue;
 
+            const groups        = unescapeTextGroups(match.groups ?? {});
             const extractedData = rule.transform
-                ? rule.transform(match.groups)
-                : { ...match.groups };
+                ? rule.transform(groups)
+                : { ...groups };
 
             return { type: rule.type, ...extractedData, line: lineIndex };
         }
