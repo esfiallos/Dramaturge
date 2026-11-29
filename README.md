@@ -66,6 +66,7 @@ Node.js 20.19+ o 22.12+ (requisito de Vite 7). Sin otras dependencias de sistema
 | [`README.md`](README.md) | Este archivo — setup, índice, contribución |
 | [`CONTRIBUTING.md`](CONTRIBUTING.md) | Guía de contribución — Issues, PRs, convenciones, reglas del engine |
 | [`docs/KOEDAN.md`](docs/KOEDAN.md) | Referencia completa del lenguaje de scripting `.dan` |
+| [`docs/rfc/KOEDAN-2.0.md`](docs/rfc/KOEDAN-2.0.md) | Especificación aprobada de Koedan 2.0 (se implementa en E3/E4) |
 | [`docs/WORKFLOW.md`](docs/WORKFLOW.md) | Incorporación de assets, personajes, seed.js, PWA |
 | [`docs/ARQUITECTURA.md`](docs/ARQUITECTURA.md) | Diagramas de módulos, flujo de ejecución, z-index, DB schema |
 | [`docs/PRD.md`](docs/PRD.md) | Requisitos del producto 1.0 — visión, alcance, decisiones, criterio de MVP |
