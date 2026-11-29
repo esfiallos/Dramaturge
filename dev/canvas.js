@@ -3,7 +3,7 @@
 // Lee el script de localStorage['dan_script'] y lo ejecuta.
 // Emite estado al debug vía BroadcastChannel('dan-debug').
 
-import { db }           from '../src/core/database/db.js';
+import { db }           from '../src/core/database/db.ts';
 import { Dramaturge }  from '../src/core/Engine.js';
 import { KParser }      from '../src/core/parser/Parser.ts';
 import { Renderer }   from '../src/modules/Renderer.js';

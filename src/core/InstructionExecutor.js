@@ -112,7 +112,7 @@ export class InstructionExecutor {
 
     // ── Dependencias externas ──────────────────────────────────────────────
 
-    /** @type {import('./database/db.js').DramaturgeDB} */
+    /** @type {import('./database/db.ts').DramaturgeDB} */
     #db;
 
     /** @type {import('../modules/Renderer.js').Renderer} */
@@ -146,7 +146,7 @@ export class InstructionExecutor {
     #lastRenderedTextMode = null;
 
     /**
-     * @param {{ db: import('./database/db.js').DramaturgeDB, renderer: object, audio: object }} deps
+     * @param {{ db: import('./database/db.ts').DramaturgeDB, renderer: object, audio: object }} deps
      * @param {EngineHooks} hooks
      */
     constructor({ db, renderer, audio }, hooks) {

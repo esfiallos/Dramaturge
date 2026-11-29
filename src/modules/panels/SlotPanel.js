@@ -182,7 +182,8 @@ export class SlotPanel {
 
         const meta = document.createElement('span');
         meta.className   = 'dm-slot-meta';
-        meta.textContent = slotData
+        // MenuSystem envía { savedAt: null } para un slot vacío, no null.
+        meta.textContent = !isEmpty
             ? new Date(slotData.savedAt).toLocaleDateString('es', {
                 day: '2-digit', month: 'short', year: 'numeric',
                 hour: '2-digit', minute: '2-digit',

@@ -1,14 +1,14 @@
 // src/main.js
 // Bootstrap de producción — instancia todos los módulos y arranca el juego.
 
-import { db }                from './core/database/db.js';
+import { db }                from './core/database/db.ts';
 import { seedProductionDB }  from './core/database/seed.js';
 import { Dramaturge }        from './core/Engine.js';
 import { KParser }           from './core/parser/Parser.ts';
 import { Renderer }          from './modules/Renderer.js';
 import { AudioManager }      from './modules/Audio.js';
 import { GameState }         from './core/State.ts';
-import { SaveManager }       from './core/SaveManager.js';
+import { SaveManager }       from './core/SaveManager.ts';
 import { PuzzleSystem }      from './modules/PuzzleSystem.js';
 import { SceneManager }      from './core/SceneManager.js';
 import { MenuSystem }        from './modules/MenuSystem.js';

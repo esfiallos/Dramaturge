@@ -14,7 +14,7 @@ import { SLOT_CONFIG }  from '../config/slots.js';
 /**
  * @typedef {Object} MenuSystemConfig
  * @property {import('../core/Engine.js').Dramaturge}         engine
- * @property {import('../core/SaveManager.js').SaveManager}   saveManager
+ * @property {import('../core/SaveManager.ts').SaveManager}   saveManager
  * @property {import('../core/SceneManager.js').SceneManager} sceneManager
  * @property {import('./Audio.js').AudioManager}              audio
  * @property {string} startScene
@@ -53,7 +53,7 @@ export class MenuSystem {
     /** @type {import('../core/Engine.js').Dramaturge} */
     #engine;
 
-    /** @type {import('../core/SaveManager.js').SaveManager} */
+    /** @type {import('../core/SaveManager.ts').SaveManager} */
     #saveManager;
 
     /** @type {import('../core/SceneManager.js').SceneManager} */
@@ -430,7 +430,7 @@ export class MenuSystem {
 
     // ── Handlers de paneles ────────────────────────────────────────────────
 
-    /** @param {import("../core/SaveManager.js").SaveSlotId} slotId */
+    /** @param {import("../core/SaveManager.ts").SaveSlotId} slotId */
     async #handleSaveToSlot(slotId) {
         const slotDisplayName    = SLOT_CONFIG.DISPLAY_NAMES[slotId];
         const slotAlreadyHasData = this.#cachedSlots[slotId] !== null;
@@ -450,7 +450,7 @@ export class MenuSystem {
         this.#showToast('Partida guardada');
     }
 
-    /** @param {import("../core/SaveManager.js").SaveSlotId} slotId */
+    /** @param {import("../core/SaveManager.ts").SaveSlotId} slotId */
     async #handleLoadFromSlot(slotId) {
         const savedState = this.#cachedSlots[slotId];
         if (!savedState) return;
@@ -476,7 +476,7 @@ export class MenuSystem {
     }
 
     /**
-     * @param {import("../core/SaveManager.js").SaveSlotId} slotId
+     * @param {import("../core/SaveManager.ts").SaveSlotId} slotId
      * @param {string} displayName
      */
     async #handleDeleteSlot(slotId, displayName) {

@@ -1,4 +1,4 @@
-// src/core/SaveManager.js
+// src/core/SaveManager.ts
 //
 // RESPONSABILIDAD:
 //   Toda la persistencia de partidas. Nada fuera de este módulo
@@ -8,31 +8,18 @@
 //   Añadir un método aquí. Los módulos externos solo ven métodos
 //   con nombres de dominio (listUnlockedCGs, deleteSlot…), nunca tablas.
 
-import { GameState } from './State.ts';
+import { GameState, type GameStateInput, type SaveData, type SaveSlotId } from './State.ts';
+import type { CgEntry, DramaturgeDB } from './database/db.ts';
 
-// ─── Typedefs ─────────────────────────────────────────────────────────────────
-
-/**
- * @typedef {import('./State.ts').SaveSlotId} SaveSlotId
- */
-
-/**
- * @typedef {Object} CgEntry
- * @property {string} id
- * @property {string} title
- * @property {string} path
- * @property {number} unlockedAt
- */
+export type { CgEntry, SaveData, SaveSlotId };
 
 // ─── SaveManager ──────────────────────────────────────────────────────────────
 
 export class SaveManager {
 
-    /** @type {import('./database/db.js').DramaturgeDB} */
-    #db;
+    readonly #db: DramaturgeDB;
 
-    /** @param {import('./database/db.js').DramaturgeDB} db */
-    constructor(db) {
+    constructor(db: DramaturgeDB) {
         this.#db = db;
     }
 
@@ -40,23 +27,17 @@ export class SaveManager {
 
     /**
      * Guarda el estado en el slot indicado. Sobrescribe si ya existía.
-     * @param {GameState}  state
-     * @param {SaveSlotId} slotId
-     * @returns {Promise<import('./State.ts').SaveData>} — el snapshot guardado
+     * @returns el snapshot guardado
      */
-    async save(state, slotId = 'autosave') {
-        const snapshot = { slotId, ...state.toJSON(), savedAt: Date.now() };
+    async save(state: GameState, slotId: SaveSlotId = 'autosave'): Promise<SaveData> {
+        const snapshot: SaveData = { slotId, ...state.toJSON(), savedAt: Date.now() };
         await this.#db.saves.put(snapshot);
         console.log(`[SaveManager] Guardado en "${slotId}".`);
         return snapshot;
     }
 
-    /**
-     * Carga un slot y devuelve un GameState, o null si está vacío.
-     * @param   {SaveSlotId} slotId
-     * @returns {Promise<GameState|null>}
-     */
-    async load(slotId = 'autosave') {
+    /** Carga un slot y devuelve un GameState, o null si está vacío. */
+    async load(slotId: SaveSlotId = 'autosave'): Promise<GameState | null> {
         const snapshot = await this.#db.saves.get(slotId);
         if (!snapshot) {
             console.warn(`[SaveManager] Slot "${slotId}" vacío.`);
@@ -66,11 +47,8 @@ export class SaveManager {
         return GameState.fromJSON(snapshot);
     }
 
-    /**
-     * Elimina un slot específico.
-     * @param {SaveSlotId} slotId
-     */
-    async deleteSlot(slotId) {
+    /** Elimina un slot específico. */
+    async deleteSlot(slotId: SaveSlotId): Promise<void> {
         await this.#db.saves.delete(slotId);
         console.log(`[SaveManager] Slot "${slotId}" eliminado.`);
     }
@@ -82,21 +60,16 @@ export class SaveManager {
      *
      * Encapsula el acceso a la tabla `gallery` de IndexedDB.
      * MenuSystem nunca necesita saber que esa tabla existe.
-     *
-     * @returns {Promise<CgEntry[]>}
      */
-    async listUnlockedCGs() {
+    async listUnlockedCGs(): Promise<CgEntry[]> {
         if (!this.#db.gallery) return [];
         return this.#db.gallery.orderBy('unlockedAt').toArray();
     }
 
     // ── Export / Import ────────────────────────────────────────────────────
 
-    /**
-     * Descarga el estado actual como archivo .json.
-     * @param {GameState} state
-     */
-    exportToFile(state) {
+    /** Descarga el estado actual como archivo .json. */
+    exportToFile(state: GameState): void {
         const json       = JSON.stringify(state.toJSON(), null, 2);
         const date       = new Date().toISOString().slice(0, 10);
         const filename   = `dramaturge_save_${date}.json`;
@@ -112,26 +85,48 @@ export class SaveManager {
     /**
      * Abre un selector de archivo y devuelve el GameState importado.
      * Devuelve null si el jugador cancela o el archivo es inválido.
-     * @returns {Promise<GameState|null>}
      */
-    importFromFile() {
+    importFromFile(): Promise<GameState | null> {
         return new Promise((resolve) => {
             const input    = document.createElement('input');
             input.type     = 'file';
             input.accept   = '.json';
-            input.onchange = async (e) => {
-                const file = /** @type {HTMLInputElement} */ (e.target).files[0];
+            input.onchange = async (event) => {
+                const file = (event.target as HTMLInputElement).files?.[0];
                 if (!file) { resolve(null); return; }
                 try {
                     const text = await file.text();
-                    resolve(GameState.fromJSON(JSON.parse(text)));
+                    resolve(GameState.fromJSON(parseSaveFile(text)));
                     console.log('[SaveManager] Partida importada correctamente.');
                 } catch (err) {
-                    console.error('[SaveManager] Archivo inválido:', err.message);
+                    console.error('[SaveManager] Archivo inválido:', (err as Error).message);
                     resolve(null);
                 }
             };
             input.click();
         });
     }
+}
+
+// ─── Utilidades ───────────────────────────────────────────────────────────────
+
+/**
+ * Valida lo mínimo de un save importado antes de reconstruir el estado.
+ * Los campos que falten se completan con los valores por defecto de GameState.
+ *
+ * @throws si el texto no es JSON o no parece un save
+ */
+export function parseSaveFile(text: string): GameStateInput {
+    const data: unknown = JSON.parse(text);
+    if (typeof data !== 'object' || data === null || Array.isArray(data)) {
+        throw new Error('el archivo no contiene un objeto de partida.');
+    }
+    const candidate = data as Record<string, unknown>;
+    if (candidate.currentFile !== undefined && typeof candidate.currentFile !== 'string') {
+        throw new Error('`currentFile` debe ser texto.');
+    }
+    if (candidate.currentIndex !== undefined && typeof candidate.currentIndex !== 'number') {
+        throw new Error('`currentIndex` debe ser un número.');
+    }
+    return candidate as GameStateInput;
 }
