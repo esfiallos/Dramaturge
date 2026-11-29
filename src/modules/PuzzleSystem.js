@@ -35,7 +35,7 @@ export class PuzzleSystem {
 
     /**
      * @param {object}    db    - Instancia de Dexie
-     * @param {GameState} state - Estado del juego (para verificar inventario)
+     * @param {import('../core/State.js').GameState} state - Estado del juego (para verificar inventario)
      */
     constructor(db, state) {
         this.db    = db;
@@ -172,7 +172,7 @@ export class PuzzleSystem {
     /**
      * Muestra el resultado (✓ / ✗) brevemente antes de cerrar el overlay.
      * @param {boolean}  passed
-     * @param {Function} onContinue - Llamado cuando el jugador hace clic en Continuar
+     * @param {() => void} onContinue - Llamado cuando el jugador hace clic en Continuar
      */
     _showResult(passed, onContinue) {
         this._interaction.innerHTML = '';

@@ -86,7 +86,7 @@ export class InstructionExecutor {
 
     // ── Dependencias externas ──────────────────────────────────────────────
 
-    /** @type {import('dexie').Dexie} */
+    /** @type {import('./database/db.js').DramaturgeDB} */
     #db;
 
     /** @type {import('../modules/Renderer.js').Renderer} */
@@ -120,7 +120,7 @@ export class InstructionExecutor {
     #lastRenderedTextMode = null;
 
     /**
-     * @param {{ db: import('dexie').Dexie, renderer: object, audio: object }} deps
+     * @param {{ db: import('./database/db.js').DramaturgeDB, renderer: object, audio: object }} deps
      * @param {EngineHooks} hooks
      */
     constructor({ db, renderer, audio }, hooks) {
@@ -417,7 +417,7 @@ export class InstructionExecutor {
         if (instruction.pose && character) {
             const posePath   = buildAssetUrl(character.getSprite(instruction.pose));
             const activeSlot = this.#findSlotOccupiedByCharacter(instruction.actor);
-            if (activeSlot) this.#renderer.updateSprite(instruction.actor, posePath, activeSlot);
+            if (activeSlot) this.#renderer.updateSprite(instruction.actor, posePath);
         }
 
         if (instruction.vo && character) {
@@ -571,8 +571,9 @@ export class InstructionExecutor {
      * @returns {SpriteSlot|null}
      */
     #findSlotOccupiedByCharacter(actorId) {
-        return Object.keys(this.#occupiedSlots)
-            .find(slot => this.#occupiedSlots[slot] === actorId) ?? null;
+        const slot = Object.keys(this.#occupiedSlots)
+            .find(slotKey => this.#occupiedSlots[slotKey] === actorId);
+        return /** @type {SpriteSlot|undefined} */ (slot) ?? null;
     }
 
     /** @param {string} actorId */

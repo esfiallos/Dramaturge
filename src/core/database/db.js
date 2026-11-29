@@ -21,7 +21,17 @@ import Dexie from 'dexie';
  * Solo se declaran como índices los campos usados en `.where()` o `.get()`.
  * El resto de los campos se almacenan automáticamente sin declararlos.
  */
-export const db = new Dexie('DramaturgeDB');
+/**
+ * @typedef {import('dexie').Dexie & {
+ *   characters: import('dexie').Table<any, string>,
+ *   puzzles:    import('dexie').Table<any, string>,
+ *   inventory:  import('dexie').Table<any, string>,
+ *   saves:      import('dexie').Table<any, string>,
+ *   gallery:    import('dexie').Table<any, string>,
+ * }} DramaturgeDB
+ */
+
+export const db = /** @type {DramaturgeDB} */ (new Dexie('DramaturgeDB'));
 
 db.version(1).stores({
     characters: 'id, name',

@@ -77,7 +77,7 @@ function inputGate() {
 
 document.getElementById('click-zone')
     ?.addEventListener('click', (clickEvent) => {
-        const clickedOnUiElement = clickEvent.target.closest(
+        const clickedOnUiElement = /** @type {Element} */ (clickEvent.target).closest(
             'button, a, input, #hud, #pause-menu, #main-menu, [id^="dm-"]'
         );
         if (clickedOnUiElement) return;
