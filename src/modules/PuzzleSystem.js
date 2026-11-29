@@ -32,6 +32,9 @@
 // INYECCIÓN EN EL ENGINE (en main.js / lab.js):
 //   engine.puzzleResolver = (id) => puzzleSystem.open(id);
 
+/** Duración máxima de espera del fundido del overlay (la transición CSS es de 350 ms). */
+const OVERLAY_FADE_FALLBACK_MS = 450;
+
 export class PuzzleSystem {
 
     /**
@@ -114,9 +117,29 @@ export class PuzzleSystem {
         this._overlay.classList.add('active');
     }
 
+    /**
+     * Oculta el overlay y resuelve cuando termina su fundido (CSS, ~350 ms).
+     * Así el texto de acierto/fallo no empieza a escribirse tapado (DRM-133).
+     * @returns {Promise<void>}
+     */
     _hide() {
         this._overlay.classList.remove('active');
-        this._interaction.innerHTML = '';
+
+        return new Promise((resolve) => {
+            const finish = () => {
+                clearTimeout(fallback);
+                this._overlay.removeEventListener('transitionend', onTransitionEnd);
+                this._interaction.innerHTML = '';
+                resolve();
+            };
+            /** @param {TransitionEvent} event */
+            const onTransitionEnd = (event) => {
+                if (event.target === this._overlay && event.propertyName === 'opacity') finish();
+            };
+            // Por si no hay transición (CSS cambiado, pestaña oculta…)
+            const fallback = setTimeout(finish, OVERLAY_FADE_FALLBACK_MS);
+            this._overlay.addEventListener('transitionend', onTransitionEnd);
+        });
     }
 
     // ─────────────────────────────────────────────────────────────────────────
@@ -131,8 +154,7 @@ export class PuzzleSystem {
             btn.addEventListener('click', () => {
                 const passed = i === data.answer;
                 this._showResult(passed, () => {
-                    this._hide();
-                    resolve(passed);
+                    this._hide().then(() => resolve(passed));
                 });
             });
             this._interaction.appendChild(btn);
@@ -153,8 +175,7 @@ export class PuzzleSystem {
         const validate = () => {
             const passed = input.value.trim().toLowerCase() === String(data.answer).trim().toLowerCase();
             this._showResult(passed, () => {
-                this._hide();
-                resolve(passed);
+                this._hide().then(() => resolve(passed));
             });
         };
 

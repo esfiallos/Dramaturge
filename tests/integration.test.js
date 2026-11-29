@@ -756,3 +756,36 @@ describe('Cargar partida — personajes fuera de pantalla', () => {
         expect(engine.backlog.at(-1)?.text).toBe('Sigue.');
     });
 });
+
+// ─────────────────────────────────────────────────────────────────────────────
+// DRM-133 — El texto tras un puzzle es narración normal
+// ─────────────────────────────────────────────────────────────────────────────
+
+describe('DRM-133 — texto de acierto o fallo del puzzle', () => {
+
+    it('tras un diálogo, pasa por la transición a narración y queda en el historial', async () => {
+        const { engine, renderer } = createTestEngine();
+
+        await runScript(engine, [
+            'pawn miki',
+            'miki:neutral "¿Qué tan lista estás?"',
+            'puzzle P01 pass:"Correcto, eran siete." fail:"No era eso."',
+        ].join('\n'));
+
+        expect(renderer.modeTransition).toHaveBeenCalledWith(true);
+        expect(engine.backlog.at(-1)).toEqual({ speaker: null, text: 'Correcto, eran siete.' });
+        expect(engine.state.visualState.mode).toBe('narrate');
+    });
+
+    it('si ya estaba en narración, no repite la transición', async () => {
+        const { engine, renderer } = createTestEngine();
+
+        await runScript(engine, [
+            'narrate "La sala estaba en silencio."',
+            'puzzle P01 pass:"Bien." fail:"Mal."',
+        ].join('\n'));
+
+        expect(renderer.modeTransition).not.toHaveBeenCalled();
+        expect(engine.backlog.map(entry => entry.text)).toEqual(['La sala estaba en silencio.', 'Bien.']);
+    });
+});

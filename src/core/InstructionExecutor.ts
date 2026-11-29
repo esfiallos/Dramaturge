@@ -18,6 +18,7 @@
 //   4. Aquí                  — handler en #handlers (si falta, no compila)
 
 import { Character } from './models/Character.ts';
+import { parseDuration } from './duration.ts';
 import type { DramaturgeDB } from './database/db.ts';
 import type { SpriteSlotState } from './State.ts';
 import type {
@@ -48,11 +49,6 @@ function buildAssetUrl(relativePath: string): string {
     return `${DEPLOYMENT_BASE_URL}${relativePath.replace(/^\//, '')}`;
 }
 
-/** '2s', '500ms', '1.5s' → milisegundos */
-function parseDurationToMs(durationString: string): number {
-    if (durationString.endsWith('ms')) return parseInt(durationString);
-    return Math.round(parseFloat(durationString) * 1000);
-}
 
 /** Convierte un valor a su tipo nativo para comparaciones de condiciones. */
 function coerceToNativeType(rawValue: unknown): unknown {
@@ -232,13 +228,13 @@ export class InstructionExecutor {
         // ── Efectos de pantalla ────────────────────────────────────────────
 
         FX_SHAKE: async (instruction) => {
-            await this.#renderer.fxShake(parseDurationToMs(instruction.duration));
+            await this.#renderer.fxShake(parseDuration(instruction.duration));
             await this.#hooks.advance();
         },
 
         FX_FLASH: async (instruction) => {
             await this.#renderer.fxFlash(
-                instruction.color, parseDurationToMs(instruction.duration));
+                instruction.color, parseDuration(instruction.duration));
             await this.#hooks.advance();
         },
 
@@ -416,6 +412,14 @@ export class InstructionExecutor {
     }
 
     async #renderNarrationLine(instruction: InstructionOf<'NARRATE'>): Promise<void> {
+        await this.#typeNarration(instruction.text);
+    }
+
+    /**
+     * Escribe un texto de narración: transición desde el diálogo si hace falta,
+     * historial y typewriter. Lo usan `narrate` y el texto tras un puzzle.
+     */
+    async #typeNarration(text: string): Promise<void> {
         if (this.#lastRenderedTextMode === 'dialogue') {
             await this.#renderer.modeTransition(true);
         }
@@ -423,10 +427,10 @@ export class InstructionExecutor {
         this.#lastRenderedTextMode              = 'narrate';
         this.#hooks.getState().visualState.mode = 'narrate';
 
-        this.#pushToBacklog({ speaker: null, text: instruction.text });
+        this.#pushToBacklog({ speaker: null, text });
 
         this.#hooks.setBlocked(true);
-        await this.#renderer.typewriter(null, instruction.text, () => {
+        await this.#renderer.typewriter(null, text, () => {
             this.#hooks.setBlocked(false);
             this.#hooks.onTextComplete();
         });
@@ -436,7 +440,7 @@ export class InstructionExecutor {
         if (this.#hooks.getSkipMode()) return;
 
         this.#hooks.setBlocked(true);
-        await new Promise(resolve => setTimeout(resolve, parseDurationToMs(duration)));
+        await new Promise(resolve => setTimeout(resolve, parseDuration(duration)));
         this.#hooks.setBlocked(false);
     }
 
@@ -462,13 +466,9 @@ export class InstructionExecutor {
         this.#incrementPuzzleCounter(puzzlePassed);
         console.log(`[Executor] Puzzle "${instruction.puzzleId}" → ${puzzlePassed ? 'PASS' : 'FAIL'} (+${puzzlePassed ? result.score : 0} pts, total ${state.score})`);
 
-        state.visualState.mode = 'narrate';
-        const resultText       = puzzlePassed ? instruction.passText : instruction.failText;
-
-        await this.#renderer.typewriter(null, resultText, () => {
-            this.#hooks.setBlocked(false);
-            this.#hooks.onTextComplete();
-        });
+        // El texto de acierto/fallo es narración normal: con su transición
+        // desde el diálogo y en el historial (DRM-133).
+        await this.#typeNarration(puzzlePassed ? instruction.passText : instruction.failText);
     }
 
     async #navigateToScene(instruction: InstructionOf<'GOTO'>): Promise<void> {

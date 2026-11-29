@@ -21,14 +21,15 @@
 //   applyNarrationMode(on)  → Engine llama al restaurar estado desde save
 
 import { Application, Assets, Sprite, Container } from 'pixi.js';
+import { parseDuration } from '../core/duration.ts';
+import { createFormatResolver } from './imageFormats.ts';
+import { createTweener } from './tweens.ts';
 
 // ─── Constantes ───────────────────────────────────────────────────────────────
 
 /** Posición X normalizada de cada slot de sprite en pantalla. */
 const SLOT_X = Object.freeze({ left: 0.20, center: 0.50, right: 0.80 });
 
-/** Formatos de imagen probados en orden de preferencia. */
-const IMAGE_FORMATS = ['webp', 'png', 'jpg', 'jpeg'];
 
 /** Altura máxima de un sprite como fracción de la pantalla. */
 const SPRITE_HEIGHT_RATIO = 0.82;
@@ -38,6 +39,13 @@ const TYPEWRITER_CHAR_MS = 28;
 
 /** Duración por defecto de fades PixiJS en ms. */
 const FADE_MS = 500;
+
+/**
+ * Transición diálogo ↔ narración (DRM-133): fundido a negro y revelado.
+ * El texto empieza cuando termina el revelado. En modo skip duran 0.
+ */
+const MODE_FADE_OUT_MS = 220;
+const MODE_REVEAL_MS   = 280;
 
 /**
  * Curvas de easing centralizadas.
@@ -62,27 +70,13 @@ const EASING = Object.freeze({
 // ─── Helpers de módulo ────────────────────────────────────────────────────────
 
 /**
- * Carga una textura probando formatos en orden de preferencia.
- * Si el path ya tiene extensión conocida, la intenta primero.
+ * Carga una textura sin extensión probando formatos una sola vez por sesión
+ * (DRM-132). PixiJS Assets necesita la extensión para elegir el parser y
+ * cachea las texturas cargadas; el resolver recuerda qué formato existe.
  *
- * PixiJS Assets necesita extensión explícita para seleccionar el parser correcto.
- *
- * @param   {string} path — con o sin extensión ('v_idle.webp' | 'v_idle')
- * @returns {Promise<import('pixi.js').Texture|null>}
+ * @type {(path: string) => Promise<import('pixi.js').Texture|null>}
  */
-async function loadTexture(path) {
-    const existingExt = IMAGE_FORMATS.find(f => path.toLowerCase().endsWith(`.${f}`));
-    const base        = existingExt ? path.slice(0, -(existingExt.length + 1)) : path;
-    const order       = existingExt
-        ? [existingExt, ...IMAGE_FORMATS.filter(f => f !== existingExt)]
-        : IMAGE_FORMATS;
-
-    for (const fmt of order) {
-        try { return await Assets.load(`${base}.${fmt}`); }
-        catch { /* continuar con el siguiente formato */ }
-    }
-    return null;
-}
+const loadTexture = createFormatResolver((url) => Assets.load(url));
 
 /**
  * Aplica una curva de easing a un valor t normalizado (0–1) para animaciones Ticker.
@@ -144,6 +138,9 @@ export class Renderer {
 
     /** @type {number|null} */
     #twRafId = null;
+
+    /** @type {import('./tweens.ts').Tweener|null} — una animación activa por objeto y canal (DRM-133) */
+    #tweener = null;
 
     /** @type {string} */
     #twFullText = '';
@@ -211,6 +208,8 @@ export class Renderer {
         const canvas = this.app.canvas;
         canvas.style.cssText = 'position:absolute;inset:0;z-index:5;';
         viewport.insertBefore(canvas, viewport.querySelector('#click-zone'));
+
+        this.#tweener = createTweener(this.app.ticker);
 
         this.bgLayer     = new Container();
         this.spriteLayer = new Container();
@@ -354,7 +353,7 @@ export class Renderer {
      * @param {string|number} [time]
      */
     async changeBackground(target, effect = 'fade', time = '1s') {
-        const ms      = this.#parseTime(time);
+        const ms      = parseDuration(time, 1000);
         const path    = `${import.meta.env.BASE_URL}assets/bg/${target}`;
         const texture = await loadTexture(path);
 
@@ -477,7 +476,10 @@ export class Renderer {
      */
     applyNarrationMode(active) {
         this.textBox.classList.toggle('narration-mode', active);
-        this.#tickerTweenAlpha(this.spriteLayer, active ? 0.15 : 1, 200);
+        const targetAlpha = active ? 0.15 : 1;
+        if (this.spriteLayer.alpha !== targetAlpha) {
+            this.#tickerTweenAlpha(this.spriteLayer, targetAlpha, 200);
+        }
     }
 
     /**
@@ -485,21 +487,25 @@ export class Renderer {
      * Usa WAAPI para el overlay DOM. El spriteLayer usa el Ticker.
      *
      * @param {boolean} toNarration
-     * @param {number}  [fadeMs]
      */
-    async modeTransition(toNarration, fadeMs = 140) {
+    async modeTransition(toNarration) {
         const already = this.textBox.classList.contains('narration-mode');
         if (already === toNarration) return;
 
         const overlay = this.transition;
         if (!overlay) return;
 
+        // En skip (modo instantáneo) la transición no debe frenar la lectura.
+        const instant  = this.#instantModeActive;
+        const fadeOut  = instant ? 0 : MODE_FADE_OUT_MS;
+        const reveal   = instant ? 0 : MODE_REVEAL_MS;
+
         this.isTransitioning = true;
 
-        // ── Fase 1: Fade a negro — WAAPI (overlay DOM) ────────────────────
+        // ── Fase 1: fundido a negro — WAAPI (overlay DOM) ─────────────────
         await overlay.animate(
             [{ opacity: 0 }, { opacity: 1 }],
-            { duration: fadeMs, easing: EASING.easeIn, fill: 'forwards' }
+            { duration: fadeOut, easing: EASING.easeIn, fill: 'forwards' }
         ).finished;
 
         // ── Pantalla en negro: preparar todo de golpe ──────────────────────
@@ -512,14 +518,13 @@ export class Renderer {
         this.textBox.classList.toggle('narration-mode', toNarration);
 
         // spriteLayer es un objeto PixiJS — usa el Ticker
-        this.#tickerTweenAlpha(this.spriteLayer, toNarration ? 0.15 : 1, fadeMs * 2);
+        this.#tickerTweenAlpha(this.spriteLayer, toNarration ? 0.15 : 1, fadeOut + reveal);
 
-        // ── Fase 2: Fade-out en background — WAAPI, sin await ─────────────
-        // El typewriter arranca solapado con el reveal — sensación de una acción.
-        overlay.animate(
+        // ── Fase 2: revelado — se espera para que el texto no empiece tapado ──
+        await overlay.animate(
             [{ opacity: 1 }, { opacity: 0 }],
-            { duration: fadeMs * 1.8, easing: EASING.easeOut, fill: 'forwards' }
-        );
+            { duration: reveal, easing: EASING.easeOut, fill: 'forwards' }
+        ).finished;
 
         this.isTransitioning = false;
     }
@@ -689,15 +694,9 @@ export class Renderer {
      * @param {number} [ms]
      */
     #tickerFadeIn(obj, ms = FADE_MS) {
-        return new Promise(resolve => {
-            obj.alpha   = 0;
-            const start = performance.now();
-            const tick  = () => {
-                const t   = Math.min((performance.now() - start) / ms, 1);
-                obj.alpha = applyEase(t, 'easeOut');
-                if (t >= 1) { this.app.ticker.remove(tick); resolve(); }
-            };
-            this.app.ticker.add(tick);
+        obj.alpha = 0;
+        return this.#tweener.tween(obj, 'alpha', ms, (t) => {
+            obj.alpha = applyEase(t, 'easeOut');
         });
     }
 
@@ -707,15 +706,9 @@ export class Renderer {
      * @param {number} [ms]
      */
     #tickerFadeOut(obj, ms = FADE_MS) {
-        return new Promise(resolve => {
-            const startAlpha = obj.alpha;
-            const start      = performance.now();
-            const tick       = () => {
-                const t   = Math.min((performance.now() - start) / ms, 1);
-                obj.alpha = startAlpha * (1 - applyEase(t, 'easeOut'));
-                if (t >= 1) { this.app.ticker.remove(tick); resolve(); }
-            };
-            this.app.ticker.add(tick);
+        const startAlpha = obj.alpha;
+        return this.#tweener.tween(obj, 'alpha', ms, (t) => {
+            obj.alpha = startAlpha * (1 - applyEase(t, 'easeOut'));
         });
     }
 
@@ -727,29 +720,19 @@ export class Renderer {
      * @param {number} [ms]
      */
     #tickerMoveTo(obj, targetX, targetY, ms = FADE_MS) {
-        return new Promise(resolve => {
-            const sx = obj.x;
-            const sy = obj.y;
-            const start = performance.now();
-            const tick  = () => {
-                const t  = Math.min((performance.now() - start) / ms, 1);
-                const e  = applyEase(t, 'easeOut');
-                obj.x    = sx + (targetX - sx) * e;
-                obj.y    = sy + (targetY - sy) * e;
-                if (t >= 1) { this.app.ticker.remove(tick); resolve(); }
-            };
-            this.app.ticker.add(tick);
+        const sx = obj.x;
+        const sy = obj.y;
+        return this.#tweener.tween(obj, 'position', ms, (t) => {
+            const e = applyEase(t, 'easeOut');
+            obj.x   = sx + (targetX - sx) * e;
+            obj.y   = sy + (targetY - sy) * e;
         });
     }
 
     /**
      * Anima el alpha de cualquier objeto PixiJS hacia un valor destino.
      * No bloquea — la siguiente instrucción se ejecuta inmediatamente.
-     *
-     * Corrección respecto a la versión anterior: usaba rAF directamente
-     * para modificar una propiedad PixiJS, creando frames donde el render
-     * ocurría antes de que el alpha se actualizara. Ahora usa el Ticker,
-     * que se ejecuta sincronizado con el loop de render de PixiJS.
+     * Cancela cualquier otra animación de alpha del mismo objeto (DRM-133).
      *
      * @param {object} pixiObject — objeto con propiedad alpha (Sprite, Container…)
      * @param {number} target     — 0.0–1.0
@@ -758,14 +741,9 @@ export class Renderer {
     #tickerTweenAlpha(pixiObject, target, ms) {
         const startAlpha = pixiObject.alpha;
         const delta      = target - startAlpha;
-        const startTime  = performance.now();
-
-        const tick = () => {
-            const t = Math.min((performance.now() - startTime) / ms, 1);
+        void this.#tweener.tween(pixiObject, 'alpha', ms, (t) => {
             pixiObject.alpha = startAlpha + delta * applyEase(t, 'easeInOut');
-            if (t >= 1) this.app.ticker.remove(tick);
-        };
-        this.app.ticker.add(tick);
+        });
     }
 
     // ─────────────────────────────────────────────────────────────────────────
@@ -803,13 +781,6 @@ export class Renderer {
             const slot = /** @type {any} */ (sprite)._dramSlot;
             if (slot) this.#positionSprite(sprite, slot);
         }
-    }
-
-    /** @param {string|number} value — '2s' | '500ms' | número en ms */
-    #parseTime(value) {
-        if (typeof value === 'number') return value;
-        if (value.endsWith('ms')) return parseInt(value);
-        return parseFloat(value) * 1000;
     }
 
     /** @param {boolean} visible */
