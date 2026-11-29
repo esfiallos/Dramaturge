@@ -53,6 +53,19 @@ function parseDurationToMs(durationString) {
  */
 
 /**
+ * Resultado de resolver un puzzle.
+ * @typedef {Object} PuzzleResult
+ * @property {boolean} passed - Si el jugador lo resolvió
+ * @property {number}  score  - Puntos que suma al puntaje acumulado (0 si falló)
+ */
+
+/**
+ * Abre un puzzle y espera la respuesta del jugador. Por compatibilidad,
+ * puede devolver solo un booleano (equivale a `{ passed, score: 0 }`).
+ * @typedef {(puzzleId: string) => Promise<boolean | PuzzleResult>} PuzzleResolver
+ */
+
+/**
  * Conjunto de funciones que InstructionExecutor necesita llamar en Engine.
  * Engine las construye y las pasa al crear el executor.
  *
@@ -63,7 +76,7 @@ function parseDurationToMs(durationString) {
  * @typedef {Object} EngineHooks
  * @property {() => import('./State.ts').GameState}  getState         - Estado actual
  * @property {() => boolean}                         getSkipMode      - Si skip está activo
- * @property {() => Function|null}                   getPuzzleResolver
+ * @property {() => PuzzleResolver|null}             getPuzzleResolver
  * @property {() => Function|null}                   getSceneLoader
  * @property {() => Promise<void>}                   advance          - Avanza al siguiente paso
  * @property {(blocked: boolean) => void}            setBlocked       - Bloquea o desbloquea
@@ -466,18 +479,24 @@ export class InstructionExecutor {
         this.#hooks.setBlocked(true);
 
         const puzzleResolver = this.#hooks.getPuzzleResolver();
-        let puzzlePassed     = false;
+        /** @type {PuzzleResult} */
+        let result = { passed: false, score: 0 };
 
         if (puzzleResolver) {
-            puzzlePassed = await puzzleResolver(instruction.puzzleId);
+            const rawResult = await puzzleResolver(instruction.puzzleId);
+            result = typeof rawResult === 'boolean'
+                ? { passed: rawResult, score: 0 }
+                : { passed: Boolean(rawResult?.passed), score: Number(rawResult?.score) || 0 };
         } else {
             console.warn(`[Executor] Puzzle "${instruction.puzzleId}": puzzleResolver no inyectado.`);
         }
 
+        const puzzlePassed = result.passed;
         const state = this.#hooks.getState();
         state.setFlag(`${instruction.puzzleId}_result`, String(puzzlePassed));
+        if (puzzlePassed) state.addScore(result.score);
         this.#incrementPuzzleCounter(puzzlePassed);
-        console.log(`[Executor] Puzzle "${instruction.puzzleId}" → ${puzzlePassed ? 'PASS' : 'FAIL'}`);
+        console.log(`[Executor] Puzzle "${instruction.puzzleId}" → ${puzzlePassed ? 'PASS' : 'FAIL'} (+${puzzlePassed ? result.score : 0} pts, total ${state.score})`);
 
         state.visualState.mode = 'narrate';
         const resultText       = puzzlePassed ? instruction.passText : instruction.failText;
@@ -532,22 +551,35 @@ export class InstructionExecutor {
         if (condition.type === 'IF_FLAG') {
             const storedValue   = this.#coerceToNativeType(state.getFlag(condition.key, null));
             const expectedValue = this.#coerceToNativeType(condition.value);
+            return this.#compare(storedValue, condition.op, expectedValue);
+        }
 
-            switch (condition.op) {
-                case '==': return storedValue == expectedValue;
-                case '!=': return storedValue != expectedValue;
-                case '>':  return Number(storedValue) >  Number(expectedValue);
-                case '<':  return Number(storedValue) <  Number(expectedValue);
-                case '>=': return Number(storedValue) >= Number(expectedValue);
-                case '<=': return Number(storedValue) <= Number(expectedValue);
-                default:
-                    console.warn(`[Executor] Operador desconocido: "${condition.op}"`);
-                    return false;
-            }
+        if (condition.type === 'IF_SCORE') {
+            return this.#compare(state.score, condition.op, Number(condition.value));
         }
 
         console.warn(`[Executor] Tipo de condición desconocido: "${condition.type}"`);
         return false;
+    }
+
+    /**
+     * @param {*}      left
+     * @param {string} op
+     * @param {*}      right
+     * @returns {boolean}
+     */
+    #compare(left, op, right) {
+        switch (op) {
+            case '==': return left == right;
+            case '!=': return left != right;
+            case '>':  return Number(left) >  Number(right);
+            case '<':  return Number(left) <  Number(right);
+            case '>=': return Number(left) >= Number(right);
+            case '<=': return Number(left) <= Number(right);
+            default:
+                console.warn(`[Executor] Operador desconocido: "${op}"`);
+                return false;
+        }
     }
 
     // ─────────────────────────────────────────────────────────────────────────

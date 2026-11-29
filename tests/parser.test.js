@@ -140,3 +140,24 @@ describe('DRM-035 — texto en varias líneas', () => {
         expect(line.text).toBe('Parte uno parte dos.');
     });
 });
+
+// ─────────────────────────────────────────────────────────────────────────────
+// DRM-079 — if score
+// ─────────────────────────────────────────────────────────────────────────────
+
+describe('DRM-079 — if score', () => {
+
+    it('if score >= N se compila a COND_JUMP con la condición IF_SCORE', () => {
+        const [jump] = parse('if score >= 100\nnarrate "Sí."\nendif');
+        expect(jump.type).toBe('COND_JUMP');
+        expect(jump.condition.type).toBe('IF_SCORE');
+        expect(jump.condition.op).toBe('>=');
+        expect(jump.condition.value).toBe('100');
+    });
+
+    it('if flag.score sigue siendo un flag, no el puntaje', () => {
+        const [jump] = parse('if flag.score == 3\nnarrate "Sí."\nendif');
+        expect(jump.condition.type).toBe('IF_FLAG');
+        expect(jump.condition.key).toBe('score');
+    });
+});

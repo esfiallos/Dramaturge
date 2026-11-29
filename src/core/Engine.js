@@ -30,11 +30,7 @@ const AUTO_ADVANCE_DEFAULT_MS  = 1800;
  * @property {number} line
  */
 
-/**
- * @callback PuzzleResolver
- * @param {string} puzzleId
- * @returns {Promise<boolean>}
- */
+/** @typedef {import('./InstructionExecutor.js').PuzzleResolver} PuzzleResolver */
 
 /**
  * @callback SceneLoader

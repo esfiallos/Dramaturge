@@ -32,6 +32,9 @@ import { KDN_GRAMMAR } from './Grammar.js';
 /** Grupos de la gramática que contienen texto entre comillas. */
 const QUOTED_TEXT_GROUPS = ['text', 'passText', 'failText', 'title'];
 
+/** Tipos que abren un bloque `if` y se compilan a COND_JUMP. */
+const CONDITION_TYPES = new Set(['IF_FLAG', 'IF_SCORE', 'IF_INVENTORY']);
+
 /**
  * ¿Queda una comilla abierta? Cuenta las comillas no escapadas.
  * @param   {string}  line
@@ -106,7 +109,9 @@ const PARSE_RULES = [
     { regex: KDN_GRAMMAR.UNLOCK,           type: 'UNLOCK'           },
 
     // ── Condicionales — compilados a saltos en el segundo pase ────────────
+    // (los tipos de condición también deben estar en CONDITION_TYPES)
     { regex: KDN_GRAMMAR.IF_FLAG,      type: 'IF_FLAG'      },
+    { regex: KDN_GRAMMAR.IF_SCORE,     type: 'IF_SCORE'     },
     { regex: KDN_GRAMMAR.IF_INVENTORY, type: 'IF_INVENTORY' },
     { regex: KDN_GRAMMAR.ELSE,         type: 'ELSE'         },
     { regex: KDN_GRAMMAR.ENDIF,        type: 'ENDIF'        },
@@ -277,7 +282,7 @@ export class KParser {
 
         for (const instruction of rawInstructions) {
 
-            if (instruction.type === 'IF_FLAG' || instruction.type === 'IF_INVENTORY') {
+            if (CONDITION_TYPES.has(instruction.type)) {
                 const conditionalJump = {
                     type:        'COND_JUMP',
                     condition:   instruction,
