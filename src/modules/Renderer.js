@@ -21,6 +21,7 @@
 //   applyNarrationMode(on)  → Engine llama al restaurar estado desde save
 
 import { Application, Assets, Sprite, Container } from 'pixi.js';
+import { parseDuration } from '../core/duration.ts';
 
 // ─── Constantes ───────────────────────────────────────────────────────────────
 
@@ -354,7 +355,7 @@ export class Renderer {
      * @param {string|number} [time]
      */
     async changeBackground(target, effect = 'fade', time = '1s') {
-        const ms      = this.#parseTime(time);
+        const ms      = parseDuration(time, 1000);
         const path    = `${import.meta.env.BASE_URL}assets/bg/${target}`;
         const texture = await loadTexture(path);
 
@@ -803,13 +804,6 @@ export class Renderer {
             const slot = /** @type {any} */ (sprite)._dramSlot;
             if (slot) this.#positionSprite(sprite, slot);
         }
-    }
-
-    /** @param {string|number} value — '2s' | '500ms' | número en ms */
-    #parseTime(value) {
-        if (typeof value === 'number') return value;
-        if (value.endsWith('ms')) return parseInt(value);
-        return parseFloat(value) * 1000;
     }
 
     /** @param {boolean} visible */
