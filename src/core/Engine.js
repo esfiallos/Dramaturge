@@ -66,7 +66,7 @@ export class Dramaturge {
 
     // ── Dependencias ───────────────────────────────────────────────────────
 
-    /** @type {import('dexie').Dexie} */
+    /** @type {import('./database/db.js').DramaturgeDB} */
     #db;
 
     /** @type {import('../modules/Renderer.js').Renderer} */
@@ -145,7 +145,7 @@ export class Dramaturge {
     #sessionStartTimestamp = Date.now();
 
     /**
-     * @param {import('dexie').Dexie}                          db
+     * @param {import('./database/db.js').DramaturgeDB} db
      * @param {import('../modules/Renderer.js').Renderer}      renderer
      * @param {import('../modules/Audio.js').AudioManager}     audio
      * @param {GameState}                                      [state]
@@ -278,7 +278,7 @@ export class Dramaturge {
 
     /**
      * Inicia el modo skip si hay progreso previo, o lo cancela si ya estaba activo.
-     * @param {Function} [onStop] — llamado cuando el skip para
+     * @param {Function} [onStop] - llamado cuando el skip para
      * @returns {boolean} — true si el skip arrancó
      */
     triggerSkipMode(onStop) {
@@ -319,7 +319,7 @@ export class Dramaturge {
 
     // ── Save / Load ────────────────────────────────────────────────────────
 
-    /** @param {string} [slotId] */
+    /** @param {import('./SaveManager.js').SaveSlotId} [slotId] */
     async saveToSlot(slotId = 'slot_1') {
         if (!this.#saveManager) {
             console.warn('[Engine] saveToSlot: no hay SaveManager.');
@@ -329,7 +329,7 @@ export class Dramaturge {
         await this.#saveManager.save(this.state, slotId);
     }
 
-    /** @param {string} [slotId] */
+    /** @param {import('./SaveManager.js').SaveSlotId} [slotId] */
     async loadFromSlot(slotId = 'slot_1') {
         if (!this.#saveManager) return;
         const savedState = await this.#saveManager.load(slotId);

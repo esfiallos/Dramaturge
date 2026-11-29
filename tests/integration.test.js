@@ -122,7 +122,7 @@ function createTestEngine() {
     const db       = createMockDb();
     const state    = new GameState();
 
-    const engine = new Dramaturge(db, renderer, audio, state, null);
+    const engine = new Dramaturge(/** @type {any} */ (db), /** @type {any} */ (renderer), /** @type {any} */ (audio), state, null);
 
     // puzzleResolver mockeado — devuelve pass o fail según el ID
     engine.puzzleResolver = vi.fn().mockResolvedValue(true); // PASS por defecto
@@ -142,7 +142,7 @@ function createTestEngine() {
  *
  * @param {Dramaturge} engine
  * @param {string}     script — contenido .dan
- * @param {number}     [maxSteps=200] — límite de seguridad para evitar loops
+ * @param {number}     [maxSteps=200] - límite de seguridad para evitar loops
  */
 async function runScript(engine, script, maxSteps = 200) {
     const instructions = parser.parse(script);

@@ -1,0 +1,29 @@
+{
+  // Migración gradual a TypeScript (DRM-010).
+  // Fase 1: .ts y .js conviven; tsc solo comprueba tipos (Vite compila).
+  // Al terminar la migración (DRM-019) se quita allowJs/checkJs y queda strict.
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "types": ["vite/client"],
+
+    "allowJs": true,
+    "checkJs": true,
+    "noEmit": true,
+    "isolatedModules": true,
+    "allowImportingTsExtensions": true,
+    "resolveJsonModule": true,
+    "skipLibCheck": true,
+
+    // strict se activa por módulo migrado y globalmente en DRM-019.
+    "strict": false,
+    "noImplicitAny": false,
+    "noFallthroughCasesInSwitch": true,
+    "forceConsistentCasingInFileNames": true
+  },
+  // dev/ se incorpora al migrar las herramientas (DRM-018).
+  // vite.config.js corre en Node y no comparte entorno con el navegador.
+  "include": ["src", "tests"]
+}

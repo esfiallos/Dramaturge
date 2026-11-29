@@ -173,7 +173,7 @@ export class GameState {
     setFlag(key, rawValue) {
         if (rawValue === 'true')       this.flags[key] = true;
         else if (rawValue === 'false') this.flags[key] = false;
-        else if (!isNaN(rawValue))     this.flags[key] = Number(rawValue);
+        else if (!Number.isNaN(Number(rawValue))) this.flags[key] = Number(rawValue);
         else                           this.flags[key] = rawValue;
     }
 
