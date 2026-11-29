@@ -18,6 +18,7 @@
 //   4. Aquí                  — handler en #handlers (si falta, no compila)
 
 import { Character } from './models/Character.ts';
+import { parseDuration } from './duration.ts';
 import type { DramaturgeDB } from './database/db.ts';
 import type { SpriteSlotState } from './State.ts';
 import type {
@@ -48,11 +49,6 @@ function buildAssetUrl(relativePath: string): string {
     return `${DEPLOYMENT_BASE_URL}${relativePath.replace(/^\//, '')}`;
 }
 
-/** '2s', '500ms', '1.5s' → milisegundos */
-function parseDurationToMs(durationString: string): number {
-    if (durationString.endsWith('ms')) return parseInt(durationString);
-    return Math.round(parseFloat(durationString) * 1000);
-}
 
 /** Convierte un valor a su tipo nativo para comparaciones de condiciones. */
 function coerceToNativeType(rawValue: unknown): unknown {
@@ -232,13 +228,13 @@ export class InstructionExecutor {
         // ── Efectos de pantalla ────────────────────────────────────────────
 
         FX_SHAKE: async (instruction) => {
-            await this.#renderer.fxShake(parseDurationToMs(instruction.duration));
+            await this.#renderer.fxShake(parseDuration(instruction.duration));
             await this.#hooks.advance();
         },
 
         FX_FLASH: async (instruction) => {
             await this.#renderer.fxFlash(
-                instruction.color, parseDurationToMs(instruction.duration));
+                instruction.color, parseDuration(instruction.duration));
             await this.#hooks.advance();
         },
 
@@ -436,7 +432,7 @@ export class InstructionExecutor {
         if (this.#hooks.getSkipMode()) return;
 
         this.#hooks.setBlocked(true);
-        await new Promise(resolve => setTimeout(resolve, parseDurationToMs(duration)));
+        await new Promise(resolve => setTimeout(resolve, parseDuration(duration)));
         this.#hooks.setBlocked(false);
     }
 
