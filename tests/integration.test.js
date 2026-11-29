@@ -705,3 +705,54 @@ endif
         expect(GameState.fromJSON(oldSave).score).toBe(0);
     });
 });
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Bug: personajes cargados con pawn se pierden al cargar una partida
+// ─────────────────────────────────────────────────────────────────────────────
+
+describe('Cargar partida — personajes fuera de pantalla', () => {
+
+    it('show de un personaje cargado con pawn antes del save funciona tras cargar', async () => {
+        const { engine, renderer } = createTestEngine();
+        const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+        const instructions = parser.parse([
+            'pawn valeria, miki',
+            'show valeria:neutral at left',
+            'narrate "Aquí se guardó la partida."',
+            'show miki:neutral at right',
+            'miki:neutral "Llegué."',
+        ].join('\n'));
+
+        // Save hecho en la narración: valeria en pantalla, miki solo con pawn.
+        const saved = new GameState({
+            currentIndex: 3,
+            visualState: { sprites: { left: { actorId: 'valeria', path: '/assets/sprites/v/v_idle.webp' } } },
+        });
+
+        // Un engine recién creado (la página se recargó) no tiene a miki en memoria.
+        await engine.loadScript(instructions);
+        await engine.resumeFromState(saved);
+        await engine.next();
+        await wait(50);
+
+        expect(renderer.renderSprite).toHaveBeenCalledWith(
+            'miki', expect.stringContaining('m_idle'), 'right', undefined);
+        expect(errorSpy).not.toHaveBeenCalledWith(expect.stringContaining('no está cargado'));
+
+        // El diálogo usa el nombre visible del personaje, no su ID.
+        await engine.next();
+        await wait(50);
+        expect(engine.backlog.at(-1)).toMatchObject({ speaker: 'Miki', text: 'Llegué.' });
+    });
+
+    it('un personaje que no existe en la DB no rompe la escena', async () => {
+        const { engine, renderer } = createTestEngine();
+        const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+
+        await runScript(engine, 'show fantasma:neutral at center\nnarrate "Sigue."');
+
+        expect(renderer.renderSprite).not.toHaveBeenCalledWith('fantasma', expect.anything(), expect.anything(), expect.anything());
+        expect(errorSpy).toHaveBeenCalledWith(expect.stringContaining('"fantasma" no encontrado'));
+        expect(engine.backlog.at(-1)?.text).toBe('Sigue.');
+    });
+});
