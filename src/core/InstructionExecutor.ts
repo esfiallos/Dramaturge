@@ -21,13 +21,17 @@ import { Character } from './models/Character.ts';
 import { parseDuration } from './duration.ts';
 import { positionToX } from './stagePosition.ts';
 import type { DramaturgeDB } from './database/db.ts';
-import type { SpriteSlotState } from './State.ts';
+import type { CameraSnapshot, SpriteSlotState } from './State.ts';
+import { CAMERA_HOME } from '../modules/stage/camera.ts';
 import type {
     ComparisonOp,
     Condition,
     Instruction,
     InstructionHandlers,
     InstructionOf,
+    ParallelChild,
+    StageInstruction,
+    Timing,
 } from './parser/Instruction.ts';
 import type {
     BacklogEntry,
@@ -76,9 +80,11 @@ function compare(left: unknown, op: ComparisonOp, right: unknown): boolean {
 
 // ─── InstructionExecutor ──────────────────────────────────────────────────────
 
-/** Instrucciones que cambian lo que se ve en el escenario. */
-type StageInstruction = InstructionOf<
-    'SPRITE_SHOW' | 'SPRITE_HIDE' | 'BG_CHANGE' | 'FX_SHAKE' | 'FX_FLASH' | 'FX_VIGNETTE'>;
+/** Altura de la cara si el Renderer no la conoce. */
+const USUAL_FACE_HEIGHT = 0.6;
+
+/** La cara queda esta fracción por encima del centro, a salvo del cuadro de texto. */
+const FACE_ABOVE_CENTER = 0.16;
 
 export interface ExecutorDependencies {
     db: DramaturgeDB;
@@ -180,10 +186,17 @@ export class InstructionExecutor {
 
         SPRITE_SHOW: (instruction) => this.#perform(instruction),
         SPRITE_HIDE: (instruction) => this.#perform(instruction),
+        SPRITE_MOVE: (instruction) => this.#perform(instruction),
         BG_CHANGE:   (instruction) => this.#perform(instruction),
+        CAMERA_ZOOM:  (instruction) => this.#perform(instruction),
+        CAMERA_PAN:   (instruction) => this.#perform(instruction),
+        CAMERA_ROLL:  (instruction) => this.#perform(instruction),
+        CAMERA_SHAKE: (instruction) => this.#perform(instruction),
+        CAMERA_RESET: (instruction) => this.#perform(instruction),
         FX_SHAKE:    (instruction) => this.#perform(instruction),
         FX_FLASH:    (instruction) => this.#perform(instruction),
         FX_VIGNETTE: (instruction) => this.#perform(instruction),
+        PARALLEL:    (instruction) => this.#perform(...instruction.children),
 
         WAIT: async (instruction) => {
             if (!this.#hooks.getSkipMode()) {
@@ -266,16 +279,23 @@ export class InstructionExecutor {
     // ESCENARIO
     // ─────────────────────────────────────────────────────────────────────────
 
-    /** Retira el cuadro de texto, ejecuta la acción y espera a que termine. */
-    async #perform(instruction: StageInstruction): Promise<DispatchResult> {
+    /**
+     * Retira el cuadro de texto, pone en marcha las acciones y espera a que
+     * terminen todas. Si ninguna se espera, el cuadro se queda.
+     */
+    async #perform(...instructions: ParallelChild[]): Promise<DispatchResult> {
         const epoch = this.#epoch;
         // La viñeta es ambiente: se posa mientras la historia sigue.
-        const waits = instruction.type !== 'FX_VIGNETTE';
-        if (waits) await this.#renderer.hideTextBox(this.#ms(undefined));
+        const waits = (instruction: ParallelChild) => instruction.type !== 'FX_VIGNETTE'
+            && instruction.type !== 'AUDIO' && !('nowait' in instruction && instruction.nowait);
+        if (instructions.some(waits)) await this.#renderer.hideTextBox(this.#ms(undefined));
         if (epoch !== this.#epoch) return 'next';
 
-        const started = await this.#start(instruction);
-        if (waits && started) await started.finished;
+        await Promise.all(instructions.map(async (instruction) => {
+            if (instruction.type === 'AUDIO') return this.#playAudio(instruction);
+            const started = await this.#start(instruction);
+            if (started && waits(instruction)) await started.finished;
+        }));
         return 'next';
     }
 
@@ -301,12 +321,35 @@ export class InstructionExecutor {
 
             case 'SPRITE_HIDE':
                 delete visualState.sprites[instruction.actor];
-                return this.#renderer.hideSprite(instruction.actor, { effect: instruction.effect, ms: this.#ms(undefined) });
+                return this.#renderer.hideSprite(instruction.actor, {
+                    effect: instruction.effect, side: instruction.side, ms: this.#ms(instruction.time),
+                });
+
+            case 'SPRITE_MOVE':
+                return this.#moveCharacter(instruction);
 
             case 'BG_CHANGE':
                 visualState.bg = instruction.target;
                 return this.#renderer.changeBackground(
                     instruction.target, instruction.effect, this.#hooks.getSkipMode() ? 0 : instruction.time);
+
+            case 'CAMERA_ZOOM': {
+                const zoom = Number(instruction.zoom);
+                return this.#moveCamera(instruction, { zoom, ...this.#focusOn(instruction.target, zoom) });
+            }
+
+            case 'CAMERA_PAN':
+                return this.#moveCamera(instruction, { x: Number(instruction.x), y: Number(instruction.y) });
+
+            case 'CAMERA_ROLL':
+                return this.#moveCamera(instruction, { roll: Number(instruction.degrees) });
+
+            case 'CAMERA_RESET':
+                return this.#moveCamera(instruction, { ...CAMERA_HOME });
+
+            case 'CAMERA_SHAKE':
+                return this.#renderer.fxShake(this.#ms(instruction.time)!,
+                    instruction.intensity === undefined ? undefined : Number(instruction.intensity));
 
             case 'FX_SHAKE':
                 return this.#renderer.fxShake(this.#ms(instruction.duration)!);
@@ -332,8 +375,49 @@ export class InstructionExecutor {
             actorId: instruction.actor, path, x: positionToX(instruction.slot), scale, flip,
         };
         return this.#renderer.renderSprite(instruction.actor, path, instruction.slot, {
-            effect: instruction.effect, ms: this.#ms(undefined), scale, flip,
+            effect: instruction.effect, side: instruction.side, ms: this.#ms(instruction.time), scale, flip,
         });
+    }
+
+    async #moveCharacter(instruction: InstructionOf<'SPRITE_MOVE'>): Promise<Started> {
+        const { sprites } = this.#hooks.getState().visualState;
+        const sprite = sprites[instruction.actor];
+        if (!sprite) {
+            console.warn(`[Executor] move: "${instruction.actor}" no está en escena.`);
+            return;
+        }
+
+        const goal = {
+            ...(instruction.slot  && { x: positionToX(instruction.slot) }),
+            ...(instruction.scale && { scale: Number(instruction.scale) }),
+            ...(instruction.flip  && { flip: !sprite.flip }),
+        };
+        Object.assign(sprite, goal);
+
+        if (instruction.order) {
+            // El orden de las claves es el de pintado: así se guarda y se restaura.
+            const { [instruction.actor]: moved, ...others } = sprites;
+            this.#hooks.getState().visualState.sprites = instruction.order === 'front'
+                ? { ...others, [instruction.actor]: moved }
+                : { [instruction.actor]: moved, ...others };
+            this.#renderer.reorderSprite(instruction.actor, instruction.order);
+        }
+        return this.#renderer.moveSprite(instruction.actor, goal, this.#ms(instruction.time), instruction.ease);
+    }
+
+    #moveCamera(instruction: Timing, goal: Partial<CameraSnapshot>): Promise<Started> {
+        const { visualState } = this.#hooks.getState();
+        visualState.camera = { ...CAMERA_HOME, ...visualState.camera, ...goal };
+        return this.#renderer.moveCamera(goal, this.#ms(instruction.time), instruction.ease);
+    }
+
+    /** Punto al que mira la cámara: un personaje (su cara), un sitio o una fracción. */
+    #focusOn(target: string | undefined, zoom: number): { x: number; y: number } | null {
+        if (target === undefined) return null;
+        const sprite = this.#hooks.getState().visualState.sprites[target];
+        if (!sprite) return { x: positionToX(target), y: 0.5 };
+        const face = (this.#renderer.faceHeight(target) ?? USUAL_FACE_HEIGHT) * (sprite.scale ?? 1);
+        return { x: sprite.x ?? 0.5, y: 1 - face + FACE_ABOVE_CENTER / Math.max(zoom, 1) };
     }
 
     // ─────────────────────────────────────────────────────────────────────────

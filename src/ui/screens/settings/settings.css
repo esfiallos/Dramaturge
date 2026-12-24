@@ -2,15 +2,23 @@
 .screen--settings .settings__row { display: grid; grid-template-columns: 6rem 1fr 3.5rem; gap: 1.2rem; align-items: center; font-size: 1.2rem; }
 .screen--settings output { text-align: right; color: var(--ink-soft); font-variant-numeric: tabular-nums; }
 .screen--settings .btn { justify-self: center; margin-top: .6rem; }
-.screen--settings input { appearance: none; width: 100%; height: 2.4rem; background: none; cursor: pointer; }
-.screen--settings input::-webkit-slider-runnable-track {
+.screen--settings input[type="range"] { appearance: none; width: 100%; height: 2.4rem; background: none; cursor: pointer; }
+.screen--settings input[type="range"]::-webkit-slider-runnable-track {
     height: .7rem; border-radius: 1rem; border: 1px solid var(--line);
     background: linear-gradient(90deg, var(--teal) var(--fill, 50%), var(--paper-deep) var(--fill, 50%));
 }
-.screen--settings input::-moz-range-track { height: .7rem; border-radius: 1rem; background: var(--paper-deep); border: 1px solid var(--line); }
-.screen--settings input::-moz-range-progress { height: .7rem; border-radius: 1rem; background: var(--teal); }
-.screen--settings input::-webkit-slider-thumb {
+.screen--settings input[type="range"]::-moz-range-track { height: .7rem; border-radius: 1rem; background: var(--paper-deep); border: 1px solid var(--line); }
+.screen--settings input[type="range"]::-moz-range-progress { height: .7rem; border-radius: 1rem; background: var(--teal); }
+.screen--settings input[type="range"]::-webkit-slider-thumb {
     appearance: none; width: 1.6rem; height: 1.6rem; margin-top: -.5rem; border-radius: 50%;
     background: var(--amber); border: 3px solid var(--wood-dark);
 }
-.screen--settings input::-moz-range-thumb { width: 1.2rem; height: 1.2rem; border-radius: 50%; background: var(--amber); border: 3px solid var(--wood-dark); }
+.screen--settings input[type="range"]::-moz-range-thumb { width: 1.2rem; height: 1.2rem; border-radius: 50%; background: var(--amber); border: 3px solid var(--wood-dark); }
+
+.screen--settings .settings__speed { display: grid; grid-template-columns: repeat(4, 1fr); gap: .5rem; padding: 0; border: 0; font-size: 1.1rem; }
+.screen--settings .settings__speed legend { margin-bottom: .6rem; font-size: 1.2rem; }
+.screen--settings .settings__speed input { position: absolute; opacity: 0; }
+.screen--settings .settings__speed span { display: block; padding: .6rem .3rem; text-align: center; border: 2px solid var(--line); border-radius: 1rem; cursor: pointer; }
+.screen--settings .settings__speed span:hover { background: var(--paper-deep); }
+.screen--settings .settings__speed :checked + span { color: var(--paper-light); background: var(--teal-ink); border-color: var(--teal-ink); }
+.screen--settings .settings__speed :focus-visible + span { outline: 3px solid var(--amber); outline-offset: 2px; }

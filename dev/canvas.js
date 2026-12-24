@@ -18,6 +18,7 @@ import { Renderer }         from '../src/modules/Renderer.ts';
 import { NOVEL }            from '../src/novel.ts';
 import { PuzzleFlow }       from '../src/ui/PuzzleFlow.ts';
 import { ScreenManager }    from '../src/ui/ScreenManager.ts';
+import { loadTextSpeed }    from '../src/ui/textSpeed.ts';
 import { createStageView }  from '../src/ui/screens/game/GameScreen.ts';
 
 const channel = new BroadcastChannel('dan-debug');
@@ -88,6 +89,7 @@ async function boot() {
         engine.next();
     });
 
+    renderer.setTextSpeed(loadTextSpeed());
     await renderer.init();
     await seedProductionDB(db);
     await engine.loadScript(parser.parse(script));

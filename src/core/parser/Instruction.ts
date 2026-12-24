@@ -19,6 +19,17 @@ interface Base<T extends string> {
 
 export type ComparisonOp = '==' | '!=' | '>' | '<' | '>=' | '<=';
 
+/** Duración, curva y espera: lo que comparten las acciones de escena. */
+export interface Timing {
+    time?: string;
+    ease?: Ease;
+    /** `nowait`: la historia sigue sin esperar a que termine. */
+    nowait?: boolean;
+}
+
+export type Ease = 'linear' | 'ease-in' | 'ease-out' | 'ease-in-out';
+export type Side = 'left' | 'right' | 'up' | 'down';
+
 // ─── Personajes ───────────────────────────────────────────────────────────────
 
 /** `pawn valeria, miki` */
@@ -26,18 +37,30 @@ export interface PawnLoadInstruction extends Base<'PAWN_LOAD'> {
     names: string[];
 }
 
-/** `show valeria:neutral at center fade` */
-export interface SpriteShowInstruction extends Base<'SPRITE_SHOW'> {
+/** `show valeria:neutral at center slide left 0.6s` */
+export interface SpriteShowInstruction extends Base<'SPRITE_SHOW'>, Timing {
     actor: string;
     pose: string;
+    /** `left`, `center`, `right` o una fracción del ancho (`0.7`). */
     slot: string;
     effect?: string;
+    side?: Side;
 }
 
-/** `hide valeria fade` */
-export interface SpriteHideInstruction extends Base<'SPRITE_HIDE'> {
+/** `hide valeria slide left 0.5s` */
+export interface SpriteHideInstruction extends Base<'SPRITE_HIDE'>, Timing {
     actor: string;
     effect?: string;
+    side?: Side;
+}
+
+/** `move valeria to 0.4 scale 1.2 flip front 0.6s ease-out` */
+export interface SpriteMoveInstruction extends Base<'SPRITE_MOVE'>, Timing {
+    actor: string;
+    slot?: string;
+    scale?: string;
+    flip?: boolean;
+    order?: 'front' | 'back';
 }
 
 // ─── Diálogo y narración ──────────────────────────────────────────────────────
@@ -58,10 +81,9 @@ export interface NarrateInstruction extends Base<'NARRATE'> {
 // ─── Escena y audio ───────────────────────────────────────────────────────────
 
 /** `bg.set mansion fade 2s` */
-export interface BgChangeInstruction extends Base<'BG_CHANGE'> {
+export interface BgChangeInstruction extends Base<'BG_CHANGE'>, Timing {
     target: string;
     effect?: string;
-    time?: string;
 }
 
 /** `audio.bgm play[track_01] 0.4` */
@@ -91,6 +113,44 @@ export interface GotoInstruction extends Base<'GOTO'> {
     target: string;
     fadeColor?: 'black' | 'white';
 }
+
+// ─── Cámara ───────────────────────────────────────────────────────────────────
+
+/** `camera zoom 1.3 at valeria 1.2s` */
+export interface CameraZoomInstruction extends Base<'CAMERA_ZOOM'>, Timing {
+    zoom: string;
+    /** Personaje, sitio o fracción del ancho al que se acerca. */
+    target?: string;
+}
+
+/** `camera pan to 0.3 0.5 1s` */
+export interface CameraPanInstruction extends Base<'CAMERA_PAN'>, Timing {
+    x: string;
+    y: string;
+}
+
+/** `camera roll 4 0.8s` */
+export interface CameraRollInstruction extends Base<'CAMERA_ROLL'>, Timing {
+    degrees: string;
+}
+
+/** `camera shake 0.4s 0.8` */
+export interface CameraShakeInstruction extends Base<'CAMERA_SHAKE'>, Timing {
+    time: string;
+    intensity?: string;
+}
+
+/** `camera reset 0.8s` */
+export interface CameraResetInstruction extends Base<'CAMERA_RESET'>, Timing {}
+
+// ─── Varias acciones a la vez ─────────────────────────────────────────────────
+
+/** `parallel … end`: empiezan juntas y continúa cuando terminan todas. */
+export interface ParallelInstruction extends Base<'PARALLEL'> {
+    children: ParallelChild[];
+}
+
+export type EndMarker = Base<'END'>;
 
 // ─── Efectos de pantalla ──────────────────────────────────────────────────────
 
@@ -180,21 +240,35 @@ export interface JumpInstruction extends Base<'JUMP'> {
 
 // ─── Uniones ──────────────────────────────────────────────────────────────────
 
-/** Instrucciones que ejecuta el motor tal cual salen del primer pase. */
-export type ExecutableInstruction =
-    | PawnLoadInstruction
+/** Instrucciones que cambian lo que se ve en el escenario. */
+export type StageInstruction =
     | SpriteShowInstruction
     | SpriteHideInstruction
+    | SpriteMoveInstruction
+    | BgChangeInstruction
+    | CameraZoomInstruction
+    | CameraPanInstruction
+    | CameraRollInstruction
+    | CameraShakeInstruction
+    | CameraResetInstruction
+    | FxShakeInstruction
+    | FxFlashInstruction
+    | FxVignetteInstruction;
+
+/** Lo que puede ir dentro de `parallel`. */
+export type ParallelChild = StageInstruction | AudioInstruction;
+
+/** Instrucciones que ejecuta el motor tal cual salen del primer pase. */
+export type ExecutableInstruction =
+    | StageInstruction
+    | ParallelInstruction
+    | PawnLoadInstruction
     | DialogueInstruction
     | NarrateInstruction
-    | BgChangeInstruction
     | AudioInstruction
     | WaitInstruction
     | PuzzleInstruction
     | GotoInstruction
-    | FxShakeInstruction
-    | FxFlashInstruction
-    | FxVignetteInstruction
     | SetFlagInstruction
     | InventoryAddInstruction
     | InventoryRemoveInstruction
@@ -206,6 +280,7 @@ export type MatchedInstruction =
     | Condition
     | ElseMarker
     | EndifMarker
+    | EndMarker
     | UnknownInstruction;
 
 /** Instrucción final que produce `KParser.parse()` y ejecuta el motor. */

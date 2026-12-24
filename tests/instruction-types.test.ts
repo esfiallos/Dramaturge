@@ -14,7 +14,9 @@ import type {
 
 /** Todos los tipos de instrucción que puede producir el parser. */
 const ALL_TYPES: Record<InstructionType, true> = {
-    PAWN_LOAD: true, SPRITE_SHOW: true, SPRITE_HIDE: true,
+    PAWN_LOAD: true, SPRITE_SHOW: true, SPRITE_HIDE: true, SPRITE_MOVE: true,
+    CAMERA_ZOOM: true, CAMERA_PAN: true, CAMERA_ROLL: true, CAMERA_SHAKE: true, CAMERA_RESET: true,
+    PARALLEL: true,
     DIALOGUE: true, NARRATE: true,
     BG_CHANGE: true, AUDIO: true,
     WAIT: true, PUZZLE: true, GOTO: true,
@@ -46,6 +48,9 @@ describe('DRM-012 — instrucciones tipadas', () => {
         const script = [
             'pawn valeria',
             'show valeria:neutral at center fade',
+            'move valeria to left',
+            'camera zoom 1.2', 'camera pan to 0.3 0.5', 'camera roll 4', 'camera shake 0.4s', 'camera reset',
+            'parallel', 'end',
             'valeria:neutral "Hola." [001]',
             'narrate "Texto."',
             'bg.set forest fade 2s',

@@ -19,21 +19,22 @@ Motor propio de novela visual (misterio, aventura, mundo fantástico). **Dramatu
 | Colores, fuentes / marcos y botones | `src/ui/styles/tokens.css` / `components.css` |
 | Avance del guion / ejecutar una instrucción | `src/core/Engine.ts` / `src/core/InstructionExecutor.ts` |
 | Lenguaje `.dan` (Koedan) | `src/core/parser/` |
-| Sprites, fondos, texto, efectos | `src/modules/Renderer.js` |
+| Duraciones y curvas de las animaciones | `src/modules/stage/presets.ts` |
+| Personajes, fondo, cámara / cuadro de texto y fundidos | `src/modules/stage/` / `src/modules/Renderer.ts`, `Typewriter.ts` |
 | Herramientas de desarrollo | `dev/` (piezas comunes en `dev/shared/`) |
 
 ## Reglas que rompen cosas si se ignoran
 
 1. **Pantallas aisladas.** Solo una visible a la vez, la gestiona `ScreenManager`. Una pantalla no importa ni busca en el DOM a otra: avisa a `App` con callbacks. Su CSS empieza siempre por `.screen--<nombre>`.
-2. **Executor:** cada handler termina con `hooks.advance()`, con `hooks.setBlocked(true)` o con `return { jump }`. Nunca `engine.next()`: el juego se cuelga sin error.
+2. **Executor:** cada handler devuelve `'next'`, `'wait'` (tras `hooks.setBlocked(true)`) o `{ jump }`. Nunca llama a `engine.next()`. Tras un `await`, comprobar `#epoch` antes de tocar el estado: el jugador pudo salir.
 3. **`engine.isBlocked` es del motor.** La UI no lo escribe; el input se filtra en `App`.
 4. **Instrucción nueva:** `Instruction.ts` → `Grammar.ts` → `Parser.ts` → `InstructionExecutor.ts` → `docs/KOEDAN.md`.
 5. **Dexie:** nunca editar una `version(N)` publicada; añadir `version(N+1)`.
-6. **Animaciones:** objeto Pixi → ticker/`tweens.ts`; DOM → `element.animate()`; texto → `requestAnimationFrame`.
+6. **Animaciones de la escena:** siempre con `Director` (Pixi y DOM); el texto, con `Typewriter`. Sin transiciones CSS, `element.animate()` ni `setTimeout`: un clic no podría completarlas.
 7. Módulos nuevos en `.ts`. Sin dependencias nuevas ni cambios de sintaxis Koedan sin confirmarlo antes.
 
 ## Para gastar menos tokens
 
 - No leer `dist/`, `node_modules/`, `package-lock.json`, `public/assets/` ni `docs/SINTAXIS.md` (obsoleto).
 - Los docs son largos: buscar la sección con grep y leer solo esa. `ARQUITECTURA.md` (motor), `KOEDAN.md` (lenguaje), `BACKLOG.md` (historias `DRM-xxx`), `PRD.md` (producto), `rfc/KOEDAN-2.0.md`.
-- `Renderer.js`, `Engine.ts` y `tests/integration.test.js` son grandes: leer por rangos.
+- `InstructionExecutor.ts`, `Engine.ts` y `tests/integration.test.js` son grandes: leer por rangos.

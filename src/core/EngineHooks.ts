@@ -23,6 +23,7 @@ export type EngineRenderer = Pick<Renderer,
     | 'moveSprite'
     | 'reorderSprite'
     | 'updateSprite'
+    | 'faceHeight'
     | 'moveCamera'
     | 'fxShake'
     | 'fxFlash'

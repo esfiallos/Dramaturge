@@ -51,6 +51,7 @@ function createMockRenderer() {
         updateSprite:      vi.fn().mockResolvedValue(undefined),
         moveSprite:        vi.fn().mockResolvedValue(undefined),
         reorderSprite:     vi.fn(),
+        faceHeight:        vi.fn(() => null),
         moveCamera:        vi.fn().mockResolvedValue(undefined),
         hideTextBox:       vi.fn().mockResolvedValue(undefined),
         finishAnimations:  vi.fn(),

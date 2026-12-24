@@ -162,3 +162,68 @@ describe('DRM-079 — if score', () => {
         expect(jump.condition.key).toBe('score');
     });
 });
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Puesta en escena: tiempos, move, camera y parallel
+// ─────────────────────────────────────────────────────────────────────────────
+
+describe('Puesta en escena', () => {
+    const analyze = (script) => new KParser().analyze(script);
+    const one = (line) => {
+        const { instructions, diagnostics } = analyze(line);
+        expect(diagnostics).toEqual([]);
+        expect(instructions).toHaveLength(1);
+        const { line: _line, ...fields } = instructions[0];
+        return JSON.parse(JSON.stringify(fields)); // sin los campos undefined
+    };
+
+    it.each([
+        ['show valeria:neutral at left', { type: 'SPRITE_SHOW', actor: 'valeria', pose: 'neutral', slot: 'left' }],
+        ['show valeria:neutral at 0.7 slide right 0.6s nowait', { type: 'SPRITE_SHOW', actor: 'valeria', pose: 'neutral', slot: '0.7', effect: 'slide', side: 'right', time: '0.6s', nowait: true }],
+        ['show valeria:neutral at left nowait', { type: 'SPRITE_SHOW', actor: 'valeria', pose: 'neutral', slot: 'left', nowait: true }],
+        ['hide miki fade 500ms', { type: 'SPRITE_HIDE', actor: 'miki', effect: 'fade', time: '500ms' }],
+        ['move valeria to center 0.8s ease-in-out', { type: 'SPRITE_MOVE', actor: 'valeria', slot: 'center', time: '0.8s', ease: 'ease-in-out' }],
+        ['move valeria to 0.4 scale 1.2 flip front 0.6s', { type: 'SPRITE_MOVE', actor: 'valeria', slot: '0.4', scale: '1.2', flip: true, order: 'front', time: '0.6s' }],
+        ['move valeria flip', { type: 'SPRITE_MOVE', actor: 'valeria', flip: true }],
+        ['camera zoom 1.3 at valeria 1.2s', { type: 'CAMERA_ZOOM', zoom: '1.3', target: 'valeria', time: '1.2s' }],
+        ['camera zoom 1 0.5s', { type: 'CAMERA_ZOOM', zoom: '1', time: '0.5s' }],
+        ['camera pan to 0.3 0.5 1s', { type: 'CAMERA_PAN', x: '0.3', y: '0.5', time: '1s' }],
+        ['camera roll -4 0.8s ease-out', { type: 'CAMERA_ROLL', degrees: '-4', time: '0.8s', ease: 'ease-out' }],
+        ['camera shake 0.4s 0.8 nowait', { type: 'CAMERA_SHAKE', time: '0.4s', intensity: '0.8', nowait: true }],
+        ['camera reset', { type: 'CAMERA_RESET' }],
+        ['bg.set forest fade 2s nowait', { type: 'BG_CHANGE', target: 'forest', effect: 'fade', time: '2s', nowait: true }],
+        ['bg.set forest fade:2s', { type: 'BG_CHANGE', target: 'forest', effect: 'fade', time: '2s' }],
+        ['bg.set forest fade 2', { type: 'BG_CHANGE', target: 'forest', effect: 'fade', time: '2' }],
+    ])('%s', (line, expected) => {
+        expect(one(line)).toEqual(expected);
+    });
+
+    it('parallel reúne sus acciones y no desplaza los saltos de un if', () => {
+        const { instructions, diagnostics } = analyze([
+            'if flag.a == true', '    parallel', '        show miki:neutral at right slide right', '        camera zoom 1.1',
+            '        audio.se play[trueno]', '    end', 'endif', 'narrate "Fin."',
+        ].join('\n'));
+        expect(diagnostics).toEqual([]);
+        expect(instructions.map(({ type }) => type)).toEqual(['COND_JUMP', 'PARALLEL', 'NARRATE']);
+        expect(instructions[0]).toMatchObject({ targetIndex: 2 });
+        expect(instructions[1]).toMatchObject({ children: [{ type: 'SPRITE_SHOW' }, { type: 'CAMERA_ZOOM' }, { type: 'AUDIO' }] });
+    });
+
+    it('un diálogo dentro de parallel avisa y no se pierde', () => {
+        const { instructions, diagnostics } = analyze('parallel\ncamera reset\nnarrate "Hola."\nend');
+        expect(diagnostics).toHaveLength(1);
+        expect(diagnostics[0]).toMatchObject({ line: 3, severity: 'error' });
+        expect(instructions.map(({ type }) => type)).toEqual(['PARALLEL', 'NARRATE']);
+    });
+
+    it('avisa de parallel sin end y de end suelto', () => {
+        expect(analyze('parallel\ncamera reset').diagnostics[0].message).toContain('no tiene `end`');
+        expect(analyze('end').diagnostics[0].message).toContain('sin un `parallel`');
+    });
+
+    it('lo que sobra al final de una línea se señala', () => {
+        const [warning] = analyze('show valeria:neutral at left fade rapidísimo').diagnostics;
+        expect(warning).toMatchObject({ line: 1, column: 35, severity: 'warning' });
+        expect(analyze('narrate "Hola." # nota').diagnostics).toEqual([]);
+    });
+});

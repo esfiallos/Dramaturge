@@ -5,9 +5,14 @@ import { diagnoseUnknownLine, formatDiagnostic, type Diagnostic } from './Diagno
 import type {
     ComparisonOp,
     CondJumpInstruction,
+    Ease,
     Instruction,
     JumpInstruction,
     MatchedInstruction,
+    ParallelChild,
+    ParallelInstruction,
+    Side,
+    Timing,
 } from './Instruction.ts';
 
 export type * from './Instruction.ts';
@@ -84,8 +89,17 @@ function rule<T extends RuleType>(
     };
 }
 
-/** Regla de una instrucción sin campos (`else`, `endif`). */
-function marker<T extends 'ELSE' | 'ENDIF'>(type: T, regex: RegExp): ParseRule {
+/** Duración, curva y `nowait` de una acción de escena; solo lo que se escribió. */
+function timing(g: Groups): Timing {
+    return {
+        ...(g.time   && { time: g.time }),
+        ...(g.ease   && { ease: g.ease as Ease }),
+        ...(g.nowait && { nowait: true }),
+    };
+}
+
+/** Regla de una instrucción sin campos (`else`, `endif`, `end`). */
+function marker<T extends 'ELSE' | 'ENDIF' | 'END'>(type: T, regex: RegExp): ParseRule {
     return { type, regex, build: (_groups, line) => ({ type, line }) };
 }
 
@@ -131,8 +145,34 @@ const PARSE_RULES: ParseRule[] = [
     })),
     rule('SPRITE_SHOW', KDN_GRAMMAR.SHOW, g => ({
         actor: g.actor, pose: g.pose, slot: g.slot, effect: g.effect,
+        ...(g.side && { side: g.side as Side }), ...timing(g),
     })),
-    rule('SPRITE_HIDE', KDN_GRAMMAR.HIDE, g => ({ actor: g.actor, effect: g.effect })),
+    rule('SPRITE_HIDE', KDN_GRAMMAR.HIDE, g => ({
+        actor: g.actor, effect: g.effect, ...(g.side && { side: g.side as Side }), ...timing(g),
+    })),
+    rule('SPRITE_MOVE', KDN_GRAMMAR.MOVE, g => ({
+        actor: g.actor,
+        ...(g.slot  && { slot: g.slot }),
+        ...(g.scale && { scale: g.scale }),
+        ...(g.flip  && { flip: true }),
+        ...(g.order && { order: g.order as 'front' | 'back' }),
+        ...timing(g),
+    })),
+
+    // ── Cámara ─────────────────────────────────────────────────────────────
+    rule('CAMERA_ZOOM', KDN_GRAMMAR.CAMERA_ZOOM, g => ({
+        zoom: g.zoom, ...(g.target && { target: g.target }), ...timing(g),
+    })),
+    rule('CAMERA_PAN',   KDN_GRAMMAR.CAMERA_PAN,   g => ({ x: g.x, y: g.y, ...timing(g) })),
+    rule('CAMERA_ROLL',  KDN_GRAMMAR.CAMERA_ROLL,  g => ({ degrees: g.degrees, ...timing(g) })),
+    rule('CAMERA_SHAKE', KDN_GRAMMAR.CAMERA_SHAKE, g => ({
+        ...timing(g), time: g.time, ...(g.intensity && { intensity: g.intensity }),
+    })),
+    rule('CAMERA_RESET', KDN_GRAMMAR.CAMERA_RESET, g => timing(g)),
+
+    // ── Bloque `parallel` — se rellena al agrupar ──────────────────────────
+    rule('PARALLEL', KDN_GRAMMAR.PARALLEL, () => ({ children: [] })),
+    marker('END', KDN_GRAMMAR.END),
 
     // ── Diálogo y narración ────────────────────────────────────────────────
     rule('DIALOGUE', KDN_GRAMMAR.DIALOGUE, g => ({
@@ -142,7 +182,7 @@ const PARSE_RULES: ParseRule[] = [
 
     // ── Escena y audio ─────────────────────────────────────────────────────
     rule('BG_CHANGE', KDN_GRAMMAR.BG_COMMAND, g => ({
-        target: g.target, effect: g.effect, time: g.time,
+        target: g.target, effect: g.effect, time: g.time, ...(g.nowait && { nowait: true }),
     })),
     rule('AUDIO', KDN_GRAMMAR.AUDIO_COMMAND, g => ({
         audioType: g.audioType as 'bgm' | 'se', action: g.action, param: g.param, vol: g.vol,
@@ -181,15 +221,23 @@ const PARSE_RULES: ParseRule[] = [
     marker('ENDIF', KDN_GRAMMAR.ENDIF),
 ];
 
+const PARALLEL_CHILDREN: ReadonlySet<string> = new Set<ParallelChild['type']>([
+    'SPRITE_SHOW', 'SPRITE_HIDE', 'SPRITE_MOVE', 'BG_CHANGE', 'AUDIO',
+    'CAMERA_ZOOM', 'CAMERA_PAN', 'CAMERA_ROLL', 'CAMERA_SHAKE', 'CAMERA_RESET',
+    'FX_SHAKE', 'FX_FLASH', 'FX_VIGNETTE',
+]);
+
 // ─── KParser ──────────────────────────────────────────────────────────────────
 
 /**
  * Parser Table-Driven para scripts Koedan (.dan).
  *
- * Proceso en dos pases:
+ * Proceso en tres pases:
  *   1. **Match** — cada línea se compara contra `PARSE_RULES` en orden,
  *      produciendo un array plano de instrucciones tipadas.
- *   2. **Resolve** — los marcadores `IF/ELSE/ENDIF` se convierten en
+ *   2. **Group** — cada `parallel … end` se pliega en una sola instrucción
+ *      con las acciones que contiene.
+ *   3. **Resolve** — los marcadores `IF/ELSE/ENDIF` se convierten en
  *      instrucciones de salto (`COND_JUMP` / `JUMP`) con índices absolutos.
  *      El Engine ejecuta saltos directamente sin conocer la estructura de bloques.
  *
@@ -234,7 +282,8 @@ export class KParser {
         const diagnostics: Diagnostic[] = [];
 
         const matchedInstructions = this.#matchAllLines(scriptLines, diagnostics);
-        const instructions        = this.#compileConditionalBlocks(matchedInstructions, diagnostics);
+        const groupedInstructions = this.#groupParallelBlocks(matchedInstructions, diagnostics);
+        const instructions        = this.#compileConditionalBlocks(groupedInstructions, diagnostics);
 
         diagnostics.sort((a, b) => a.line - b.line || a.column - b.column);
         return { instructions, diagnostics };
@@ -260,11 +309,17 @@ export class KParser {
                 continue;
             }
 
-            const instruction = this.#matchSingleLine(text, lineIndex);
+            const { instruction, rest } = this.#matchSingleLine(text, lineIndex);
             instructions.push(instruction);
 
             if (instruction.type === 'UNKNOWN') {
                 diagnostics.push(diagnoseUnknownLine(text, lineIndex + 1, column));
+            } else if (rest && !rest.startsWith('#')) {
+                diagnostics.push({
+                    line: lineIndex + 1, column: column + text.length - rest.length, severity: 'warning',
+                    message:    `Se ignora \`${rest}\`: no forma parte de la instrucción.`,
+                    suggestion: 'Revisa el orden de las opciones, o bórralo.',
+                });
             }
         }
 
@@ -313,20 +368,73 @@ export class KParser {
 
     /**
      * Compara una línea contra todas las reglas en orden.
-     * Devuelve la primera que coincida, o tipo UNKNOWN si ninguna aplica.
+     * Devuelve la primera que coincida, o tipo UNKNOWN si ninguna aplica,
+     * y lo que haya sobrado al final de la línea.
      */
-    #matchSingleLine(trimmedLine: string, lineIndex: number): MatchedInstruction {
+    #matchSingleLine(trimmedLine: string, lineIndex: number): { instruction: MatchedInstruction; rest: string } {
         for (const parseRule of PARSE_RULES) {
             const match = trimmedLine.match(parseRule.regex);
             if (!match) continue;
-            return parseRule.build(unescapeTextGroups(match.groups ?? {}), lineIndex);
+            return {
+                instruction: parseRule.build(unescapeTextGroups(match.groups ?? {}), lineIndex),
+                rest: trimmedLine.slice(match[0].length).trim(),
+            };
         }
 
-        return { type: 'UNKNOWN', raw: trimmedLine, line: lineIndex };
+        return { instruction: { type: 'UNKNOWN', raw: trimmedLine, line: lineIndex }, rest: '' };
     }
 
     // ─────────────────────────────────────────────────────────────────────────
-    // PASE 2 — Compilación de bloques condicionales
+    // PASE 2 — Bloques `parallel`
+    // ─────────────────────────────────────────────────────────────────────────
+
+    /** Pliega cada `parallel … end` en una instrucción con sus acciones dentro. */
+    #groupParallelBlocks(instructions: MatchedInstruction[], diagnostics: Diagnostic[]): MatchedInstruction[] {
+        const output: MatchedInstruction[] = [];
+        let open: ParallelInstruction | null = null;
+        /** Lo que no puede ir dentro se ejecuta después, para no perderlo. */
+        let misplaced: MatchedInstruction[] = [];
+
+        const problem = (line: number, message: string, suggestion: string) =>
+            diagnostics.push({ line: line + 1, column: 1, severity: 'error', message, suggestion });
+        const close = () => {
+            output.push(open!, ...misplaced);
+            open = null;
+            misplaced = [];
+        };
+
+        for (const instruction of instructions) {
+            if (instruction.type === 'PARALLEL') {
+                if (open) {
+                    problem(instruction.line, 'No se puede abrir un `parallel` dentro de otro.', 'Cierra antes el anterior con `end`.');
+                    close();
+                }
+                open = { ...instruction, children: [] };
+            } else if (instruction.type === 'END') {
+                if (open) close();
+                else problem(instruction.line, '`end` sin un `parallel` abierto.', 'Sobra este `end`, o falta el `parallel` que lo abre.');
+            } else if (!open) {
+                output.push(instruction);
+            } else if (PARALLEL_CHILDREN.has(instruction.type)) {
+                open.children.push(instruction as ParallelChild);
+            } else {
+                misplaced.push(instruction);
+                if (instruction.type !== 'UNKNOWN') {
+                    problem(instruction.line, 'Esta instrucción no puede ir dentro de `parallel`.',
+                        'Solo admite personajes, fondo, cámara, efectos y audio. Muévela fuera del bloque.');
+                }
+            }
+        }
+
+        if (open) {
+            problem((open as ParallelInstruction).line, 'Este `parallel` no tiene `end`.', 'Cierra el bloque con `end` en su propia línea.');
+            close();
+        }
+        return output;
+    }
+
+    // ─────────────────────────────────────────────────────────────────────────
+    // PASE 3 — Compilación de bloques condicionales
     // ─────────────────────────────────────────────────────────────────────────
 
     /**
@@ -407,7 +515,7 @@ export class KParser {
                 currentFrame.pendingJump.targetIndex = compiledOutput.length;
                 // ENDIF no emite instrucción — se elimina del output
 
-            } else {
+            } else if (instruction.type !== 'END') { // los `end` ya se agruparon
                 compiledOutput.push(instruction);
             }
         }

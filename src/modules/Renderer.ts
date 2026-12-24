@@ -161,6 +161,11 @@ export class Renderer {
         this.#stage.reorder(actor, order);
     }
 
+    /** Altura de la cara desde el suelo, a tamaño 1; null si no está en escena. */
+    faceHeight(actor: string): number | null {
+        return this.#stage.faceHeight(actor);
+    }
+
     /** Cambio de pose de un personaje en escena. */
     async updateSprite(actor: string, path: string, ms?: number): Promise<Playing> {
         if (!this.#stage.has(actor)) return STILL;

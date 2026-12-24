@@ -33,7 +33,7 @@ function createStage() {
         coverScreen: vi.fn(async () => {}),
         finishAnimations: vi.fn(() => pending.splice(0).forEach(({ end }) => end())),
         clearScene: vi.fn(() => pending.splice(0).forEach(({ end }) => end())),
-        reorderSprite: vi.fn(), skipTypewriter: vi.fn(), flashTextBox: vi.fn(),
+        faceHeight: vi.fn(() => 0.7), reorderSprite: vi.fn(), skipTypewriter: vi.fn(), flashTextBox: vi.fn(),
         applyNarrationMode: vi.fn(), activateInstantMode: vi.fn(), setTextSpeed: vi.fn(),
     };
     const character = (id: string) => ({ id, name: id, basePath: '/s/', voicePrefix: '', poses: [{ alias: 'neutral', file: id }] });
@@ -118,5 +118,60 @@ describe('Personajes en escena', () => {
         }));
         expect(renderer.renderSprite).toHaveBeenCalledWith('miki', '/s/miki', '0.8', { effect: 'none', scale: 1, flip: false });
         expect(engine.state.visualState.sprites.miki).toMatchObject({ x: 0.8 });
+    });
+});
+
+describe('parallel, nowait, cámara y move', () => {
+    it('parallel empieza todo junto y espera a la última', async () => {
+        const { log, pending, start } = createStage();
+        await start('parallel\nshow miki:neutral at right\ncamera zoom 1.2\nend\nnarrate "Fin."');
+        expect(log.sort()).toEqual(['camera', 'show miki']);
+        pending.shift()!.end();
+        await flush();
+        expect(log).not.toContain('“Fin.”');
+        pending.shift()!.end();
+        await flush();
+        expect(log).toContain('“Fin.”');
+    });
+
+    it('nowait no detiene la historia ni retira el cuadro', async () => {
+        const { renderer, log, start } = createStage();
+        await start('camera zoom 1.2 5s nowait\nnarrate "Fin."');
+        expect(log).toEqual(['camera', '“Fin.”']);
+        expect(renderer.hideTextBox).not.toHaveBeenCalled();
+    });
+
+    it('la cámara se acerca a la cara del personaje y su encuadre se guarda', async () => {
+        const { engine, renderer, start } = createStage();
+        renderer.renderSprite.mockResolvedValue(undefined as never);
+        await start('show valeria:neutral at right\ncamera zoom 1.5 at valeria 1s');
+        const [goal, ms] = renderer.moveCamera.mock.calls[0] as [{ x: number; y: number }, number];
+        expect(goal).toMatchObject({ zoom: 1.5, x: 0.8 });
+        expect(1 - 0.7 - goal.y).toBeLessThan(0); // la cara, por encima del centro
+        expect(ms).toBe(1000);
+        const saved = GameState.fromJSON(JSON.parse(JSON.stringify(engine.state.toJSON())));
+        expect(saved.visualState.camera).toMatchObject({ zoom: 1.5, x: 0.8, roll: 0 });
+    });
+
+    it('move guarda sitio, tamaño, espejo y orden', async () => {
+        const { engine, renderer, start } = createStage();
+        renderer.renderSprite.mockResolvedValue(undefined as never);
+        renderer.moveSprite.mockResolvedValue(undefined as never);
+        await start([
+            'show valeria:neutral at left', 'show miki:neutral at right',
+            'move valeria to 0.4 scale 1.2 flip front',
+        ].join('\n'));
+        const { sprites } = engine.state.visualState;
+        expect(sprites.valeria).toMatchObject({ x: 0.4, scale: 1.2, flip: true });
+        expect(Object.keys(sprites)).toEqual(['miki', 'valeria']);
+    });
+
+    it('move de alguien que no está en escena no rompe la historia', async () => {
+        const { log, start } = createStage();
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+        await start('move miki to left\nnarrate "Fin."');
+        expect(log).toEqual(['“Fin.”']);
+        expect(warn).toHaveBeenCalled();
+        warn.mockRestore();
     });
 });

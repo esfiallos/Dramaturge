@@ -26,8 +26,12 @@ export interface Diagnostic {
 /** Primera palabra de cada instrucción y su forma correcta. */
 export const KEYWORD_USAGE: Readonly<Record<string, string>> = {
     'pawn':       '`pawn valeria, miki`',
-    'show':       '`show actor:pose at left|center|right [fade|slide]`',
-    'hide':       '`hide actor [fade]`',
+    'show':       '`show actor:pose at left|center|right [efecto] [duración]`, por ejemplo `show valeria:neutral at left slide left 0.6s`',
+    'hide':       '`hide actor [efecto] [duración]`, por ejemplo `hide miki slide right 0.5s`',
+    'move':       '`move actor to center [scale 1.2] [flip] [front|back] [duración]`',
+    'camera':     '`camera zoom 1.3 at valeria 1s`, `camera pan to 0.3 0.5 1s`, `camera roll 4 1s`, `camera shake 0.4s` o `camera reset 1s`',
+    'parallel':   '`parallel`, solo, en su propia línea, y `end` para cerrarlo',
+    'end':        '`end`, solo, en su propia línea',
     'narrate':    '`narrate "Texto."`',
     'bg.set':     '`bg.set fondo [efecto] [tiempo]`, por ejemplo `bg.set forest fade 2s`',
     'audio.bgm':  '`audio.bgm play[pista] [volumen]`',

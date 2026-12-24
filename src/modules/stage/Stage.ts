@@ -11,10 +11,14 @@ import { Container, Sprite, type Application, type Texture } from 'pixi.js';
 import { CAMERA_HOME, cameraView, type CameraState } from './camera.ts';
 import type { Director } from './Director.ts';
 import { offstageLook, ONSTAGE, type Side } from './effects.ts';
+import { headroom } from './headroom.ts';
 import { TIMING, type Ease } from './presets.ts';
 
 /** Alto de un personaje de tamaño 1, como fracción de la pantalla. */
 const ACTOR_HEIGHT = 0.82;
+
+/** De la coronilla a los ojos, como fracción de la pantalla. */
+const EYES_BELOW_TOP = 0.19;
 
 /** El fondo sobresale esto por cada lado para que un temblor no enseñe el borde. */
 const BACKGROUND_BLEED = 0.03;
@@ -191,6 +195,12 @@ export class Stage {
     shadeActors(brightness: number, ms: number): Promise<void> {
         return this.#director.to(this.#layer, 'shade', { shade: brightness }, ms, 'ease-in-out',
             () => { this.#actorLayer.tint = gray(this.#layer.shade); });
+    }
+
+    /** Altura de la cara desde el suelo, a tamaño 1, como fracción de la pantalla. */
+    faceHeight(id: string): number | null {
+        const actor = this.#actors.get(id);
+        return actor ? ACTOR_HEIGHT * (1 - headroom(actor.pose.texture)) - EYES_BELOW_TOP : null;
     }
 
     #createPose(texture: Texture): Sprite {

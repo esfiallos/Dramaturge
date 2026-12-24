@@ -22,6 +22,7 @@ import { BacklogScreen } from './screens/backlog/BacklogScreen.ts';
 import { GalleryScreen } from './screens/gallery/GalleryScreen.ts';
 import { GameScreen } from './screens/game/GameScreen.ts';
 import { PauseScreen } from './screens/pause/PauseScreen.ts';
+import { loadTextSpeed, saveTextSpeed } from './textSpeed.ts';
 import { type AudioChannel, SettingsScreen } from './screens/settings/SettingsScreen.ts';
 import { type SlotsMode, SlotsScreen, type SlotStates } from './screens/slots/SlotsScreen.ts';
 import { TitleScreen } from './screens/title/TitleScreen.ts';
@@ -106,6 +107,10 @@ export class App {
         });
         this.#settings = new SettingsScreen({
             onVolume: (channel, volume) => this.#setVolume(channel, volume),
+            onTextSpeed: (speed) => {
+                saveTextSpeed(speed);
+                this.#services.engine.renderer.setTextSpeed(speed);
+            },
             onBack,
         });
         this.#backlog = new BacklogScreen({ onBack });
@@ -128,6 +133,7 @@ export class App {
 
     async start(services: AppServices): Promise<void> {
         this.#services = services;
+        services.engine.renderer.setTextSpeed(loadTextSpeed());
         services.engine.onLineRead = (file, count) => this.#read.set(file, count);
         services.engine.onScriptEnd = () => void this.#exitToTitle({
             title: 'Fin de la historia, por ahora',
@@ -213,7 +219,7 @@ export class App {
     }
 
     #openSettings(): void {
-        this.#settings.render(this.#services.engine.state.audioSettings);
+        this.#settings.render(this.#services.engine.state.audioSettings, loadTextSpeed());
         this.#screens.open('settings');
     }
 

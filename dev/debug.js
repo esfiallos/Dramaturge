@@ -11,7 +11,8 @@ const byId = (id) => document.getElementById(id);
 const instList = byId('inst-list'), stateView = byId('state-view'), eventLog = byId('event-log');
 
 const TYPE_LABELS = {
-    DIALOGUE: 'Diálogo', NARRATE: 'Narración', PAWN_LOAD: 'Cargar personaje', SPRITE_SHOW: 'Mostrar', SPRITE_HIDE: 'Ocultar',
+    DIALOGUE: 'Diálogo', NARRATE: 'Narración', PAWN_LOAD: 'Cargar personaje', SPRITE_SHOW: 'Mostrar', SPRITE_HIDE: 'Ocultar', SPRITE_MOVE: 'Mover',
+    CAMERA_ZOOM: 'Acercar cámara', CAMERA_PAN: 'Desplazar cámara', CAMERA_ROLL: 'Inclinar cámara', CAMERA_SHAKE: 'Temblor', CAMERA_RESET: 'Restaurar cámara', PARALLEL: 'A la vez',
     BG_CHANGE: 'Fondo', AUDIO: 'Audio', COND_JUMP: 'Condición', JUMP: 'Salto', PUZZLE: 'Puzzle', GOTO: 'Ir a escena',
     SET_FLAG: 'Flag', INVENTORY_ADD: 'Añadir objeto', INVENTORY_REMOVE: 'Quitar objeto', WAIT: 'Pausa', UNLOCK: 'Ilustración',
     FX_SHAKE: 'Temblor', FX_FLASH: 'Destello', FX_VIGNETTE: 'Viñeta', UNKNOWN: 'No reconocida',
@@ -26,6 +27,12 @@ function describe(inst) {
         case 'PAWN_LOAD':        return inst.names?.join(', ');
         case 'SPRITE_SHOW':      return `${inst.actor}:${inst.pose} en ${inst.slot}`;
         case 'SPRITE_HIDE':      return inst.actor;
+        case 'SPRITE_MOVE':      return [inst.actor, inst.slot && `a ${inst.slot}`, inst.scale && `tamaño ${inst.scale}`, inst.flip && 'gira', inst.order].filter(Boolean).join(' ');
+        case 'CAMERA_ZOOM':      return [inst.zoom, inst.target && `en ${inst.target}`].filter(Boolean).join(' ');
+        case 'CAMERA_PAN':       return `${inst.x}, ${inst.y}`;
+        case 'CAMERA_ROLL':      return `${inst.degrees}°`;
+        case 'CAMERA_SHAKE':     return inst.time;
+        case 'PARALLEL':         return inst.children.map((child) => `${typeLabel(child)} ${describe(child)}`).join(' + ');
         case 'BG_CHANGE':
         case 'GOTO':             return inst.target;
         case 'AUDIO':            return `${inst.audioType} ${inst.param ?? ''}`;

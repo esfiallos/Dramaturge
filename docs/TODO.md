@@ -94,3 +94,14 @@ Historial de versiones completadas. **Lo pendiente vive en [`BACKLOG.md`](BACKLO
 
 Todo el trabajo pendiente (prioridades, deuda técnica y milestones) se
 gestiona en [`BACKLOG.md`](BACKLOG.md).
+
+## Puesta en escena
+
+- [x] Las animaciones esperan por defecto; `nowait` y `parallel … end` (DRM-050)
+- [x] Cambio de pose con fundido cruzado (DRM-051)
+- [x] Entradas y salidas: `fade`, `slide` por cualquier lado, `zoom`, `silhouette` (DRM-052)
+- [x] `move`: sitio libre, tamaño, espejo y orden (DRM-053)
+- [x] Cámara: `zoom`, `pan`, `roll`, `shake`, `reset` (DRM-056)
+- [x] Renderer en TypeScript y dividido: Director, Stage, Typewriter (DRM-016)
+- [x] Velocidad del texto en Ajustes; modo automático según la longitud
+- [ ] Ajustar tiempos por defecto tras probarlos en un navegador a 60 fps
