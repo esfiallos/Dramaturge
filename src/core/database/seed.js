@@ -47,6 +47,19 @@ const CHARACTERS = [
         ],
     },
 
+    {
+        id:          'detective',
+        name:        'Detective',
+        basePath:    '/assets/sprites/detective/',
+        voicePrefix: 'DET_',
+        poses: [
+            { alias: 'neutral',   file: 'd_idle'     },
+            { alias: 'pensativa', file: 'd_thinking' },
+            { alias: 'idea',      file: 'd_idea'     },
+            { alias: 'explica',   file: 'd_explains' },
+        ],
+    },
+
     // ── Añadir nuevos personajes aquí ─────────────────────────────────────────
     // {
     //     id:          'guardian',

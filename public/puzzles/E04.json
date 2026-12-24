@@ -1,0 +1,47 @@
+{
+  "title": "Tres huellas en el barro",
+  "text": "Tres personas entraron anoche en el bosque, cada una con un objeto de la cabaña. ¿Quién llevaba qué?",
+  "pieces": [
+    {
+      "type": "note",
+      "title": "Lo que se sabe",
+      "text": "Faltan una pala, un farol y una cuerda.\nQuien llevaba la pala llegó antes que Bruno.\nElisa llegó la última, y lo hizo a oscuras."
+    }
+  ],
+  "answer": {
+    "type": "match",
+    "pairs": [
+      {
+        "left": "Elisa",
+        "right": "Cuerda"
+      },
+      {
+        "left": "Bruno",
+        "right": "Farol"
+      },
+      {
+        "left": "Tomás",
+        "right": "Pala"
+      }
+    ],
+    "extra": [
+      "Brújula"
+    ]
+  },
+  "hints": [
+    "Elisa llegó la última: no pudo llegar antes que Bruno.",
+    "Ni Elisa ni Bruno llevaban la pala."
+  ],
+  "score": 40,
+  "hintCost": 10,
+  "attempts": 3,
+  "explanation": "La pala no era de Bruno ni de Elisa, así que era de Tomás. Elisa iba a oscuras: el farol lo llevaba Bruno.",
+  "host": {
+    "character": "detective",
+    "poses": {
+      "thinking": "pensativa",
+      "pass": "idea",
+      "fail": "neutral"
+    }
+  }
+}

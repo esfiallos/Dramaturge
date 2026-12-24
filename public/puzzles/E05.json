@@ -1,0 +1,38 @@
+{
+  "title": "El que escucha",
+  "text": "La última página del cuaderno dice:\n\n«Todos miran al cielo menos uno, que se inclina para escuchar.»\n\nSeñala el árbol.",
+  "pieces": [],
+  "answer": {
+    "type": "point",
+    "src": "bg/forest.jpg",
+    "zones": [
+      {
+        "x": 0.735,
+        "y": 0,
+        "w": 0.09,
+        "h": 0.32
+      },
+      {
+        "x": 0.785,
+        "y": 0.28,
+        "w": 0.1,
+        "h": 0.36
+      }
+    ]
+  },
+  "hints": [
+    "Busca un tronco que no crezca recto."
+  ],
+  "score": 20,
+  "hintCost": 5,
+  "attempts": 3,
+  "explanation": "Es el único tronco torcido, a la derecha del sendero.",
+  "host": {
+    "character": "detective",
+    "poses": {
+      "thinking": "pensativa",
+      "pass": "idea",
+      "fail": "neutral"
+    }
+  }
+}

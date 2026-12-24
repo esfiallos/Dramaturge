@@ -1,0 +1,36 @@
+{
+  "title": "La nota del farolero",
+  "text": "La nota estaba clavada en la puerta de la cabaña. Alguien no quería que cualquiera pudiera leerla.\n\n¿Bajo qué hay que buscar la llave?",
+  "pieces": [
+    {
+      "type": "cipher",
+      "message": "La llave duerme bajo el roble",
+      "method": "caesar",
+      "key": "5"
+    },
+    {
+      "type": "disk"
+    }
+  ],
+  "answer": {
+    "type": "letters",
+    "word": "roble"
+  },
+  "hints": [
+    "Todas las letras avanzaron el mismo número de puestos en el alfabeto.",
+    "La palabra de dos letras se repite en muchos mensajes: puede ser LA o EL.",
+    "Gira el disco hasta que la F de fuera quede sobre la A de dentro."
+  ],
+  "score": 30,
+  "hintCost": 5,
+  "attempts": 3,
+  "explanation": "Cada letra avanzó cinco puestos: «La llave duerme bajo el roble».",
+  "host": {
+    "character": "detective",
+    "poses": {
+      "thinking": "pensativa",
+      "pass": "idea",
+      "fail": "neutral"
+    }
+  }
+}

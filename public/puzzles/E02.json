@@ -1,0 +1,26 @@
+{
+  "title": "Pasos entre estacas",
+  "text": "Junto al roble hay siete estacas en línea recta. De cada una a la siguiente hay cuatro pasos.\n\n¿Cuántos pasos hay de la primera a la última?",
+  "pieces": [],
+  "answer": {
+    "type": "number",
+    "value": "24",
+    "unit": "pasos"
+  },
+  "hints": [
+    "Dibújalas. Cuenta los huecos, no las estacas.",
+    "Entre siete estacas hay seis huecos."
+  ],
+  "score": 20,
+  "hintCost": 5,
+  "attempts": 3,
+  "explanation": "Siete estacas dejan seis huecos, y seis veces cuatro son veinticuatro.",
+  "host": {
+    "character": "detective",
+    "poses": {
+      "thinking": "pensativa",
+      "pass": "idea",
+      "fail": "neutral"
+    }
+  }
+}
