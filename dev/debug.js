@@ -1,201 +1,118 @@
-// dev/debug.js
-// Recibe eventos del canvas vía BroadcastChannel y actualiza las 3 columnas.
+// dev/debug.js — muestra en vivo lo que hace la vista previa (BroadcastChannel 'dan-debug').
 
-const instList   = document.getElementById('inst-list');
-const stateView  = document.getElementById('state-view');
-const eventLog   = document.getElementById('event-log');
-const instCount  = document.getElementById('inst-count');
-const connBadge  = document.getElementById('connection-badge');
+import './debug.css';
+import { KParser } from '../src/core/parser/Parser.ts';
+import { escapeHtml, mountShell } from './shared/shell.js';
 
-let allInstructions = [];
-let currentIndex    = 0;
-let connected       = false;
+mountShell('debug');
 
-// ─── BroadcastChannel ─────────────────────────────────────────────────────
-const ch = new BroadcastChannel('dan-debug');
+const MAX_LOG_ENTRIES = 300;
+const byId = (id) => document.getElementById(id);
+const instList = byId('inst-list'), stateView = byId('state-view'), eventLog = byId('event-log');
 
-ch.addEventListener('message', (e) => {
-    const { type, payload, ts } = e.data;
-
-    if (!connected) {
-        connected = true;
-        connBadge.textContent = 'En vivo';
-        connBadge.className   = 'badge-live';
-        eventLog.innerHTML    = '';
-    }
-
-    switch (type) {
-        case 'parsed':
-            allInstructions = payload.instructions;
-            renderInstructions();
-            addLog('parsed', `Script parseado: ${allInstructions.length} instrucciones`, ts);
-            break;
-
-        case 'step':
-            currentIndex = payload.index;
-            highlightCurrentInstruction();
-            renderState(payload);
-            addLog('step', formatStepLog(payload), ts);
-            break;
-
-        case 'error':
-            addLog('error', payload.message, ts);
-            break;
-    }
-});
-
-// ─── Instrucciones ────────────────────────────────────────────────────────
-const TYPE_CLASS = {
-    DIALOGUE:         't-dialogue',
-    NARRATE:          't-narrate',
-    PAWN_LOAD:        't-pawn_load',
-    SPRITE_SHOW:      't-sprite_show',
-    SPRITE_HIDE:      't-sprite_hide',
-    BG_CHANGE:        't-bg_change',
-    AUDIO:            't-audio',
-    COND_JUMP:        't-cond_jump',
-    JUMP:             't-jump',
-    PUZZLE:           't-puzzle',
-    GOTO:             't-goto',
-    SET_FLAG:         't-set_flag',
-    INVENTORY_ADD:    't-inventory_add',
-    INVENTORY_REMOVE:'t-inventory_remove',
-    WAIT:             't-wait',
+const TYPE_LABELS = {
+    DIALOGUE: 'Diálogo', NARRATE: 'Narración', PAWN_LOAD: 'Cargar personaje', SPRITE_SHOW: 'Mostrar', SPRITE_HIDE: 'Ocultar', SPRITE_MOVE: 'Mover',
+    CAMERA_ZOOM: 'Acercar cámara', CAMERA_PAN: 'Desplazar cámara', CAMERA_ROLL: 'Inclinar cámara', CAMERA_SHAKE: 'Temblor', CAMERA_RESET: 'Restaurar cámara', PARALLEL: 'A la vez',
+    BG_CHANGE: 'Fondo', AUDIO: 'Audio', COND_JUMP: 'Condición', JUMP: 'Salto', PUZZLE: 'Puzzle', GOTO: 'Ir a escena',
+    SET_FLAG: 'Flag', INVENTORY_ADD: 'Añadir objeto', INVENTORY_REMOVE: 'Quitar objeto', WAIT: 'Pausa', UNLOCK: 'Ilustración',
+    FX_SHAKE: 'Temblor', FX_FLASH: 'Destello', FX_VIGNETTE: 'Viñeta', UNKNOWN: 'No reconocida',
 };
 
-function renderInstructions() {
-    instCount.textContent = `${allInstructions.length} inst.`;
-    instList.innerHTML = allInstructions.map((inst, i) => {
-        const typeClass = TYPE_CLASS[inst.type] ?? '';
-        const data      = formatInstData(inst);
-        return `
-            <div class="inst-row ${i === currentIndex - 1 ? 'active' : ''}" data-idx="${i}">
-                <span class="inst-idx">${i}</span>
-                <span class="inst-type ${typeClass}">${inst.type}</span>
-                <span class="inst-data">${data}</span>
-            </div>
-        `;
-    }).join('');
-}
+const condition = (c) => !c ? '?' : c.type === 'IF_INVENTORY' ? `tiene ${c.item}` : `flag.${c.key} ${c.op} ${c.value}`;
 
-function highlightCurrentInstruction() {
-    instList.querySelectorAll('.inst-row').forEach((row, i) => {
-        row.classList.toggle('active', i === currentIndex - 1);
-    });
-    // Auto-scroll to active row
-    const active = instList.querySelector('.inst-row.active');
-    active?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
-}
-
-function formatInstData(inst) {
+function describe(inst) {
     switch (inst.type) {
-        case 'DIALOGUE':      return `${inst.actor}:${inst.pose} "${truncate(inst.text, 35)}"`;
-        case 'NARRATE':       return `"${truncate(inst.text, 40)}"`;
-        case 'PAWN_LOAD':     return inst.names?.join(', ');
-        case 'SPRITE_SHOW':   return `${inst.actor}:${inst.pose} @ ${inst.slot}`;
-        case 'SPRITE_HIDE':   return inst.actor;
-        case 'BG_CHANGE':     return inst.target;
-        case 'AUDIO':         return `${inst.audioType} → ${inst.param}`;
-        case 'COND_JUMP':     return formatCondition(inst.condition) + ` → [${inst.targetIndex}]`;
-        case 'JUMP':          return `→ [${inst.targetIndex}]`;
-        case 'PUZZLE':        return inst.puzzleId;
-        case 'GOTO':          return inst.target;
-        case 'SET_FLAG':      return `${inst.key} = ${inst.value}`;
-        case 'INVENTORY_ADD': return `+ ${inst.item}`;
-        case 'INVENTORY_REMOVE': return `- ${inst.item}`;
-        case 'WAIT':          return inst.duration;
-        default:              return '';
+        case 'DIALOGUE':         return `${inst.actor}:${inst.pose} “${inst.text}”`;
+        case 'NARRATE':          return `“${inst.text}”`;
+        case 'PAWN_LOAD':        return inst.names?.join(', ');
+        case 'SPRITE_SHOW':      return `${inst.actor}:${inst.pose} en ${inst.slot}`;
+        case 'SPRITE_HIDE':      return inst.actor;
+        case 'SPRITE_MOVE':      return [inst.actor, inst.slot && `a ${inst.slot}`, inst.scale && `tamaño ${inst.scale}`, inst.flip && 'gira', inst.order].filter(Boolean).join(' ');
+        case 'CAMERA_ZOOM':      return [inst.zoom, inst.target && `en ${inst.target}`].filter(Boolean).join(' ');
+        case 'CAMERA_PAN':       return `${inst.x}, ${inst.y}`;
+        case 'CAMERA_ROLL':      return `${inst.degrees}°`;
+        case 'CAMERA_SHAKE':     return inst.time;
+        case 'PARALLEL':         return inst.children.map((child) => `${typeLabel(child)} ${describe(child)}`).join(' + ');
+        case 'BG_CHANGE':
+        case 'GOTO':             return inst.target;
+        case 'AUDIO':            return `${inst.audioType} ${inst.param ?? ''}`;
+        case 'COND_JUMP':        return `${condition(inst.condition)}; si no → ${inst.targetIndex}`;
+        case 'JUMP':             return `→ ${inst.targetIndex}`;
+        case 'PUZZLE':           return inst.puzzleId;
+        case 'SET_FLAG':         return `${inst.key} = ${inst.value}`;
+        case 'INVENTORY_ADD':
+        case 'INVENTORY_REMOVE': return inst.item;
+        case 'WAIT':
+        case 'FX_SHAKE':         return inst.duration;
+        case 'FX_FLASH':         return `${inst.color} ${inst.duration ?? ''}`;
+        case 'UNLOCK':           return inst.cgId;
+        default:                 return '';
     }
 }
 
-function formatCondition(cond) {
-    if (!cond) return '?';
-    if (cond.type === 'IF_INVENTORY') return `inventory.has ${cond.item}`;
-    return `flag.${cond.key} ${cond.op} ${cond.value}`;
+const typeLabel = (inst) => TYPE_LABELS[inst.type] ?? inst.type;
+
+function renderInstructions(instructions) {
+    byId('inst-count').textContent = instructions.length;
+    instList.innerHTML = instructions.map((inst, index) => `
+        <div class="inst">
+            <span class="inst__index">${index}</span>
+            <span class="inst__type">${escapeHtml(typeLabel(inst))}</span>
+            <span class="inst__data" title="${escapeHtml(describe(inst))}">${escapeHtml(describe(inst))}</span>
+        </div>`).join('') || '<p class="blank">El guion está vacío.</p>';
 }
 
-function truncate(str, max) {
-    if (!str) return '';
-    return str.length > max ? str.slice(0, max) + '…' : str;
+function highlight(index) {
+    instList.querySelector('.inst--active')?.classList.remove('inst--active');
+    const row = instList.children[index];
+    row?.classList.add('inst--active');
+    row?.scrollIntoView({ block: 'nearest' });
 }
 
-// ─── Estado ───────────────────────────────────────────────────────────────
-function renderState(payload) {
-    const { flags, inventory, isBlocked, index, total } = payload;
-
-    const flagEntries = Object.entries(flags ?? {});
-    const flagsHTML   = flagEntries.length === 0
-        ? '<div class="state-empty">Sin flags</div>'
-        : flagEntries.map(([k, v]) =>
-            `<div class="state-row">
-                <span class="state-key">flag.${k}</span>
-                <span class="state-value">${v}</span>
-             </div>`
-          ).join('');
-
-    const inv     = inventory ?? [];
-    const invHTML = inv.length === 0
-        ? '<div class="state-empty">Inventario vacío</div>'
-        : inv.map(i => `<span class="inv-tag">${i}</span>`).join('');
-
+function renderState({ index, total, isBlocked, score, flags, inventory }) {
+    const list = (entries, empty) => entries.length === 0 ? `<p class="blank">${empty}</p>`
+        : `<dl>${entries.map(([key, value]) => `<dt>${escapeHtml(key)}</dt><dd>${escapeHtml(value)}</dd>`).join('')}</dl>`;
     stateView.innerHTML = `
-        <div class="state-section">
-            <div class="state-label">Progreso</div>
-            <div class="state-row">
-                <span class="state-key">instrucción</span>
-                <span class="state-value">${index} / ${total}</span>
-            </div>
-            <div class="state-row">
-                <span class="state-key">bloqueado</span>
-                <span class="state-value" style="color:${isBlocked ? 'var(--yellow)' : 'var(--green)'}">${isBlocked}</span>
-            </div>
-        </div>
-        <div class="state-section">
-            <div class="state-label">Flags</div>
-            ${flagsHTML}
-        </div>
-        <div class="state-section">
-            <div class="state-label">Inventario</div>
-            <div style="padding:0.25rem 0.5rem">${invHTML}</div>
-        </div>
-    `;
+        <h3>Progreso</h3>${list([['Instrucción', `${index} de ${total}`], ['Espera', isBlocked ? 'ocupado' : 'clic del jugador'], ['Puntaje', score]], '')}
+        <h3>Flags</h3>${list(Object.entries(flags), 'Aún no hay flags.')}
+        <h3>Inventario</h3>${list(inventory.map((item) => [item, '✓']), 'El inventario está vacío.')}`;
 }
 
-// ─── Log de eventos ───────────────────────────────────────────────────────
-function addLog(type, message, ts) {
-    const wasEmpty = eventLog.querySelector('.no-signal');
-    if (wasEmpty) eventLog.innerHTML = '';
-
-    const time = new Date(ts).toLocaleTimeString('es', { hour12: false });
-    const div  = document.createElement('div');
-    div.className = `log-entry ${type}`;
-    div.innerHTML = `<span class="log-time">${time}</span><span class="log-label">${type.toUpperCase()}</span><span class="log-msg">${message}</span>`;
-    eventLog.appendChild(div);
+function log(message, ts, isError = false) {
+    eventLog.querySelector('.blank')?.remove();
+    const entry = document.createElement('p');
+    entry.className = `log${isError ? ' log--error' : ''}`;
+    const time = document.createElement('time');
+    time.textContent = new Date(ts).toLocaleTimeString('es', { hour12: false });
+    entry.append(time, message);
+    eventLog.append(entry);
+    while (eventLog.children.length > MAX_LOG_ENTRIES) eventLog.firstChild.remove();
     eventLog.scrollTop = eventLog.scrollHeight;
 }
 
-function formatStepLog(payload) {
-    const inst = payload.instruction;
-    if (!inst) return `Índice ${payload.index}`;
-    return `[${payload.index - 1}] ${inst.type} ${formatInstData(inst)}`;
+function clearLog() {
+    eventLog.innerHTML = '<p class="blank">Los eventos aparecerán aquí al avanzar la escena.</p>';
 }
 
-document.getElementById('clear-log').addEventListener('click', () => {
-    eventLog.innerHTML = '<div class="no-signal"><span>Log limpiado</span></div>';
+byId('clear-log').addEventListener('click', clearLog);
+clearLog();
+stateView.innerHTML = '<p class="blank">Abre la vista previa para ver flags e inventario.</p>';
+renderInstructions(new KParser().parse(localStorage.getItem('dan_script') ?? ''));
+
+const channel = new BroadcastChannel('dan-debug');
+channel.addEventListener('message', ({ data: { type, payload, ts } }) => {
+    if (type === 'hello') return;
+    byId('connection').textContent = 'Conectado a la vista previa';
+    byId('connection').classList.add('connection--live');
+    if (type === 'parsed') {
+        renderInstructions(payload.instructions);
+        log(`Escena cargada: ${payload.instructions.length} instrucciones`, ts);
+    } else if (type === 'step') {
+        highlight(payload.index - 1);
+        renderState(payload);
+        if (payload.instruction) log(`${payload.index - 1} · ${typeLabel(payload.instruction)} ${describe(payload.instruction)}`, ts);
+    } else if (type === 'error') {
+        log(payload.message, ts, true);
+    }
 });
-
-// ─── Cargar instrucciones del último script si existen ───────────────────
-// Permite abrir debug.html antes del canvas y ver el script parseado
-const savedScript = localStorage.getItem('dan_script');
-if (savedScript) {
-    import('./editor.js').catch(() => {});
-    // Solo parsear sin ejecutar para preview
-    import('../src/core/parser/Parser.ts').then(({ KParser }) => {
-        try {
-            const parser = new KParser();
-            allInstructions = parser.parse(savedScript);
-            renderInstructions();
-            instCount.textContent = `${allInstructions.length} inst. (sin canvas)`;
-        } catch { /* silencioso */ }
-    });
-}
+channel.postMessage({ type: 'hello' });

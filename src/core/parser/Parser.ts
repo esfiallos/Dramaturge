@@ -5,9 +5,14 @@ import { diagnoseUnknownLine, formatDiagnostic, type Diagnostic } from './Diagno
 import type {
     ComparisonOp,
     CondJumpInstruction,
+    Ease,
     Instruction,
     JumpInstruction,
     MatchedInstruction,
+    ParallelChild,
+    ParallelInstruction,
+    Side,
+    Timing,
 } from './Instruction.ts';
 
 export type * from './Instruction.ts';
@@ -46,10 +51,37 @@ interface ConditionalFrame {
     column: number;
 }
 
+/** Tramo del guion: posiciones absolutas, `to` exclusivo. */
+export interface Span {
+    from: number;
+    to: number;
+}
+
+/** Nota del guionista (`# …`). */
+export interface CommentStatement {
+    type: 'COMMENT';
+    text: string;
+    line: number;
+}
+
+/** Una instrucción o nota con su lugar en el archivo. Lo que edita el editor. */
+export interface Statement extends Span {
+    instruction: MatchedInstruction | CommentStatement;
+    /** Primera y última línea física (0-based). */
+    line: number;
+    endLine: number;
+    /** Cuántos bloques `if` o `parallel` la contienen. */
+    depth: number;
+    /** Lugar de cada campo. En un texto de varias líneas, solo el de `text`. */
+    fields: Record<string, Span>;
+}
+
 /** Línea lógica: una o varias líneas físicas unidas por un texto multilínea. */
 interface LogicalLine {
     text: string;
     lineIndex: number;
+    /** Última línea física que ocupa. */
+    endLineIndex: number;
     /** Columna (1-based) donde empieza el texto en la línea física. */
     column: number;
     isUnterminated: boolean;
@@ -84,8 +116,17 @@ function rule<T extends RuleType>(
     };
 }
 
-/** Regla de una instrucción sin campos (`else`, `endif`). */
-function marker<T extends 'ELSE' | 'ENDIF'>(type: T, regex: RegExp): ParseRule {
+/** Duración, curva y `nowait` de una acción de escena; solo lo que se escribió. */
+function timing(g: Groups): Timing {
+    return {
+        ...(g.time   && { time: g.time }),
+        ...(g.ease   && { ease: g.ease as Ease }),
+        ...(g.nowait && { nowait: true }),
+    };
+}
+
+/** Regla de una instrucción sin campos (`else`, `endif`, `end`). */
+function marker<T extends 'ELSE' | 'ENDIF' | 'END'>(type: T, regex: RegExp): ParseRule {
     return { type, regex, build: (_groups, line) => ({ type, line }) };
 }
 
@@ -98,6 +139,35 @@ const QUOTED_TEXT_GROUPS = ['text', 'passText', 'failText', 'title'];
 function hasOpenQuote(line: string): boolean {
     const unescapedQuotes = (line.match(/\\.|"/g) ?? []).filter(token => token === '"');
     return unescapedQuotes.length % 2 === 1;
+}
+
+/** Diálogo o narración sin nada entre las comillas. */
+const EMPTY_TEXT = /^(?:\w+:\w+|narrate)\s*""\s*(?:\[\w+\])?$/;
+
+/** Lugar de cada campo de una instrucción dentro del guion. */
+function fieldSpans(
+    { type }: Statement['instruction'], source: string, offset: number, isMultiline: boolean, isEmptyText: boolean,
+): Record<string, Span> {
+    const spans: Record<string, Span> = {};
+    const regex = PARSE_RULES.find((parseRule) => parseRule.type === type)?.regex;
+
+    if (regex && !isMultiline) {
+        // El indicador `d` da la posición de cada grupo.
+        const groups = new RegExp(regex.source, `${regex.flags}d`).exec(isEmptyText ? source.replace('""', '"-"') : source)?.indices?.groups ?? {};
+        for (const [name, range] of Object.entries(groups)) {
+            if (range) spans[name] = { from: offset + range[0], to: offset + range[1] };
+        }
+        if (isEmptyText && spans.text) {
+            // Se deshace el carácter de relleno.
+            spans.text.to = spans.text.from;
+            if (spans.vo) spans.vo = { from: spans.vo.from - 1, to: spans.vo.to - 1 };
+        }
+    } else if (type === 'DIALOGUE' || type === 'NARRATE') {
+        const start = firstQuoteIndex(source) + 1;
+        const end   = start + firstQuoteIndex(source.slice(start));
+        spans.text = { from: offset + start, to: offset + end };
+    }
+    return spans;
 }
 
 /** Convierte `\"` en `"` y `\\` en `\` dentro de los grupos de texto. */
@@ -131,8 +201,34 @@ const PARSE_RULES: ParseRule[] = [
     })),
     rule('SPRITE_SHOW', KDN_GRAMMAR.SHOW, g => ({
         actor: g.actor, pose: g.pose, slot: g.slot, effect: g.effect,
+        ...(g.side && { side: g.side as Side }), ...timing(g),
     })),
-    rule('SPRITE_HIDE', KDN_GRAMMAR.HIDE, g => ({ actor: g.actor, effect: g.effect })),
+    rule('SPRITE_HIDE', KDN_GRAMMAR.HIDE, g => ({
+        actor: g.actor, effect: g.effect, ...(g.side && { side: g.side as Side }), ...timing(g),
+    })),
+    rule('SPRITE_MOVE', KDN_GRAMMAR.MOVE, g => ({
+        actor: g.actor,
+        ...(g.slot  && { slot: g.slot }),
+        ...(g.scale && { scale: g.scale }),
+        ...(g.flip  && { flip: true }),
+        ...(g.order && { order: g.order as 'front' | 'back' }),
+        ...timing(g),
+    })),
+
+    // ── Cámara ─────────────────────────────────────────────────────────────
+    rule('CAMERA_ZOOM', KDN_GRAMMAR.CAMERA_ZOOM, g => ({
+        zoom: g.zoom, ...(g.target && { target: g.target }), ...timing(g),
+    })),
+    rule('CAMERA_PAN',   KDN_GRAMMAR.CAMERA_PAN,   g => ({ x: g.x, y: g.y, ...timing(g) })),
+    rule('CAMERA_ROLL',  KDN_GRAMMAR.CAMERA_ROLL,  g => ({ degrees: g.degrees, ...timing(g) })),
+    rule('CAMERA_SHAKE', KDN_GRAMMAR.CAMERA_SHAKE, g => ({
+        ...timing(g), time: g.time, ...(g.intensity && { intensity: g.intensity }),
+    })),
+    rule('CAMERA_RESET', KDN_GRAMMAR.CAMERA_RESET, g => timing(g)),
+
+    // ── Bloque `parallel` — se rellena al agrupar ──────────────────────────
+    rule('PARALLEL', KDN_GRAMMAR.PARALLEL, () => ({ children: [] })),
+    marker('END', KDN_GRAMMAR.END),
 
     // ── Diálogo y narración ────────────────────────────────────────────────
     rule('DIALOGUE', KDN_GRAMMAR.DIALOGUE, g => ({
@@ -142,7 +238,7 @@ const PARSE_RULES: ParseRule[] = [
 
     // ── Escena y audio ─────────────────────────────────────────────────────
     rule('BG_CHANGE', KDN_GRAMMAR.BG_COMMAND, g => ({
-        target: g.target, effect: g.effect, time: g.time,
+        target: g.target, effect: g.effect, time: g.time, ...(g.nowait && { nowait: true }),
     })),
     rule('AUDIO', KDN_GRAMMAR.AUDIO_COMMAND, g => ({
         audioType: g.audioType as 'bgm' | 'se', action: g.action, param: g.param, vol: g.vol,
@@ -181,15 +277,23 @@ const PARSE_RULES: ParseRule[] = [
     marker('ENDIF', KDN_GRAMMAR.ENDIF),
 ];
 
+const PARALLEL_CHILDREN: ReadonlySet<string> = new Set<ParallelChild['type']>([
+    'SPRITE_SHOW', 'SPRITE_HIDE', 'SPRITE_MOVE', 'BG_CHANGE', 'AUDIO',
+    'CAMERA_ZOOM', 'CAMERA_PAN', 'CAMERA_ROLL', 'CAMERA_SHAKE', 'CAMERA_RESET',
+    'FX_SHAKE', 'FX_FLASH', 'FX_VIGNETTE',
+]);
+
 // ─── KParser ──────────────────────────────────────────────────────────────────
 
 /**
  * Parser Table-Driven para scripts Koedan (.dan).
  *
- * Proceso en dos pases:
+ * Proceso en tres pases:
  *   1. **Match** — cada línea se compara contra `PARSE_RULES` en orden,
  *      produciendo un array plano de instrucciones tipadas.
- *   2. **Resolve** — los marcadores `IF/ELSE/ENDIF` se convierten en
+ *   2. **Group** — cada `parallel … end` se pliega en una sola instrucción
+ *      con las acciones que contiene.
+ *   3. **Resolve** — los marcadores `IF/ELSE/ENDIF` se convierten en
  *      instrucciones de salto (`COND_JUMP` / `JUMP`) con índices absolutos.
  *      El Engine ejecuta saltos directamente sin conocer la estructura de bloques.
  *
@@ -234,10 +338,56 @@ export class KParser {
         const diagnostics: Diagnostic[] = [];
 
         const matchedInstructions = this.#matchAllLines(scriptLines, diagnostics);
-        const instructions        = this.#compileConditionalBlocks(matchedInstructions, diagnostics);
+        const groupedInstructions = this.#groupParallelBlocks(matchedInstructions, diagnostics);
+        const instructions        = this.#compileConditionalBlocks(groupedInstructions, diagnostics);
 
         diagnostics.sort((a, b) => a.line - b.line || a.column - b.column);
         return { instructions, diagnostics };
+    }
+
+    /**
+     * Las instrucciones y notas tal como están escritas, con su lugar exacto,
+     * sin compilar los bloques. Es la vista que usa el editor.
+     */
+    outline(rawScript: string): Statement[] {
+        const lines    = rawScript.split('\n');
+        const comments: LogicalLine[] = [];
+        const logical  = this.#joinLogicalLines(lines, comments);
+        const all      = [...logical, ...comments].sort((a, b) => a.lineIndex - b.lineIndex);
+
+        const lineStarts: number[] = [];
+        let offset = 0;
+        for (const line of lines) {
+            lineStarts.push(offset);
+            offset += line.length + 1;
+        }
+
+        let depth = 0;
+        return all.map((entry) => {
+            const { text, lineIndex, endLineIndex, isUnterminated } = entry;
+            const from = lineStarts[lineIndex] + entry.column - 1;
+            const to   = lineStarts[endLineIndex] + lines[endLineIndex].trimEnd().length;
+
+            // Un texto recién empezado (`""`) no se puede jugar, pero sí editar.
+            const isEmptyText = !isUnterminated && EMPTY_TEXT.test(text);
+            const instruction: Statement['instruction'] = text.startsWith('#')
+                ? { type: 'COMMENT', text: text.replace(/^#\s?/, ''), line: lineIndex }
+                : isUnterminated
+                    ? { type: 'UNKNOWN', raw: text, line: lineIndex }
+                    : this.#matchSingleLine(isEmptyText ? text.replace('""', '"-"') : text, lineIndex).instruction;
+            if (isEmptyText && 'text' in instruction) instruction.text = '';
+
+            const { type } = instruction;
+            const opens  = type === 'PARALLEL' || type.startsWith('IF_');
+            const closes = type === 'END' || type === 'ENDIF';
+            if (closes || type === 'ELSE') depth = Math.max(depth - 1, 0);
+            const statement: Statement = {
+                instruction, from, to, line: lineIndex, endLine: endLineIndex, depth,
+                fields: fieldSpans(instruction, rawScript.slice(from, to), from, endLineIndex > lineIndex, isEmptyText),
+            };
+            if (opens || type === 'ELSE') depth++;
+            return statement;
+        });
     }
 
     // ─────────────────────────────────────────────────────────────────────────
@@ -260,11 +410,17 @@ export class KParser {
                 continue;
             }
 
-            const instruction = this.#matchSingleLine(text, lineIndex);
+            const { instruction, rest } = this.#matchSingleLine(text, lineIndex);
             instructions.push(instruction);
 
             if (instruction.type === 'UNKNOWN') {
                 diagnostics.push(diagnoseUnknownLine(text, lineIndex + 1, column));
+            } else if (rest && !rest.startsWith('#')) {
+                diagnostics.push({
+                    line: lineIndex + 1, column: column + text.length - rest.length, severity: 'warning',
+                    message:    `Se ignora \`${rest}\`: no forma parte de la instrucción.`,
+                    suggestion: 'Revisa el orden de las opciones, o bórralo.',
+                });
             }
         }
 
@@ -279,7 +435,7 @@ export class KParser {
      * abiertas, una línea que empieza con `#` es texto, no comentario.
      * La línea lógica conserva el índice de la línea donde empieza.
      */
-    #joinLogicalLines(lines: string[]): LogicalLine[] {
+    #joinLogicalLines(lines: string[], comments: LogicalLine[] = []): LogicalLine[] {
         const logicalLines: LogicalLine[] = [];
         let open: { parts: string[]; lineIndex: number; column: number } | null = null;
 
@@ -290,43 +446,100 @@ export class KParser {
                 if (trimmedLine) open.parts.push(trimmedLine);
                 const joined = open.parts.join(' ');
                 if (hasOpenQuote(joined)) return;
-                logicalLines.push({ text: joined, lineIndex: open.lineIndex, column: open.column, isUnterminated: false });
+                logicalLines.push({ text: joined, lineIndex: open.lineIndex, endLineIndex: lineIndex, column: open.column, isUnterminated: false });
                 open = null;
                 return;
             }
 
-            if (!trimmedLine || trimmedLine.startsWith('#')) return;
+            if (!trimmedLine) return;
 
             const column = firstColumn(rawLine);
+            if (trimmedLine.startsWith('#')) {
+                comments.push({ text: trimmedLine, lineIndex, endLineIndex: lineIndex, column, isUnterminated: false });
+                return;
+            }
             if (hasOpenQuote(trimmedLine)) {
                 open = { parts: [trimmedLine], lineIndex, column };
                 return;
             }
-            logicalLines.push({ text: trimmedLine, lineIndex, column, isUnterminated: false });
+            logicalLines.push({ text: trimmedLine, lineIndex, endLineIndex: lineIndex, column, isUnterminated: false });
         });
 
         if (open) {
-            logicalLines.push({ text: open.parts.join(' '), lineIndex: open.lineIndex, column: open.column, isUnterminated: true });
+            logicalLines.push({ text: open.parts.join(' '), lineIndex: open.lineIndex, endLineIndex: lines.length - 1, column: open.column, isUnterminated: true });
         }
         return logicalLines;
     }
 
     /**
      * Compara una línea contra todas las reglas en orden.
-     * Devuelve la primera que coincida, o tipo UNKNOWN si ninguna aplica.
+     * Devuelve la primera que coincida, o tipo UNKNOWN si ninguna aplica,
+     * y lo que haya sobrado al final de la línea.
      */
-    #matchSingleLine(trimmedLine: string, lineIndex: number): MatchedInstruction {
+    #matchSingleLine(trimmedLine: string, lineIndex: number): { instruction: MatchedInstruction; rest: string } {
         for (const parseRule of PARSE_RULES) {
             const match = trimmedLine.match(parseRule.regex);
             if (!match) continue;
-            return parseRule.build(unescapeTextGroups(match.groups ?? {}), lineIndex);
+            return {
+                instruction: parseRule.build(unescapeTextGroups(match.groups ?? {}), lineIndex),
+                rest: trimmedLine.slice(match[0].length).trim(),
+            };
         }
 
-        return { type: 'UNKNOWN', raw: trimmedLine, line: lineIndex };
+        return { instruction: { type: 'UNKNOWN', raw: trimmedLine, line: lineIndex }, rest: '' };
     }
 
     // ─────────────────────────────────────────────────────────────────────────
-    // PASE 2 — Compilación de bloques condicionales
+    // PASE 2 — Bloques `parallel`
+    // ─────────────────────────────────────────────────────────────────────────
+
+    /** Pliega cada `parallel … end` en una instrucción con sus acciones dentro. */
+    #groupParallelBlocks(instructions: MatchedInstruction[], diagnostics: Diagnostic[]): MatchedInstruction[] {
+        const output: MatchedInstruction[] = [];
+        let open: ParallelInstruction | null = null;
+        /** Lo que no puede ir dentro se ejecuta después, para no perderlo. */
+        let misplaced: MatchedInstruction[] = [];
+
+        const problem = (line: number, message: string, suggestion: string) =>
+            diagnostics.push({ line: line + 1, column: 1, severity: 'error', message, suggestion });
+        const close = () => {
+            output.push(open!, ...misplaced);
+            open = null;
+            misplaced = [];
+        };
+
+        for (const instruction of instructions) {
+            if (instruction.type === 'PARALLEL') {
+                if (open) {
+                    problem(instruction.line, 'No se puede abrir un `parallel` dentro de otro.', 'Cierra antes el anterior con `end`.');
+                    close();
+                }
+                open = { ...instruction, children: [] };
+            } else if (instruction.type === 'END') {
+                if (open) close();
+                else problem(instruction.line, '`end` sin un `parallel` abierto.', 'Sobra este `end`, o falta el `parallel` que lo abre.');
+            } else if (!open) {
+                output.push(instruction);
+            } else if (PARALLEL_CHILDREN.has(instruction.type)) {
+                open.children.push(instruction as ParallelChild);
+            } else {
+                misplaced.push(instruction);
+                if (instruction.type !== 'UNKNOWN') {
+                    problem(instruction.line, 'Esta instrucción no puede ir dentro de `parallel`.',
+                        'Solo admite personajes, fondo, cámara, efectos y audio. Muévela fuera del bloque.');
+                }
+            }
+        }
+
+        if (open) {
+            problem((open as ParallelInstruction).line, 'Este `parallel` no tiene `end`.', 'Cierra el bloque con `end` en su propia línea.');
+            close();
+        }
+        return output;
+    }
+
+    // ─────────────────────────────────────────────────────────────────────────
+    // PASE 3 — Compilación de bloques condicionales
     // ─────────────────────────────────────────────────────────────────────────
 
     /**
@@ -407,7 +620,7 @@ export class KParser {
                 currentFrame.pendingJump.targetIndex = compiledOutput.length;
                 // ENDIF no emite instrucción — se elimina del output
 
-            } else {
+            } else if (instruction.type !== 'END') { // los `end` ya se agruparon
                 compiledOutput.push(instruction);
             }
         }

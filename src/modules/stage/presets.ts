@@ -1,0 +1,41 @@
+// src/modules/stage/presets.ts
+//
+// El ritmo del motor en un solo sitio: cuánto dura cada cosa si el guion no
+// lo dice, y con qué curva. Para que todo se sienta más lento o más ágil, aquí.
+
+/** Duraciones por defecto, en milisegundos. */
+export const TIMING = Object.freeze({
+    enter:      600,
+    exit:       450,
+    pose:       250,
+    move:       700,
+    flip:       300,
+    background: 1200,
+    camera:     1000,
+    textBox:    250,
+    shade:      300,
+    vignette:   600,
+    /** Cambio de escena: cada mitad del fundido y la pausa a pantalla cubierta. */
+    sceneFade:  800,
+    sceneHold:  300,
+});
+
+/** Curvas con el nombre que tienen en el guion. */
+export type Ease = 'linear' | 'ease-in' | 'ease-out' | 'ease-in-out';
+
+const CURVES: Record<Ease, (t: number) => number> = {
+    'linear':      (t) => t,
+    'ease-in':     (t) => t * t * t,
+    'ease-out':    (t) => 1 - (1 - t) ** 3,
+    'ease-in-out': (t) => (t < 0.5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2),
+};
+
+export function applyEase(t: number, ease: Ease): number {
+    return CURVES[ease](t);
+}
+
+/** Brillo de los personajes mientras habla la narración (1 = normal). */
+export const NARRATION_SHADE = 0.6;
+
+/** Tras un tirón, una animación avanza como mucho esto en un fotograma. */
+export const MAX_FRAME_MS = 100;

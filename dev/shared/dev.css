@@ -1,0 +1,49 @@
+/* Base visual de las herramientas. Colores en src/ui/styles/tokens.css. */
+@import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&display=swap');
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; }
+:root { --font-code: 'JetBrains Mono', Consolas, monospace; }
+body { display: flex; flex-direction: column; height: 100vh; font: 400 16px/1.45 var(--font-ui); color: var(--ink); background: #f8e8d6; }
+[hidden] { display: none !important; }
+.icon { width: 1.25em; height: 1.25em; flex: none; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+
+.shell { flex: none; display: flex; align-items: center; gap: 1.5rem; height: 56px; padding: 0 1.25rem; color: #fff3dc; background: var(--wood); border-bottom: 3px solid var(--wood-dark); }
+.shell a { color: inherit; text-decoration: none; display: inline-flex; align-items: center; gap: .5rem; }
+.shell__brand { font: 700 1.55rem var(--font-display); }
+.shell__logo svg { display: block; width: 28px; height: 31px; color: #120b1c; }
+.shell__logo { padding: 5px 6px; background: #ce9000; border-radius: 8px; }
+.shell__brand small { font: 400 .95rem var(--font-ui); opacity: .85; }
+.shell nav { display: flex; gap: .25rem; align-self: stretch; }
+.shell nav a { padding: 0 1rem; font-weight: 500; }
+.shell nav a:hover { background: rgb(255 255 255 / .1); }
+.shell nav a[aria-current] { color: var(--ink); background: #f8e8d6; }
+.shell__play { margin-left: auto; padding: .4rem 1rem; font-weight: 700; color: var(--ink) !important; background: var(--amber); border-radius: 2rem; }
+.shell__play:hover { background: var(--amber-light); }
+
+.btn, .field input, .field select, .toolbar input, .toolbar select { font: 500 1rem var(--font-ui); border-radius: .6rem; }
+.btn { text-decoration: none; display: inline-flex; align-items: center; justify-content: center; gap: .5rem; min-height: 38px; padding: .35rem .9rem; color: var(--ink); background: var(--paper-light); border: 1.5px solid var(--line); cursor: pointer; white-space: nowrap; }
+.btn:hover { border-color: var(--teal); background: var(--teal-wash); }
+.btn--primary { font-weight: 700; background: var(--amber); border-color: var(--wood-dark); }
+.btn--primary:hover { background: var(--amber-light); border-color: var(--wood-dark); }
+.btn--danger { color: var(--danger); }
+.btn--danger:hover { border-color: var(--danger); background: var(--danger-wash); }
+.btn--icon { padding: .35rem .6rem; }
+:where(button, a, input, select, textarea, label):focus-visible { outline: 3px solid var(--teal); outline-offset: 1px; }
+
+.toolbar { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; padding: .7rem 1.25rem; }
+.toolbar input, .toolbar select, .field input { min-height: 38px; padding: .35rem .75rem; color: var(--ink); background: var(--paper-light); border: 1.5px solid var(--line); }
+.spacer { flex: 1; }
+.muted { color: var(--ink-soft); }
+.panel { background: var(--paper); border: 1.5px solid var(--line); border-radius: .9rem; overflow: hidden; }
+.panel > h2 { display: flex; align-items: center; justify-content: space-between; gap: 1rem; min-height: 44px; padding: .3rem 1rem; font: 700 1.05rem var(--font-ui); border-bottom: 1.5px solid var(--line); }
+.blank { padding: 1.5rem 1rem; text-align: center; color: var(--ink-soft); }
+
+dialog { margin: auto; width: min(42rem, 94vw); max-height: 92vh; padding: 0; color: var(--ink); background: var(--paper); border: 3px solid var(--wood); border-radius: 1.1rem; }
+dialog::backdrop { background: rgb(44 33 64 / .55); }
+dialog h2 { padding: 1.1rem 1.5rem .3rem; font: 700 1.6rem var(--font-display); }
+dialog .dialog__body { display: grid; gap: 1rem; padding: .5rem 1.5rem 1rem; }
+dialog .dialog__actions { position: sticky; bottom: 0; display: flex; justify-content: flex-end; gap: .6rem; padding: .9rem 1.5rem; background: var(--paper); border-top: 1.5px solid var(--line); }
+
+.dev-toast { position: fixed; left: 50%; bottom: 1.5rem; z-index: 50; padding: .6rem 1.3rem; color: #fff; background: var(--teal-ink); border-radius: 2rem; opacity: 0; transform: translate(-50%, 1rem); transition: .2s; pointer-events: none; }
+.dev-toast--error { background: var(--danger); }
+.dev-toast--visible { opacity: 1; transform: translate(-50%, 0); }

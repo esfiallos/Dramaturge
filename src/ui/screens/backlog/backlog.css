@@ -1,0 +1,4 @@
+.screen--backlog .backlog__list { height: 100%; overflow-y: auto; padding-right: 1.2rem; font: 400 1.25rem/1.55 var(--font-body); }
+.screen--backlog .backlog__line { display: grid; grid-template-columns: 8rem 1fr; gap: 1.2rem; padding: .7rem 0; }
+.screen--backlog .backlog__line strong { text-align: right; color: var(--teal-ink); font: 700 1.2rem/1.6 var(--font-display); }
+.screen--backlog .backlog__narration { padding: .7rem 0 .7rem 9.2rem; font-style: italic; color: var(--ink-soft); }

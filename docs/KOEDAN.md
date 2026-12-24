@@ -2,9 +2,11 @@
 
 Koedan es el lenguaje de scripting de Dramaturge. Los archivos tienen extensión `.dan` y viven en `public/scripts/`. Una instrucción por línea. Las líneas vacías y las que empiezan con `#` son comentarios ignorados por el parser.
 
+**No hace falta aprenderlo para escribir.** El editor (`/dev/editor.html`) muestra el guion como un documento y escribe Koedan por debajo; esta referencia describe lo que guarda y lo que se ve en su modo *Código*.
+
 Los nombres de actores, poses, flags e ítems van en `snake_case` sin espacios. Las rutas de escenas usan `/` como separador.
 
-**Errores.** Si una línea no se entiende, el editor (`/dev/editor.html`) la marca en rojo y explica el problema en el panel *Revisión del script*: línea, columna y una sugerencia (por ejemplo, "¿Quisiste decir `narrate`?"). Al hacer clic en un error, el cursor salta a esa posición. Una línea con error se salta al jugar.
+**Errores.** Si una línea no se entiende, el editor (`/dev/editor.html`) la marca en rojo y explica el problema en el panel *Revisión*: línea, columna y una sugerencia (por ejemplo, "¿Quisiste decir `narrate`?"). Al hacer clic en un error, el cursor salta a esa posición. Una línea con error se salta al jugar. También avisa si un personaje, pose, fondo, sonido, acertijo o escena no existe en el proyecto.
 
 ---
 
@@ -20,24 +22,56 @@ pawn valeria, miki, aldric
 
 Los personajes deben estar registrados en la base de datos (via `/dev/characters.html`). El `pawn` los carga en memoria — es obligatorio antes de usar `show` o escribir sus diálogos. Se puede cargar varios en una sola línea.
 
-### Mostrar sprite
+### Mostrar, ocultar y mover
 
 ```
 show valeria:neutral at center
-show valeria:neutral at left fade
-show miki:neutral at right slide
+show valeria:neutral at left fade 0.8s
+show miki:neutral at 0.7 slide right 0.6s
+hide valeria slide left
+hide miki silhouette 1s nowait
+
+move valeria to center 0.8s ease-in-out
+move valeria to 0.4 scale 1.2 0.6s
+move valeria flip
+move valeria front
 ```
 
-El slot puede ser `left`, `center` o `right`. El efecto es opcional: `fade` o `slide`. Sin efecto, el sprite aparece instantáneamente.
+**Sitio:** `left`, `center`, `right` o una fracción del ancho (`0.7`).
 
-La pose (`neutral`, `triste`, etc.) debe existir en la DB para ese personaje.
+**Efecto** de `show` y `hide` (opcional, por defecto `fade`):
 
-### Ocultar sprite
+| Efecto | Qué hace |
+|---|---|
+| `fade` | Aparece o se desvanece |
+| `slide [left\|right\|up\|down]` | Entra o sale por ese lado. Sin lado, por el más cercano |
+| `zoom` | Crece al entrar y encoge al salir |
+| `silhouette` | Aparece como sombra y toma color |
+| `none` | Corte, sin animación |
+
+`show` de un personaje que ya está en escena lo desplaza y le cambia la pose, sin que desaparezca.
+
+`move` admite, en este orden: `to` sitio, `scale` tamaño, `flip` (se da la vuelta) y `front` / `back` (delante o detrás de los demás).
+
+### Tiempos
+
+Todas las acciones de escena (`show`, `hide`, `move`, `bg.set`, `camera`) terminan igual: `[duración] [nowait]`. `move` y `camera` aceptan además una curva entre medias: `linear`, `ease-in`, `ease-out` o `ease-in-out`.
+
+- **Cada acción espera a la anterior.** El cuadro de texto se retira, la acción se ve completa y la historia sigue.
+- **`nowait`** no espera: la línea siguiente empieza ya y el cuadro se queda.
+- **Un clic** del jugador completa la animación en marcha. Al saltar texto leído no hay animaciones.
+- Sin duración se usa la del motor (`src/modules/stage/presets.ts`): entrada 0,6 s, salida 0,45 s, movimiento 0,7 s, fondo 1,2 s, cámara 1 s.
+
+### Varias cosas a la vez
 
 ```
-hide valeria
-hide valeria fade
+parallel
+    show miki:feliz at right slide right 0.7s
+    camera zoom 1.1 at center 0.7s
+end
 ```
+
+Todas empiezan juntas y la historia sigue cuando terminan. Dentro van personajes, fondo, cámara, efectos y audio; no diálogos ni condiciones.
 
 ---
 
@@ -60,7 +94,7 @@ El ID de voz entre corchetes es opcional. Si se incluye, el motor busca el archi
 narrate "La mansión Voss llevaba décadas abandonada. Nadie entraba por voluntad propia."
 ```
 
-La narración activa el modo pantalla completa: el textbox ocupa más espacio, el texto va en cursiva y centrado, los sprites se atenúan. Si se venía de diálogo, hay una transición de modo con fundido.
+La narración activa el modo pantalla completa: el textbox ocupa más espacio, el texto va en cursiva y centrado, los personajes se atenúan. Al cambiar entre diálogo y narración solo se funde el cuadro de texto.
 
 ### Comillas dentro del texto
 
@@ -98,9 +132,10 @@ Dentro de un texto abierto, una línea que empieza con `#` es parte del texto, n
 bg.set forest
 bg.set mansion_entrada fade 2s
 bg.set void fade 500ms
+bg.set void none
 ```
 
-El nombre es el archivo sin extensión en `/assets/bg/`. El efecto y el tiempo son opcionales. Sin efecto el cambio es instantáneo. El renderer prueba automáticamente webp, png, jpg, jpeg.
+El nombre es el archivo sin extensión en `/assets/bg/`. El efecto y el tiempo son opcionales. Sin efecto, el fondo cambia con un fundido de 1,2 s; con `none`, de golpe. La imagen se recorta para cubrir la pantalla sin deformarse. El renderer prueba automáticamente webp, png, jpg, jpeg.
 
 El separador entre efecto y tiempo puede ser espacio (`fade 2s`) o dos puntos (`fade:2s`) — ambas formas son equivalentes.
 
@@ -137,7 +172,7 @@ wait 500ms
 wait 1.5s
 ```
 
-Bloquea el avance durante el tiempo indicado. En modo skip la pausa se omite automáticamente.
+Bloquea el avance durante el tiempo indicado, con el cuadro de texto retirado. Un clic la termina antes. En modo skip la pausa se omite automáticamente.
 
 ### Salto de escena
 
@@ -154,10 +189,10 @@ El parámetro `fade` es opcional. Cuando se incluye, el motor ejecuta una transi
 
 - La pantalla se funde al color indicado (~800ms)
 - Los sprites, fondo y estado visual del capítulo anterior se limpian mientras el color cubre la pantalla
-- La escena nueva carga y su primera instrucción se ejecuta automáticamente al terminar el fade
-- El input queda bloqueado durante toda la transición — el skip no puede saltársela
+- La escena nueva carga, y la pantalla se descubre con lo primero que muestre: su fondo, un personaje o un texto
+- Un clic completa el fundido en marcha
 
-Usar `fade:black` o `fade:white` para cambios de capítulo o saltos narrativos importantes. Los `goto` sin fade siguen siendo instantáneos y son adecuados para ramificaciones dentro del mismo capítulo.
+Usar `fade:black` o `fade:white` para cambios de capítulo o saltos narrativos importantes. Los `goto` sin fade son instantáneos, conservan lo que hay en escena y son adecuados para ramificaciones dentro del mismo capítulo.
 
 ### Puzzle
 
@@ -165,11 +200,13 @@ Usar `fade:black` o `fade:white` para cambios de capítulo o saltos narrativos i
 puzzle P01 pass:"¡Lo lograste!" fail:"Casi. Sigue pensando."
 ```
 
-Abre el puzzle con ese ID (debe existir en la base de datos). El texto de `pass` o `fail` se muestra como narración al resolver. El resultado queda en `flag.P01_result` como `true` o `false`, disponible para condicionales inmediatamente después.
+Abre el acertijo con ese ID: el archivo `public/puzzles/P01.json`, que se crea en `/dev/puzzles.html`. El texto de `pass` o `fail` se muestra como narración al resolver. El resultado queda en `flag.P01_result` como `true` o `false`, disponible para condicionales inmediatamente después.
 
-Si el puzzle tiene un campo `score` en su definición, resolverlo suma esos puntos al **puntaje acumulado** de la partida. Fallarlo no suma nada. El puntaje se guarda en el save y se consulta con `if score` (ver Condicionales).
+Si tiene puntos, resolverlo los suma al **puntaje acumulado** de la partida, menos lo que resten las pistas abiertas. Fallarlo no suma nada. El puntaje se guarda en el save y se consulta con `if score` (ver Condicionales).
 
-Tipos de puzzle soportados: `MULTIPLE_CHOICE`, `FREE_TEXT`, `INVENTORY`.
+El acertijo ocupa su propia pantalla. Al responder se pasa a la de resolución, donde un personaje piensa y reacciona según el resultado; después la escena sigue con el texto de `pass` o `fail`. Dejarlo sin resolver cuenta como fallo.
+
+Tipos, piezas, pistas y acompañante: [`ACERTIJOS.md`](ACERTIJOS.md).
 
 ---
 
@@ -212,15 +249,24 @@ A diferencia de `set flag.*`, el desbloqueo es irreversible por diseño — no h
 
 ## Efectos de pantalla
 
-### Shake
+### Cámara
 
 ```
-fx shake 0.4s
-fx shake 1s
-fx shake 200ms
+camera zoom 1.3 at valeria 1.2s
+camera pan to 0.3 0.5 1s
+camera roll 4 0.8s
+camera shake 0.4s
+camera shake 0.8s 1
+camera reset 0.8s
 ```
 
-Sacude el canvas lateralmente durante la duración indicada. La intensidad decae hacia el final — el movimiento es más fuerte al principio y se amortigua solo. Bloquea hasta que termina.
+Mueve el fondo y los personajes, nunca el cuadro de texto. El encuadre se mantiene hasta otro `camera` y se guarda en la partida.
+
+- **`zoom`**: 1 es el plano general; más, se acerca. `at` indica a qué: un personaje (enfoca su cara), un sitio o una fracción del ancho. Para alejarse, un valor menor.
+- **`pan to x y`**: mira a otro punto, en fracciones de la pantalla. La cámara nunca enseña los bordes, así que **solo se nota con zoom**: cuanto más cerca, más recorrido.
+- **`roll`**: inclina los grados indicados (negativo, al otro lado). Se acerca lo justo para no enseñar los bordes.
+- **`shake`**: temblor que se apaga solo. La intensidad va de 0 a 1 (0.5 por defecto). `fx shake 0.4s` es la forma antigua y sigue funcionando.
+- **`reset`**: vuelve al plano general.
 
 ### Flash
 
@@ -229,7 +275,7 @@ fx flash white 0.3s
 fx flash black 0.5s
 ```
 
-Destello de color sobre toda la pantalla. La duración se divide en dos mitades iguales: fade in y fade out. Bloquea hasta que el destello desaparece completamente.
+Destello de color sobre toda la pantalla. Sube rápido y se apaga despacio. Bloquea hasta que el destello desaparece completamente.
 
 Colores soportados: `white` · `black`
 
@@ -240,7 +286,7 @@ fx vignette on
 fx vignette off
 ```
 
-Activa o desactiva un oscurecimiento de bordes sobre el canvas. La transición de encendido/apagado es suave (~500ms) pero no bloquea — la siguiente instrucción se ejecuta inmediatamente.
+Activa o desactiva un oscurecimiento de bordes sobre el canvas. La transición de encendido/apagado es suave (~600ms) pero no bloquea — la siguiente instrucción se ejecuta inmediatamente.
 
 Útil para sostener tensión durante una secuencia sin interrumpir el flujo de diálogo.
 

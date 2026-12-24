@@ -1,0 +1,341 @@
+// src/core/lang/commands.ts
+//
+// Catálogo de comandos para el guionista: cómo se llaman, qué datos piden y
+// qué hace cada uno. De aquí salen los botones, el menú «/» y las fichas del
+// editor. Añadir un comando al lenguaje incluye añadirlo aquí.
+
+import { SLOT_X } from '../stagePosition.ts';
+import { TIMING } from '../../modules/stage/presets.ts';
+import type { Statement } from '../parser/Parser.ts';
+import { formatInstruction, INDENT, type Values, type WritableType } from './format.ts';
+
+export type Group = 'text' | 'actor' | 'scene' | 'camera' | 'audio' | 'puzzle' | 'logic' | 'note';
+
+/** De dónde salen los valores posibles de un campo. */
+export type FieldKind =
+    | 'actor' | 'pose' | 'background' | 'music' | 'sound' | 'puzzle' | 'scene'
+    | 'position' | 'target' | 'choice' | 'toggle' | 'duration' | 'number' | 'line' | 'text' | 'name';
+
+export interface Field {
+    key: string;
+    label: string;
+    kind: FieldKind;
+    help?: string;
+    /** Puede quedar vacío: el motor usa su valor por defecto. */
+    optional?: boolean;
+    /** Lo que se muestra cuando está vacío. */
+    placeholder?: string;
+    options?: { value: string; label: string }[];
+    min?: number;
+    max?: number;
+    step?: number;
+    /** Solo se muestra si se cumple. */
+    when?: (values: Values) => boolean;
+}
+
+/** Traduce los ID del guion a nombres legibles. */
+export interface Names {
+    actor(id: string): string;
+    puzzle(id: string): string;
+    scene(id: string): string;
+}
+
+export interface Command {
+    id: string;
+    type: WritableType;
+    group: Group;
+    label: string;
+    /** Una frase: qué verá el jugador. */
+    help: string;
+    fields: Field[];
+    /** Valores al insertarlo. */
+    initial: Values;
+    /** Resumen para leer el guion de un vistazo. */
+    summary: (values: Values, names: Names) => string;
+    /** Líneas que cierran un bloque. */
+    closing?: WritableType[];
+    /** No se ofrece para insertar. */
+    hidden?: boolean;
+}
+
+// ─── Campos que se repiten ────────────────────────────────────────────────────
+
+const choice = (labels: Record<string, string>) =>
+    Object.entries(labels).map(([value, label]) => ({ value, label }));
+const seconds = (ms: number) => `${String(ms / 1000).replace('.', ',')} s`;
+
+const SLOTS  = { left: 'Izquierda', center: 'Centro', right: 'Derecha' } as const;
+const SIDES  = { left: 'izquierda', right: 'derecha', up: 'arriba', down: 'abajo' } as const;
+const COLORS = { black: 'negro', white: 'blanco' } as const;
+const OPERATORS = { '==': 'es igual a', '!=': 'no es', '>': 'es mayor que', '<': 'es menor que', '>=': 'es al menos', '<=': 'es como mucho' } as const;
+
+const ACTOR: Field = { key: 'actor', label: 'Personaje', kind: 'actor' };
+const POSE:  Field = { key: 'pose', label: 'Pose', kind: 'pose' };
+
+const duration = (ms: number): Field => ({
+    key: 'time', label: 'Duración', kind: 'duration', optional: true, placeholder: `Normal (${seconds(ms)})`,
+});
+const NOWAIT: Field = {
+    key: 'nowait', label: 'Seguir sin esperar', kind: 'toggle', optional: true,
+    help: 'La historia continúa mientras ocurre, sin retirar el cuadro de texto.',
+};
+const EASE: Field = {
+    key: 'ease', label: 'Ritmo', kind: 'choice', optional: true, placeholder: 'Suave al empezar y al terminar',
+    options: choice({ linear: 'Constante', 'ease-in': 'Arranca despacio', 'ease-out': 'Frena al llegar' }),
+};
+const entranceFields = (going: boolean): Field[] => [
+    {
+        key: 'effect', label: 'Animación', kind: 'choice', optional: true, placeholder: 'Fundido',
+        options: choice({
+            slide: going ? 'Sale por un lado' : 'Entra por un lado', zoom: going ? 'Se encoge' : 'Crece',
+            silhouette: going ? 'Se vuelve sombra' : 'Sombra que toma color', none: 'Sin animación',
+        }),
+    },
+    {
+        key: 'side', label: 'Lado', kind: 'choice', optional: true, placeholder: 'El más cercano',
+        options: choice({ left: 'Izquierda', right: 'Derecha', up: 'Arriba', down: 'Abajo' }),
+        when: (values) => values.effect === 'slide',
+    },
+];
+const FLAG_KEY: Field = { key: 'key', label: 'Dato', kind: 'name', help: 'Un nombre para recordarlo, sin espacios: miki_confio.' };
+const FLAG_VALUE: Field = { key: 'value', label: 'Valor', kind: 'name', help: 'true (sí), false (no), un número o una palabra.' };
+const OPERATOR: Field = { key: 'op', label: 'Comparación', kind: 'choice', options: choice(OPERATORS) };
+const ITEM: Field = { key: 'item', label: 'Objeto', kind: 'name', help: 'El mismo nombre que pide el acertijo: llave_maestra.' };
+
+// ─── Piezas de los resúmenes ──────────────────────────────────────────────────
+
+const join = (...parts: (string | false | undefined)[]) => parts.filter(Boolean).join(' · ');
+const place = (slot = '') => (SLOTS as Record<string, string>)[slot]?.toLowerCase() ?? `${Math.round(Number(slot) * 100)} %`;
+const time  = (value?: string) => value && value.replace(/ms$/, ' ms').replace(/(\d)s$/, '$1 s').replace('.', ',');
+const EFFECT_NAMES: Record<string, string> = {
+    fade: 'fundido', dissolve: 'fundido', slide: 'desliza', zoom: 'zoom', silhouette: 'sombra', none: 'sin animación',
+};
+const effect = (v: Values) => v.effect && [EFFECT_NAMES[v.effect] ?? v.effect, v.side && SIDES[v.side as keyof typeof SIDES]].filter(Boolean).join(' ');
+const tail   = (v: Values) => join(time(v.time), v.nowait && 'sin esperar');
+const flagText = (value = '') => (value === 'true' ? 'sí' : value === 'false' ? 'no' : value);
+
+// ─── Catálogo ─────────────────────────────────────────────────────────────────
+
+export const COMMANDS: Command[] = [
+    // ── Texto ──
+    {
+        id: 'dialogue', type: 'DIALOGUE', group: 'text', label: 'Diálogo', help: 'Un personaje habla.',
+        fields: [
+            { ...ACTOR, label: 'Quién habla' }, POSE,
+            { key: 'vo', label: 'Voz', kind: 'name', optional: true, help: 'Número de la grabación: 001 busca VAL_001.mp3.' },
+        ],
+        initial: { actor: '', pose: '', text: '' },
+        summary: (v, names) => names.actor(v.actor!),
+    },
+    {
+        id: 'narrate', type: 'NARRATE', group: 'text', label: 'Narración', help: 'Texto sin personaje, en el centro.',
+        fields: [], initial: { text: '' }, summary: () => 'Narración',
+    },
+
+    // ── Personajes ──
+    {
+        id: 'show', type: 'SPRITE_SHOW', group: 'actor', label: 'Entra personaje',
+        help: 'Aparece en escena. Si ya estaba, se desplaza y cambia de pose.',
+        fields: [ACTOR, POSE, { key: 'slot', label: 'Dónde', kind: 'position' }, ...entranceFields(false), duration(TIMING.enter), NOWAIT],
+        initial: { actor: '', pose: '', slot: 'center' },
+        summary: (v, names) => join(`Entra ${names.actor(v.actor!)} (${v.pose})`, place(v.slot), effect(v), tail(v)),
+    },
+    {
+        id: 'hide', type: 'SPRITE_HIDE', group: 'actor', label: 'Sale personaje', help: 'Se va de la escena.',
+        fields: [ACTOR, ...entranceFields(true), duration(TIMING.exit), NOWAIT],
+        initial: { actor: '' },
+        summary: (v, names) => join(`Sale ${names.actor(v.actor!)}`, effect(v), tail(v)),
+    },
+    {
+        id: 'move', type: 'SPRITE_MOVE', group: 'actor', label: 'Mover personaje',
+        help: 'Cambia de sitio, de tamaño o se da la vuelta.',
+        fields: [
+            ACTOR,
+            { key: 'slot', label: 'Hasta', kind: 'position', optional: true, placeholder: 'Donde está' },
+            { key: 'scale', label: 'Tamaño', kind: 'number', optional: true, placeholder: 'Sin cambio', min: 0.3, max: 3, step: 0.05, help: '1 es el normal; 1,2 lo acerca.' },
+            { key: 'flip', label: 'Darse la vuelta', kind: 'toggle', optional: true },
+            { key: 'order', label: 'Profundidad', kind: 'choice', optional: true, placeholder: 'Sin cambio', options: choice({ front: 'Delante de los demás', back: 'Detrás de los demás' }) },
+            duration(TIMING.move), EASE, NOWAIT,
+        ],
+        initial: { actor: '', slot: 'center' },
+        summary: (v, names) => join(`Se mueve ${names.actor(v.actor!)}`, v.slot && place(v.slot), v.scale && `tamaño ${v.scale.replace('.', ',')}`,
+            v.flip && 'se da la vuelta', v.order && (v.order === 'front' ? 'delante' : 'detrás'), tail(v)),
+    },
+    {
+        id: 'pawn', type: 'PAWN_LOAD', group: 'actor', label: 'Reparto', hidden: true,
+        help: 'Personajes de la escena. El editor lo mantiene al día.',
+        fields: [{ key: 'names', label: 'Personajes', kind: 'line' }], initial: { names: '' },
+        summary: (v, names) => `Reparto: ${v.names!.split(',').map((id) => names.actor(id.trim())).join(', ')}`,
+    },
+
+    // ── Escena ──
+    {
+        id: 'background', type: 'BG_CHANGE', group: 'scene', label: 'Fondo', help: 'Cambia el lugar.',
+        fields: [
+            { key: 'target', label: 'Fondo', kind: 'background' },
+            { key: 'effect', label: 'Transición', kind: 'choice', optional: true, placeholder: 'Fundido', options: choice({ none: 'De golpe' }) },
+            { ...duration(TIMING.background), when: (values) => values.effect !== 'none' }, NOWAIT,
+        ],
+        initial: { target: '' },
+        summary: (v) => join(`Fondo: ${v.target}`, effect(v), tail(v)),
+    },
+    {
+        id: 'wait', type: 'WAIT', group: 'scene', label: 'Pausa', help: 'Un silencio, sin cuadro de texto.',
+        fields: [{ key: 'duration', label: 'Duración', kind: 'duration' }], initial: { duration: '1s' },
+        summary: (v) => `Pausa · ${time(v.duration)}`,
+    },
+    {
+        id: 'flash', type: 'FX_FLASH', group: 'scene', label: 'Destello', help: 'La pantalla se llena de color un instante.',
+        fields: [{ key: 'color', label: 'Color', kind: 'choice', options: choice({ white: 'Blanco', black: 'Negro' }) }, { key: 'duration', label: 'Duración', kind: 'duration' }],
+        initial: { color: 'white', duration: '0.5s' },
+        summary: (v) => join(`Destello ${COLORS[v.color as keyof typeof COLORS]}`, time(v.duration)),
+    },
+    {
+        id: 'vignette', type: 'FX_VIGNETTE', group: 'scene', label: 'Bordes oscuros', help: 'Oscurece los bordes para dar tensión.',
+        fields: [{ key: 'state', label: 'Estado', kind: 'choice', options: choice({ on: 'Poner', off: 'Quitar' }) }],
+        initial: { state: 'on' },
+        summary: (v) => (v.state === 'on' ? 'Bordes oscuros' : 'Quita los bordes oscuros'),
+    },
+    {
+        id: 'cg', type: 'UNLOCK', group: 'scene', label: 'Desbloquear ilustración', help: 'La añade a la galería del jugador.',
+        fields: [
+            { key: 'cgId', label: 'Ilustración', kind: 'name', help: 'Nombre del archivo en assets/cg, sin extensión.' },
+            { key: 'title', label: 'Título en la galería', kind: 'line', optional: true },
+        ],
+        initial: { cgId: 'cg_01' }, summary: (v) => `Desbloquea la ilustración ${v.title || v.cgId}`,
+    },
+
+    // ── Cámara ──
+    {
+        id: 'zoom', type: 'CAMERA_ZOOM', group: 'camera', label: 'Zoom', help: 'Acerca o aleja la cámara.',
+        fields: [
+            { key: 'zoom', label: 'Acercamiento', kind: 'number', min: 1, max: 4, step: 0.05, help: '1 es el plano general. Más, se acerca.' },
+            { key: 'target', label: 'Hacia', kind: 'target', optional: true, placeholder: 'Donde ya mira' },
+            duration(TIMING.camera), EASE, NOWAIT,
+        ],
+        initial: { zoom: '1.3', target: 'center' },
+        summary: (v, names) => join(`Zoom ${v.zoom!.replace('.', ',')}`,
+            v.target && `a ${v.target in SLOT_X || !Number.isNaN(Number(v.target)) ? place(v.target) : names.actor(v.target)}`, tail(v)),
+    },
+    {
+        id: 'pan', type: 'CAMERA_PAN', group: 'camera', label: 'Desplazar cámara',
+        help: 'Mira a otro punto. Solo se nota si antes hay zoom.',
+        fields: [
+            { key: 'x', label: 'Horizontal', kind: 'number', min: 0, max: 1, step: 0.05, help: '0 es la izquierda, 1 la derecha.' },
+            { key: 'y', label: 'Vertical', kind: 'number', min: 0, max: 1, step: 0.05, help: '0 es arriba, 1 abajo.' },
+            duration(TIMING.camera), EASE, NOWAIT,
+        ],
+        initial: { x: '0.3', y: '0.5' },
+        summary: (v) => join(`La cámara mira a ${place(v.x)}, ${place(v.y)}`, tail(v)),
+    },
+    {
+        id: 'roll', type: 'CAMERA_ROLL', group: 'camera', label: 'Inclinar cámara', help: 'Ladea la imagen (roll).',
+        fields: [{ key: 'degrees', label: 'Grados', kind: 'number', min: -45, max: 45, step: 1, help: 'Negativo, hacia el otro lado. 0 la endereza.' }, duration(TIMING.camera), EASE, NOWAIT],
+        initial: { degrees: '4' }, summary: (v) => join(`Inclina la cámara ${v.degrees}°`, tail(v)),
+    },
+    {
+        id: 'shake', type: 'CAMERA_SHAKE', group: 'camera', label: 'Temblor', help: 'Sacude la imagen.',
+        fields: [
+            { key: 'time', label: 'Duración', kind: 'duration' },
+            { key: 'intensity', label: 'Fuerza', kind: 'number', optional: true, placeholder: 'Media (0,5)', min: 0, max: 1, step: 0.1 }, NOWAIT,
+        ],
+        initial: { time: '0.4s' }, summary: (v) => join('Temblor', v.intensity && `fuerza ${v.intensity.replace('.', ',')}`, tail(v)),
+    },
+    {
+        id: 'reset', type: 'CAMERA_RESET', group: 'camera', label: 'Restaurar cámara', help: 'Vuelve al plano general.',
+        fields: [duration(TIMING.camera), EASE, NOWAIT], initial: {}, summary: (v) => join('Restaura la cámara', tail(v)),
+    },
+
+    // ── Sonido ──
+    {
+        id: 'music', type: 'AUDIO', group: 'audio', label: 'Música', help: 'Suena en bucle hasta que cambie.',
+        fields: [
+            { key: 'param', label: 'Pista', kind: 'music' },
+            { key: 'vol', label: 'Volumen', kind: 'number', optional: true, placeholder: 'Normal (0,5)', min: 0, max: 1, step: 0.05 },
+        ],
+        initial: { audioType: 'bgm', action: 'play', param: '' }, summary: (v) => join(`Música: ${v.param}`, v.vol && `volumen ${v.vol.replace('.', ',')}`),
+    },
+    {
+        id: 'sound', type: 'AUDIO', group: 'audio', label: 'Sonido', help: 'Suena una vez.',
+        fields: [
+            { key: 'param', label: 'Sonido', kind: 'sound' },
+            { key: 'vol', label: 'Volumen', kind: 'number', optional: true, placeholder: 'Normal (0,8)', min: 0, max: 1, step: 0.05 },
+        ],
+        initial: { audioType: 'se', action: 'play', param: '' }, summary: (v) => join(`Sonido: ${v.param}`, v.vol && `volumen ${v.vol.replace('.', ',')}`),
+    },
+
+    // ── Acertijo ──
+    {
+        id: 'puzzle', type: 'PUZZLE', group: 'puzzle', label: 'Acertijo', help: 'Abre un acertijo y espera a que se resuelva.',
+        fields: [
+            { key: 'puzzleId', label: 'Acertijo', kind: 'puzzle' },
+            { key: 'passText', label: 'Si acierta, se narra', kind: 'text' },
+            { key: 'failText', label: 'Si falla, se narra', kind: 'text' },
+        ],
+        initial: { puzzleId: '', passText: 'Lo ha resuelto.', failText: 'No era eso.' },
+        summary: (v, names) => `Acertijo ${v.puzzleId}: ${names.puzzle(v.puzzleId!)}`,
+    },
+
+    // ── Historia ──
+    {
+        id: 'if-flag', type: 'IF_FLAG', group: 'logic', label: 'Si… (dato)', help: 'Muestra una parte solo si un dato lo cumple.',
+        fields: [FLAG_KEY, OPERATOR, FLAG_VALUE], initial: { key: 'nombre', op: '==', value: 'true' }, closing: ['ELSE', 'ENDIF'],
+        summary: (v) => `Si ${v.key} ${OPERATORS[v.op as keyof typeof OPERATORS]} ${flagText(v.value)}`,
+    },
+    {
+        id: 'if-item', type: 'IF_INVENTORY', group: 'logic', label: 'Si tiene un objeto', help: 'Muestra una parte solo si lleva el objeto.',
+        fields: [ITEM], initial: { item: 'objeto' }, closing: ['ELSE', 'ENDIF'], summary: (v) => `Si lleva ${v.item}`,
+    },
+    {
+        id: 'if-score', type: 'IF_SCORE', group: 'logic', label: 'Si tiene puntos', help: 'Según los puntos de los acertijos.',
+        fields: [OPERATOR, { key: 'value', label: 'Puntos', kind: 'number', step: 1 }],
+        initial: { op: '>=', value: '50' }, closing: ['ELSE', 'ENDIF'],
+        summary: (v) => `Si el puntaje ${OPERATORS[v.op as keyof typeof OPERATORS]} ${v.value}`,
+    },
+    { id: 'else', type: 'ELSE', group: 'logic', label: 'Si no', help: 'Lo que ocurre cuando no se cumple.', fields: [], initial: {}, summary: () => 'Si no', hidden: true },
+    { id: 'endif', type: 'ENDIF', group: 'logic', label: 'Fin de la condición', help: 'A partir de aquí ocurre siempre.', fields: [], initial: {}, summary: () => 'Fin de la condición', hidden: true },
+    {
+        id: 'parallel', type: 'PARALLEL', group: 'logic', label: 'A la vez', help: 'Lo de dentro empieza junto. Admite personajes, fondo, cámara, efectos y sonido.',
+        fields: [], initial: {}, closing: ['END'], summary: () => 'A la vez',
+    },
+    { id: 'end', type: 'END', group: 'logic', label: 'Fin de «a la vez»', help: 'La historia sigue cuando todo termina.', fields: [], initial: {}, summary: () => 'Fin de «a la vez»', hidden: true },
+    {
+        id: 'flag', type: 'SET_FLAG', group: 'logic', label: 'Recordar un dato', help: 'Guarda algo que pasó, para usarlo después en una condición.',
+        fields: [FLAG_KEY, FLAG_VALUE], initial: { key: 'nombre', value: 'true' }, summary: (v) => `Recuerda: ${v.key} = ${flagText(v.value)}`,
+    },
+    {
+        id: 'item-add', type: 'INVENTORY_ADD', group: 'logic', label: 'Dar objeto', help: 'Lo añade al inventario.',
+        fields: [ITEM], initial: { item: 'objeto' }, summary: (v) => `Consigue ${v.item}`,
+    },
+    {
+        id: 'item-remove', type: 'INVENTORY_REMOVE', group: 'logic', label: 'Quitar objeto', help: 'Lo saca del inventario.',
+        fields: [ITEM], initial: { item: 'objeto' }, summary: (v) => `Pierde ${v.item}`,
+    },
+    {
+        id: 'goto', type: 'GOTO', group: 'logic', label: 'Ir a otra escena', help: 'Continúa la historia en otro archivo.',
+        fields: [
+            { key: 'target', label: 'Escena', kind: 'scene' },
+            { key: 'fadeColor', label: 'Transición', kind: 'choice', optional: true, placeholder: 'Ninguna: sigue en el mismo lugar', options: choice({ black: 'Fundido a negro', white: 'Fundido a blanco' }) },
+        ],
+        initial: { target: '', fadeColor: 'black' },
+        summary: (v, names) => join(`Ir a ${names.scene(v.target!)}`, v.fadeColor && `fundido a ${COLORS[v.fadeColor as keyof typeof COLORS]}`),
+    },
+
+    { id: 'note', type: 'COMMENT', group: 'note', label: 'Nota', help: 'Un apunte para ti. El jugador no lo ve.', fields: [], initial: { text: '' }, summary: () => 'Nota' },
+];
+
+/** El comando del catálogo que corresponde a una instrucción; null si no se reconoce. */
+export function commandFor(instruction: Statement['instruction']): Command | null {
+    const { type } = instruction;
+    if (type === 'AUDIO') return COMMANDS.find(({ id }) => id === (instruction.audioType === 'bgm' ? 'music' : 'sound'))!;
+    // `fx shake` es la forma antigua de `camera shake`.
+    if (type === 'FX_SHAKE') return COMMANDS.find(({ id }) => id === 'shake')!;
+    return COMMANDS.find((command) => command.type === type) ?? null;
+}
+
+/** El texto de un comando nuevo. Los bloques llegan cerrados y con sitio para escribir. */
+export function newCommandText(command: Command, values: Values, indent = ''): string {
+    const lines = [indent + formatInstruction(command.type, values)];
+    for (const type of command.closing ?? []) lines.push(indent + INDENT, indent + formatInstruction(type, {}));
+    return lines.join('\n');
+}

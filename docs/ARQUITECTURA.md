@@ -6,7 +6,10 @@
 
 ```
 main.js
-├── Renderer          → PixiJS v8 (canvas) + DOM overlays + WAAPI
+├── Renderer          → lo que se ve en la escena
+│   ├── Director      → reproduce, completa y cancela todas las animaciones
+│   ├── Stage         → Pixi: cámara → (fondo, personajes)
+│   └── Typewriter    → texto carácter a carácter
 ├── AudioManager      → 3 canales Howler.js + ducking
 ├── Parser            → Table-Driven, produce array de instrucciones
 ├── State             → flags, inventory, audioSettings, highWaterMark
@@ -17,11 +20,14 @@ main.js
 │   └── engine.sceneLoader    = callback → SceneManager
 ├── InstructionExecutor → gestiona CÓMO ejecutar cada instrucción
 │   └── #evaluateCondition() privado para if/else
-├── PuzzleSystem      → 3 tipos, Promise-based, DOM overlay
+├── NOVEL (novel.ts)  → datos de la novela: título, primera escena, acompañante de acertijos
+├── PuzzleSystem      → reglas: respuesta, intentos, puntos. Dibuja a través de PuzzleView
 ├── SceneManager      → fetch .dan + caché de instrucciones parseadas
-└── MenuSystem        → menú principal · pausa · slots · backlog · galería
-    ├── deps: engine, saveManager, sceneManager, audio
-    └── paneles: SlotPanel, AudioPanel, BacklogPanel, GalleryPanel, ModalPanel
+└── App               → flujo entre pantallas · teclado · guardar y cargar
+    ├── ScreenManager → pila de pantallas, solo la superior visible
+    ├── PuzzleFlow    → implementa PuzzleView con las pantallas puzzle y verdict
+    ├── pantallas: title, game, puzzle, verdict, pause, slots, settings, backlog, gallery
+    └── componentes: Modal, Toast, Loading
 ```
 
 ---
@@ -41,9 +47,9 @@ Engine (Dramaturge)
 
 InstructionExecutor
   — Sabe CÓMO ejecutar cada instrucción
-  — Gestiona: personajes cargados, slots ocupados, backlog
+  — Gestiona: personajes cargados, visualState, backlog
   — Contiene: #handlers, un handler por tipo de instrucción (exhaustivo por tipos)
-  — NO sabe cuándo avanzar — llama hooks.advance(), o devuelve { jump } en saltos
+  — NO sabe cuándo avanzar — cada handler devuelve 'next', 'wait' o { jump }
 ```
 
 La comunicación entre ambos es exclusivamente a través de `EngineHooks`, una
@@ -58,9 +64,8 @@ usan Engine e InstructionExecutor.
     getSkipMode:       () => this.skipMode,
     getPuzzleResolver: () => this.puzzleResolver,
     getSceneLoader:    () => this.sceneLoader,
-    advance:           () => this.#advance(),      // ejecutar instrucción siguiente
     setBlocked:        (b) => { this.isBlocked = b; },
-    onTextComplete:    () => this.#onTextLineComplete(),
+    onTextComplete:    (text) => this.#onTextLineComplete(text),
 }
 ```
 
@@ -76,8 +81,8 @@ si falta en uno de los dos, no compila.
 ## Flujo de ejecución normal
 
 ```
-MenuSystem.init()
-  └─ carga slots desde Dexie en paralelo
+App.start()
+  └─ muestra la portada; «Continuar» solo aparece si hay partidas
 
 [Usuario clic "Nueva Partida"]
   └─ engine.reset()             ← limpia state, executor, backlog
@@ -87,16 +92,16 @@ MenuSystem.init()
        └─ engine.loadScript(instrucciones)
        └─ engine.next()
 
-[engine.next() — InputGate → re-entrancy guard → #advance()]
-  └─ instruction = instructions[currentIndex++]
-  └─ renderer.activateInstantMode() si skip activo y texto ya visto
-  └─ executor.dispatch(instruction)       ← #handlers[instruction.type]
-       ├─ instrucción no-bloqueante → hooks.advance()   ← encadena
-       ├─ instrucción bloqueante    → hooks.setBlocked(true) → espera
-       └─ salto condicional         → return { jump: index }
-
-[hooks.advance() o salto aplicado por Engine]
-  └─ engine.#advance() — ciclo vuelve al inicio
+[engine.next()]
+  ├─ hay instrucciones ejecutándose → renderer.finishAnimations() (el clic las completa)
+  ├─ se está escribiendo un texto   → renderer.skipTypewriter()
+  └─ si no → #advance(): repite hasta que un handler devuelva 'wait'
+       └─ instruction = instructions[currentIndex++]
+       └─ renderer.activateInstantMode() si skip activo y texto ya visto
+       └─ await executor.dispatch(instruction)   ← espera también a su animación
+            ├─ 'next'   → la siguiente
+            ├─ 'wait'   → para; el avance llega con el clic
+            └─ { jump } → currentIndex = jump
 
 [Texto termina — hooks.onTextComplete()]
   └─ engine.#onTextLineComplete()
@@ -108,51 +113,35 @@ MenuSystem.init()
 
 ---
 
-## Regla de bloqueo del engine
+## Qué espera el engine
 
-| Instrucción | Bloquea | Se desbloquea con |
-|---|---|---|
-| `DIALOGUE` | ✅ | Clic del usuario |
-| `NARRATE` | ✅ | Clic del usuario |
-| `WAIT` | ✅ | Timeout automático (omitido en skip) |
-| `PUZZLE` | ✅ | Resolución + clic |
-| `FX_SHAKE` | ✅ | Ticker — fin de animación |
-| `FX_FLASH` | ✅ | WAAPI — fin de animación |
-| `FX_VIGNETTE` | ❌ | No bloquea |
-| Todos los demás | ❌ | hooks.advance() automático |
+| Instrucción | Espera a |
+|---|---|
+| `DIALOGUE`, `NARRATE` | El clic del jugador |
+| `PUZZLE` | La resolución y después un clic |
+| `show`, `hide`, `move`, `bg.set`, `camera`, `fx shake`, `fx flash` | El final de su animación, salvo con `nowait` |
+| `PARALLEL` | El final de todas las que contiene |
+| `WAIT` | Su duración (se omite en skip) |
+| Las demás | Nada |
 
----
+`#isAdvancing` es true mientras se ejecutan instrucciones: un clic entonces completa
+las animaciones en marcha en vez de avanzar dos veces.
 
-## Re-entrancy guard
-
-`next()` público tiene un guard `#isAdvancing` que descarta llamadas
-mientras el engine está procesando. Esto previene que dos clics rápidos
-dupliquen el avance.
-
-Los métodos internos siempre usan `#advance()` o `hooks.advance()`,
-nunca `next()` — esto es válido tanto para Engine como para InstructionExecutor.
-
-El InputGate en `main.js` añade un cooldown de 60ms adicional.
+**Salir a mitad.** `reset()` cambia `#run` (Engine) y `#epoch` (Executor y Renderer).
+Quien esperaba una animación o una carga lo comprueba al volver y, si cambió, no toca
+nada. Cualquier `await` nuevo seguido de un cambio de estado necesita esa comprobación.
 
 ---
 
 ## InstructionExecutor — dispatch
 
 `dispatch(instruction)` busca el handler de `instruction.type` en `#handlers`,
-un objeto con un handler por tipo de instrucción. Leer `#handlers` = saber todas
-las instrucciones que existen.
+tipado con `InstructionHandlers`: si un tipo de la unión `Instruction` no tiene
+handler, el typecheck falla. Lo mismo si un handler no devuelve qué hacer después.
 
-`#handlers` está tipado con `InstructionHandlers` (de `parser/Instruction.ts`):
-cada handler recibe la instrucción concreta de su tipo, y si un tipo de la unión
-`Instruction` no tiene handler, el typecheck falla.
-
-Cada handler termina de una de estas formas, sin excepciones:
-- `await this.#hooks.advance()` — ejecutar la instrucción siguiente
-- `this.#hooks.setBlocked(true)` — instrucción bloqueante; el avance llega con el clic
-- `return { jump: index }` — salto condicional; Engine lo aplica
-
-Si un handler no hace ninguna, el engine se cuelga silenciosamente.
-Es el bug más probable al añadir una instrucción nueva.
+Las acciones de escena pasan por `#perform`: retira el cuadro de texto, llama a
+`#start` y espera. `#start` actualiza `visualState` **antes** de animar, para que una
+partida guardada a mitad ya tenga el resultado.
 
 ---
 
@@ -177,24 +166,58 @@ indirectamente, desde los tests de integración.
 de la instrucción, y TypeScript comprueba que coincidan con su interfaz en
 `Instruction.ts`. `parse()` nunca se modifica — solo se añaden reglas.
 
-El parser hace dos pases:
+El parser hace tres pases:
 1. **Match** — recorre líneas y aplica `PARSE_RULES`, produciendo `MatchedInstruction[]`
-2. **resolveBlocks** — convierte `IF/ELSE/ENDIF` en `COND_JUMP` y `JUMP` con índices absolutos
+2. **Group** — pliega cada `parallel … end` en una instrucción con hijas
+3. **Resolve** — convierte `IF/ELSE/ENDIF` en `COND_JUMP` y `JUMP` con índices absolutos
 
 El resultado final es `Instruction[]`: una unión discriminada por `type`.
 
-Para añadir una instrucción nueva al lenguaje siempre son exactamente cuatro archivos
-(ejemplo completo en `CONTRIBUTING.md`):
+Los pasos para añadir una instrucción están en `CONTRIBUTING.md`.
 
-```
-Instruction.ts         ← interfaz + añadirla a la unión
-Grammar.ts             ← regex con named groups (?<nombre>)
-Parser.ts              ← rule('NUEVA', KDN_GRAMMAR.NUEVA, g => ({ … }))
-InstructionExecutor.ts ← handler en #handlers (si falta, no compila)
-```
+`outline(source)` devuelve lo mismo sin compilar: cada instrucción y nota con su lugar
+exacto en el archivo y el de cada campo. Es lo que edita el editor.
 
 El orden en `PARSE_RULES` importa. `INVENTORY_ADD` y `INVENTORY_REMOVE`
 van antes que `SET_FLAG` porque ambas empiezan con `set`.
+
+---
+
+## Editor — el `.dan` es la única fuente
+
+```
+teclado, botones, ficha
+  └─ dev/editor/editing.ts      funciones puras: (texto, instrucciones, cursor) → cambio
+       └─ src/core/lang/        commands.ts (qué hay) · format.ts (cómo se escribe)
+  └─ dev/editor/document.ts     CodeMirror: aplica el cambio y dibuja etiquetas encima
+  └─ dev/editor/files.ts        → /__taller (dev/server/projectFiles.js) → public/scripts/
+```
+
+- El documento de CodeMirror es siempre el texto del `.dan`. El modo Escritura solo oculta
+  y decora; cambiar de modo no convierte nada, y las líneas no tocadas quedan intactas.
+- Todo cambio pasa por `adaptEdit`, que impide romper la sintaxis oculta (comillas, unir líneas).
+- `/__taller` existe solo en `npm run dev`. Acepta `.dan` dentro de `public/scripts/`, rechaza
+  otros orígenes y no pisa un archivo que cambió desde que se abrió.
+
+---
+
+## Acertijos — un archivo por acertijo
+
+```
+public/puzzles/<ID>.json
+  └─ src/modules/puzzle/load.ts       lee y valida al abrirlo
+       └─ PuzzleSystem                pregunta → resolución → reintento; pistas y puntos
+            └─ PuzzleFlow             pantallas puzzle (pieces.ts, answers.ts) y verdict
+```
+
+- `src/modules/puzzle/` es puro: `types`, `catalog` (qué piezas y respuestas hay y sus campos),
+  `ciphers`, `answers` (si es correcta) y `validate`. Lo usan el juego, el editor y los tests.
+- El editor (`dev/puzzles.ts`, `dev/puzzles/`) dibuja sus fichas a partir de `catalog.ts`. Su vista
+  previa es un iframe con las pantallas reales; recibe el acertijo por `postMessage`.
+- Las pistas abiertas van en el save (`hintsOpened`). Un acertijo que falta o está mal avisa y no
+  bloquea la historia.
+
+Cómo crear uno y cómo añadir un tipo: [`ACERTIJOS.md`](ACERTIJOS.md).
 
 ---
 
@@ -220,52 +243,19 @@ SaveManager. El resto del proyecto no se entera.
 
 ## Renderer — Sistema de animaciones
 
-**Regla de tres casos, sin excepciones:**
+Todas las animaciones de la escena las reproduce `Director` (`src/modules/stage/`),
+también las del DOM. Nada de transiciones CSS, `element.animate()` ni `setTimeout`
+dentro de la escena: un clic no podría completarlas ni salir de ella detenerlas.
+(El resto de pantallas sí usa CSS.)
 
-```
-¿Objeto PixiJS? (sprite, fondo, stage, Container)
-  → app.ticker.add(tick)
-
-¿Elemento DOM con transición de opacidad/posición?
-  → element.animate([keyframes], options).finished   [WAAPI]
-
-¿Texto carácter a carácter?
-  → requestAnimationFrame
-```
-
-Esta regla define dónde va cada efecto nuevo. No hay un cuarto caso.
-
-**Curvas de easing centralizadas** — objeto `EASING` al inicio del archivo:
-
-```js
-const EASING = Object.freeze({
-    linear:    'linear',
-    easeIn:    'cubic-bezier(0.4, 0, 1, 1)',
-    easeOut:   'cubic-bezier(0, 0, 0.2, 1)',
-    easeInOut: 'cubic-bezier(0.4, 0, 0.2, 1)',
-    snap:      'cubic-bezier(0.4, 0, 0.6, 1)',
-});
-```
-
-Cambiar una curva aquí afecta a todos los efectos que la usan de forma
-coherente. La función `applyEase(t, nombre)` proporciona los equivalentes
-matemáticos para animaciones Ticker.
-
-**Overlays DOM** — todos creados en `init()`, nunca en el primer uso:
-
-```
-#advanceIndicator   → indicador ▼ en el textbox
-#flashOverlay       → reutilizado en cada fxFlash()
-#vignetteOverlay    → reutilizado en cada fxVignette()
-```
-
-**API pública hacia Engine** — tres métodos que formalizan el contrato:
-
-```js
-renderer.activateInstantMode()   // Engine llama antes de texto en skip
-renderer.isSkipLocked            // Engine consulta para proteger avance
-renderer.applyNarrationMode(on)  // Engine llama al restaurar desde save
-```
+- **Una animación por objeto y canal** (`tweens.ts`): empezar otra continúa desde donde iba la anterior.
+- **Ritmo** en `stage/presets.ts`: duraciones por defecto, curvas y brillo en narración.
+- **Entradas y salidas** en `stage/effects.ts`. Un efecto nuevo es un caso ahí.
+- **Cámara** en `stage/camera.ts`: el encuadre se corrige para no enseñar nunca los bordes.
+- **Posiciones en fracciones de pantalla**; `Stage` las pasa a píxeles al pintar.
+- Los métodos que animan se resuelven cuando la animación **empieza** y devuelven
+  `{ finished }`. Así `nowait` sigue sin esperar, pero con la imagen ya cargada.
+- **Telón** entre escenas: `coverScreen()` cubre, y lo primero que muestre la escena nueva lo descubre.
 
 ---
 
@@ -276,7 +266,7 @@ renderer.applyNarrationMode(on)  // Engine llama al restaurar desde save
     slotId:        'autosave',
     savedAt:       1234567890,
     currentFile:   'cap01/scene_01',     // sin extensión .dan
-    currentIndex:  4,
+    currentIndex:  4,                    // la frase en pantalla al guardar: se vuelve a mostrar
     highWaterMark: 12,                   // controla hasta dónde llega el skip
     flags:         { conoce_aldric: true },
     inventory:     ['llave_maestra'],
@@ -310,63 +300,65 @@ Continuar desde save
 
 ---
 
-## MenuSystem — State machine
+## App y pantallas
 
 ```
-MAIN_MENU
-  ├─ Nueva Partida   → engine.reset() → SceneManager.start() → IN_GAME
-  ├─ Cargar          → SlotPanel(load) → IN_GAME
-  └─ Galería         → GalleryPanel → MAIN_MENU
+title
+  ├─ Continuar       → última partida guardada → game
+  ├─ Nueva partida   → game (pide confirmación si hay autoguardado)
+  ├─ Cargar partida  → slots(load) → game
+  └─ Galería · Ajustes → se apilan encima; Volver o Escape regresan
 
-IN_GAME
-  ├─ ESC / btn-pause → engine.stopAllReadingModes() → PAUSED
-  ├─ btn-save        → SlotPanel(save) → IN_GAME
-  ├─ btn-auto        → engine.toggleAutoMode()
-  ├─ btn-skip        → engine.triggerSkipMode() → para en highWaterMark
-  ├─ btn-backlog     → BacklogPanel → IN_GAME
-  └─ btn-exit        → autosave → MAIN_MENU
+game
+  ├─ Pausa / Escape  → pause
+  ├─ Guardar         → slots(save)
+  ├─ Historial / L   → backlog
+  ├─ Auto · Saltar   → modos de lectura del Engine
+  ├─ puzzle P01      → puzzle ⇄ verdict (reintentos) → game
+  └─ fin del guion   → engine.onScriptEnd → pregunta si volver a la portada
 
-PAUSED
-  ├─ Continuar       → audio.pauseUnduck() → IN_GAME
-  ├─ Guardar         → SlotPanel(save) → PAUSED
-  ├─ Cargar          → SlotPanel(load) → IN_GAME
-  ├─ Audio           → AudioPanel → PAUSED
-  └─ Menú principal  → ModalPanel confirmación → MAIN_MENU
+pause
+  ├─ Continuar       → game
+  ├─ Guardar · Cargar · Historial · Ajustes → se apilan encima
+  └─ Volver al inicio → autoguardado → title
 ```
 
-Los paneles (`SlotPanel`, `AudioPanel`, `BacklogPanel`, `GalleryPanel`,
-`ModalPanel`) son autónomos: tienen `open()`, `hide()` y `get isOpen()`.
-`MenuSystem` los orquesta sin query al DOM.
+`ScreenManager` mantiene una pila: solo la pantalla superior es visible y las
+demás quedan `inert`. Las pantallas no se conocen entre sí; reciben callbacks y
+`App` decide a dónde ir. El CSS de cada una empieza por `.screen--<nombre>`.
 
-Cambios de volumen van a través de `engine.updateAudioVolume(channel, vol)`,
-no por mutación directa de `state.audioSettings`.
+`puzzle` y `verdict` se insertan justo encima de `game` (`ScreenManager.insert`),
+nunca encima de la pausa: si el jugador la tiene abierta, sigue delante.
+
+`ReadProgress` guarda en `localStorage` hasta dónde se leyó cada escena, para que
+Saltar funcione en partidas nuevas. Es provisional hasta DRM-091.
 
 ---
 
 ## Configuración de slots
 
 `src/config/slots.js` es la fuente única de verdad para los IDs y
-nombres de los slots de guardado. `SlotPanel` y `MenuSystem` importan
+nombres de los slots de guardado. `App` y `SlotsScreen` importan
 `SLOT_CONFIG` desde ahí. Añadir un slot nuevo es una sola edición.
 
 ---
 
 ## Capas z-index
 
+Dentro de la pantalla de juego. Las demás pantallas no compiten por z-index:
+`ScreenManager` oculta las que no están arriba de la pila.
+
 | z-index | Elemento | Descripción |
 |---|---|---|
-| 5 | PixiJS canvas | bg layer + sprite layer |
+| 5 | PixiJS canvas | Fondo y sprites |
 | 15 | `#fx-vignette-overlay` | Viñeta de bordes |
-| 20 | `#fx-flash-overlay` | Flash de color |
-| 25 | `#scene-transition` | Fundido entre escenas |
-| 30 | `#click-zone` | Textbox + área de avance |
-| 40 | `#puzzle-overlay` | UI de puzzles |
-| 50 | `#hud` | Botones en juego |
-| 60 | `#pause-menu` | Menú de pausa |
-| 100 | `#main-menu` | Menú principal / splash |
-| 150 | `.dm-backlog` | Historial de diálogos |
-| 200 | `#dm-gallery` | Panel de galería |
-| 210 | `.dm-gallery__lightbox` | Lightbox de CG |
+| 20 | `#fx-flash-overlay` | Destello de color |
+| 30 | `#click-zone` | Cuadro de texto + área de avance |
+| 35 | `#scene-transition` | Fundido entre escenas |
+| 50 | `.hud` | Botones en juego |
+
+Por encima de todas las pantallas: carga (90), avisos (100) y el `<dialog>` de
+confirmación, que usa la capa superior del navegador.
 
 ---
 
@@ -382,3 +374,5 @@ Regla: nunca modificar una versión ya publicada. Siempre añadir `version(N+1)`
 
 Solo se declaran como índices los campos usados en `.where()` o `.get()`.
 El resto se guarda automáticamente sin declararlos.
+
+La tabla `puzzles` ya no se usa: los acertijos son archivos. Se retirará con DRM-022.

@@ -12,6 +12,15 @@
  *   3. Añadir la entrada en `PARSE_RULES` (Parser.ts)
  *   4. Añadir el handler en `InstructionExecutor.ts`
  */
+const TIME = String.raw`\d+(?:\.\d+)?(?:ms|s)`;
+const NUM  = String.raw`\d*\.?\d+`;
+
+/** Final común de las acciones de escena: `[duración] [curva] [nowait]`. */
+const TIMING = String.raw`(?:\s+(?<time>${TIME})\b)?(?:\s+(?<ease>ease-in-out|ease-in|ease-out|linear)\b)?(?:\s+(?<nowait>nowait)\b)?`;
+
+/** `[efecto [lado]]` de `show` y `hide`. */
+const EFFECT = String.raw`(?:\s+(?<effect>(?!nowait\b|ease-|linear\b)[a-z]\w*)(?:\s+(?<side>left|right|up|down)\b)?)?`;
+
 export const KDN_GRAMMAR = {
 
     // ── Personajes ────────────────────────────────────────────────────────────
@@ -21,12 +30,39 @@ export const KDN_GRAMMAR = {
 
     // show valeria:neutral at center
     // show valeria:neutral at left fade
-    // show miki:neutral at right slide
-    SHOW: /^show\s+(?<actor>\w+):(?<pose>\w+)\s+at\s+(?<slot>\w+)(?:\s+(?<effect>\w+))?/,
+    // show miki:neutral at 0.7 slide right 0.6s nowait
+    SHOW: new RegExp(String.raw`^show\s+(?<actor>\w+):(?<pose>\w+)\s+at\s+(?<slot>${NUM}|\w+)${EFFECT}${TIMING}`),
 
     // hide valeria
-    // hide valeria fade
-    HIDE: /^hide\s+(?<actor>\w+)(?:\s+(?<effect>\w+))?/,
+    // hide valeria slide left 0.5s
+    HIDE: new RegExp(String.raw`^hide\s+(?<actor>\w+)${EFFECT}${TIMING}`),
+
+    // move valeria to center 0.8s ease-in-out
+    // move valeria to 0.4 scale 1.2 0.6s
+    // move valeria flip   |   move valeria front
+    MOVE: new RegExp(String.raw`^move\s+(?<actor>\w+)(?=\s+(?:to|scale|flip|front|back)\b)`
+        + String.raw`(?:\s+to\s+(?<slot>left|center|right|${NUM}))?(?:\s+scale\s+(?<scale>${NUM}))?`
+        + String.raw`(?:\s+(?<flip>flip)\b)?(?:\s+(?<order>front|back)\b)?${TIMING}`),
+
+    // ── Cámara ────────────────────────────────────────────────────────────────
+    // camera zoom 1.3 at valeria 1.2s   (at: personaje, sitio o fracción)
+    CAMERA_ZOOM: new RegExp(String.raw`^camera\s+zoom\s+(?<zoom>${NUM})(?:\s+at\s+(?<target>${NUM}|\w+))?${TIMING}`),
+
+    // camera pan to 0.3 0.5 1s
+    CAMERA_PAN: new RegExp(String.raw`^camera\s+pan\s+to\s+(?<x>${NUM})\s+(?<y>${NUM})${TIMING}`),
+
+    // camera roll 4 0.8s   |   camera roll -3
+    CAMERA_ROLL: new RegExp(String.raw`^camera\s+roll\s+(?<degrees>-?${NUM})${TIMING}`),
+
+    // camera shake 0.4s   |   camera shake 0.4s 0.8 nowait
+    CAMERA_SHAKE: new RegExp(String.raw`^camera\s+shake\s+(?<time>${TIME})(?:\s+(?<intensity>${NUM}))?(?:\s+(?<nowait>nowait)\b)?`),
+
+    // camera reset 0.8s
+    CAMERA_RESET: new RegExp(String.raw`^camera\s+reset\b${TIMING}`),
+
+    // ── Varias acciones a la vez ──────────────────────────────────────────────
+    PARALLEL: /^parallel$/,
+    END:      /^end$/,
 
     // ── Diálogo y narración ───────────────────────────────────────────────────
     // valeria:neutral "Texto del diálogo."
@@ -39,8 +75,9 @@ export const KDN_GRAMMAR = {
     // ── Escena ────────────────────────────────────────────────────────────────
     // bg.set forest
     // bg.set mansion fade 2s
-    // bg.set void fade:500ms
-    BG_COMMAND: /^bg\.set\s+(?<target>\w+)(?:\s+(?<effect>\w+)(?:[:\s](?<time>[\d.]+s?))?)?/,
+    // bg.set void fade:500ms   (sin unidad = segundos)
+    // bg.set mansion fade 2s nowait
+    BG_COMMAND: /^bg\.set\s+(?<target>\w+)(?:\s+(?<effect>(?!nowait\b)[a-z]\w*)(?:[:\s]\s*(?<time>\d+(?:\.\d+)?(?:ms|s)?)(?=\s|$))?)?(?:\s+(?<nowait>nowait)\b)?/,
 
     // ── Audio ─────────────────────────────────────────────────────────────────
     // audio.bgm play[track_01]

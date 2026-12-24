@@ -1,0 +1,124 @@
+// src/modules/PuzzleSystem.ts
+//
+// Reglas de los acertijos: carga el archivo, comprueba la respuesta, cuenta
+// intentos y pistas, y devuelve el resultado al motor. No dibuja nada: eso es de PuzzleView.
+//
+//   ask (pantalla del acertijo) → verdict (pantalla de resolución) → close
+//        ↑______ si falla y quedan intentos ______|
+
+import { Character } from '../core/models/Character.ts';
+import type { DramaturgeDB } from '../core/database/db.ts';
+import type { PuzzleResult } from '../core/EngineHooks.ts';
+import type { GameState } from '../core/State.ts';
+import { isCorrect } from './puzzle/answers.ts';
+import { loadPuzzle } from './puzzle/load.ts';
+import { type PuzzleAnswer, type PuzzleData, type PuzzleHost, scoreWith } from './puzzle/types.ts';
+
+/** Sprites de quien acompaña el acertijo, sin extensión. `null` si no hay imagen. */
+export type HostSprites = Record<keyof PuzzleHost['poses'], string | null>;
+
+export interface Verdict {
+    passed: boolean;
+    /** Puntos ganados; 0 si falló. */
+    score: number;
+    /** Intentos que quedan tras un fallo. */
+    attemptsLeft: number;
+    /** Por qué era esa la respuesta; solo al acertar. */
+    explanation?: string;
+}
+
+/** Lo que la pantalla necesita de la partida. */
+export interface PuzzleSession {
+    inventory: string[];
+    host: HostSprites;
+    hintsOpened: number;
+    onHint: () => void;
+    /** Vuelve tras un fallo: se conserva lo que había en pantalla. */
+    retry: boolean;
+}
+
+export interface PuzzleView {
+    ask(puzzle: PuzzleData, session: PuzzleSession): Promise<PuzzleAnswer>;
+    /** Resuelve true si el jugador quiere volver a intentarlo. */
+    showVerdict(verdict: Verdict, host: HostSprites): Promise<boolean>;
+    /** Vuelve a la escena; resuelve cuando ya es visible. */
+    close(): Promise<void>;
+    /** La partida se descartó: cierra sin resolver. */
+    cancel(): void;
+}
+
+export class PuzzleSystem {
+    readonly #db: DramaturgeDB;
+    readonly #view: PuzzleView;
+    readonly #defaultHost: PuzzleHost;
+    readonly #getState: () => GameState;
+    readonly #load: (id: string) => Promise<PuzzleData>;
+    /** Cambia al cancelar: lo que estaba cargando ya no se abre. */
+    #run = 0;
+
+    constructor(db: DramaturgeDB, view: PuzzleView, defaultHost: PuzzleHost, getState: () => GameState, load = loadPuzzle) {
+        this.#db = db;
+        this.#view = view;
+        this.#defaultHost = defaultHost;
+        this.#getState = getState;
+        this.#load = load;
+    }
+
+    /** Se inyecta como `engine.puzzleResolver`. */
+    async open(puzzleId: string): Promise<PuzzleResult> {
+        const run = this.#run;
+        const state = this.#getState();
+        let puzzle: PuzzleData;
+        try {
+            puzzle = await this.#load(puzzleId);
+        } catch (error) {
+            console.error('[PuzzleSystem]', (error as Error).message);
+            return { passed: false, score: 0 };
+        }
+        const host = await this.#loadHost(puzzle);
+        if (run !== this.#run) return { passed: false, score: 0 };
+
+        let attemptsLeft = Math.max(1, puzzle.attempts ?? 1);
+        let passed = false;
+        let score = 0;
+        let retry = false;
+
+        do {
+            const answer = await this.#view.ask(puzzle, {
+                inventory: [...state.inventory], host, retry,
+                hintsOpened: state.hintsOpened[puzzleId] ?? 0,
+                onHint: () => { state.hintsOpened[puzzleId] = (state.hintsOpened[puzzleId] ?? 0) + 1; },
+            });
+            passed = isCorrect(puzzle.answer, answer);
+            score = passed ? scoreWith(puzzle, state.hintsOpened[puzzleId] ?? 0) : 0;
+            // Rendirse cierra el acertijo: no tiene sentido ofrecer otro intento.
+            attemptsLeft = passed || answer === null ? 0 : attemptsLeft - 1;
+            retry = await this.#view.showVerdict(
+                { passed, score, attemptsLeft, ...(passed && puzzle.explanation && { explanation: puzzle.explanation }) }, host);
+        } while (retry);
+
+        await this.#view.close();
+        return { passed, score };
+    }
+
+    cancel(): void {
+        this.#run++;
+        this.#view.cancel();
+    }
+
+    async #loadHost(puzzle: PuzzleData): Promise<HostSprites> {
+        const host = puzzle.host ?? this.#defaultHost;
+        const data = await this.#db.characters.get(host.character);
+        if (!data) console.warn(`[PuzzleSystem] Personaje "${host.character}" no encontrado; el acertijo irá sin retrato.`);
+        const character = data && new Character(data);
+        const sprite = (pose: string) => {
+            try {
+                return character?.getSprite(pose) ?? null;
+            } catch (error) {
+                console.warn(error instanceof Error ? error.message : error);
+                return null;
+            }
+        };
+        return { thinking: sprite(host.poses.thinking), pass: sprite(host.poses.pass), fail: sprite(host.poses.fail) };
+    }
+}

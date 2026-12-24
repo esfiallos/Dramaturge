@@ -1,0 +1,60 @@
+# Todos los movimientos de escena, uno a uno. Ábrela en el editor para ajustar tiempos.
+
+pawn valeria, miki
+
+bg.set forest fade 1.5s
+narrate "Entradas y salidas."
+
+show valeria:neutral at left fade
+valeria:neutral "He aparecido con un fundido."
+show miki:neutral at right slide right
+miki:feliz "Y yo, entrando por la derecha."
+hide valeria slide left
+hide miki silhouette 1s
+show valeria:sorpresa at center zoom
+valeria:sorpresa "Esta vez, creciendo."
+hide valeria slide down
+show miki:neutral at 0.35 silhouette 1s
+miki:neutral "Primero, una sombra."
+
+narrate "Movimientos."
+
+show valeria:neutral at right slide right
+move valeria to 0.65 0.8s
+move miki flip
+miki:feliz "Me doy la vuelta."
+move miki flip
+move miki scale 1.25 front 0.8s
+miki:feliz "Un paso al frente."
+move miki to left scale 1 0.8s
+
+narrate "Cámara."
+
+camera zoom 1.5 at valeria 1.2s
+valeria:triste "Más cerca."
+camera pan to 0.2 0.4 1.5s
+miki:neutral "Ahora me mira a mí."
+camera zoom 1 1.2s
+camera roll 5 0.8s
+valeria:sorpresa "El mundo se inclina."
+camera reset 0.8s
+camera shake 0.5s
+miki:neutral "¿Has notado eso?"
+camera shake 0.8s 1
+
+narrate "Varias cosas a la vez."
+
+parallel
+    move valeria to left 1s
+    move miki to right 1s
+    camera zoom 1.15 at center 1s
+end
+valeria:neutral "Cambiamos de sitio."
+
+camera reset 6s nowait
+narrate "La cámara se aleja despacio mientras lees esto, sin detener el texto. Una coma, una pausa. Y un punto... que respira un poco más."
+
+fx vignette on
+fx flash white 0.6s
+narrate "Fin de la prueba."
+fx vignette off

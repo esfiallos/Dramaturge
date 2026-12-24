@@ -1,0 +1,442 @@
+// dev/editor/document.ts — el guion en pantalla, sobre CodeMirror.
+// El documento es siempre el .dan. En modo Escritura se dibuja como texto y
+// etiquetas, y `editing.ts` adapta cada cambio para que siga siendo válido.
+
+import { autocompletion, startCompletion, type CompletionContext, type CompletionResult } from '@codemirror/autocomplete';
+import { defaultKeymap, history, historyKeymap, indentWithTab } from '@codemirror/commands';
+import {
+    Annotation, Compartment, EditorSelection, EditorState, Prec, StateEffect, StateField, type Extension, type Range,
+} from '@codemirror/state';
+import {
+    Decoration, drawSelection, EditorView, highlightActiveLine, keymap, lineNumbers, WidgetType, type DecorationSet,
+} from '@codemirror/view';
+import { commandFor, type Command, type Names } from '../../src/core/lang/commands.ts';
+import type { ProjectContent } from '../../src/core/lang/content.ts';
+import { INDENT, valuesOf } from '../../src/core/lang/format.ts';
+import type { Diagnostic, Statement } from '../../src/core/parser/Parser.ts';
+import { icon } from '../../src/ui/icons.ts';
+import { sceneLabel } from '../../src/ui/sceneLabel.ts';
+import * as editing from './editing.ts';
+import { groupIcon, OFFERED } from './toolbar.ts';
+
+export type Mode = 'writing' | 'code';
+
+interface Options {
+    parent: HTMLElement;
+    text: string;
+    mode: Mode;
+    onChange: () => void;
+    onSelect: () => void;
+}
+
+/** Cambio ya preparado por `editing.ts`: no se vuelve a adaptar. */
+const prepared = Annotation.define<boolean>();
+const setNames    = StateEffect.define<Names>();
+const setProblems = StateEffect.define<Diagnostic[]>();
+
+const rawNames: Names = { actor: (id) => id, puzzle: (id) => id, scene: (id) => id };
+
+const statementsField = StateField.define<Statement[]>({
+    create: (state) => editing.outline(state.doc.toString()),
+    update: (value, tr) => (tr.docChanged ? editing.outline(tr.newDoc.toString()) : value),
+});
+
+const namesField = StateField.define<Names>({
+    create: () => rawNames,
+    update: (value, tr) => tr.effects.find((effect) => effect.is(setNames))?.value ?? value,
+});
+
+const problemsField = StateField.define<DecorationSet>({
+    create: () => Decoration.none,
+    update(value, tr) {
+        const effect = tr.effects.find((candidate) => candidate.is(setProblems));
+        if (!effect) return value.map(tr.changes);
+        const worst = new Map<number, string>();
+        for (const { line, severity } of effect.value as Diagnostic[]) {
+            if (line <= tr.newDoc.lines && worst.get(line) !== 'error') worst.set(line, severity);
+        }
+        return Decoration.set([...worst].map(([line, severity]) =>
+            Decoration.line({ class: `has-${severity}` }).range(tr.newDoc.line(line).from)), true);
+    },
+    provide: (field) => EditorView.decorations.from(field),
+});
+
+// ─── Modo Escritura ───────────────────────────────────────────────────────────
+
+class ChipWidget extends WidgetType {
+    constructor(readonly label: string, readonly group: Command['group']) { super(); }
+    override eq(other: ChipWidget) { return other.label === this.label && other.group === this.group; }
+    toDOM() {
+        const chip = document.createElement('span');
+        chip.className = 'tag';
+        chip.dataset.group = this.group;
+        chip.innerHTML = icon(groupIcon(this.group));
+        chip.append(this.label);
+        return chip;
+    }
+    override ignoreEvent() { return false; }
+}
+
+class PlaceholderWidget extends WidgetType {
+    constructor(readonly text: string) { super(); }
+    override eq(other: PlaceholderWidget) { return other.text === this.text; }
+    toDOM() {
+        return Object.assign(document.createElement('span'), { className: 'cm-hint', textContent: this.text });
+    }
+}
+
+const hidden = Decoration.replace({});
+
+interface Drawing { decorations: DecorationSet; atomic: DecorationSet }
+
+function draw(state: EditorState): Drawing {
+    const { doc } = state;
+    const source = doc.toString();
+    const statements = state.field(statementsField);
+    const names = state.field(namesField);
+    const { head, empty } = state.selection.main;
+    const active = editing.statementAt(source, statements, head);
+    const marks: Range<Decoration>[] = [];
+    const atomic: Range<Decoration>[] = [];
+    const hide = (from: number, to: number) => {
+        if (from < to) { marks.push(hidden.range(from, to)); atomic.push(hidden.range(from, to)); }
+    };
+    const line = (number: number, depth: number, className: string, attributes: Record<string, string> = {}) =>
+        marks.push(Decoration.line({ attributes: { ...attributes, class: className, style: `--depth: ${depth}` } }).range(doc.line(number + 1).from));
+
+    const covered = new Set<number>();
+    for (const statement of statements) {
+        const { instruction, from, to, depth, fields } = statement;
+        for (let i = statement.line; i <= statement.endLine; i++) covered.add(i);
+        const start = doc.line(statement.line + 1).from;
+        const state = statement === active ? ' is-active' : '';
+
+        if (editing.isText(statement)) {
+            const speech = instruction.type === 'DIALOGUE';
+            const kind = speech ? 'cm-dialogue' : 'cm-narration';
+            line(statement.line, depth, `${kind}${state}`, instruction.type === 'DIALOGUE'
+                ? { 'data-speaker': names.actor(instruction.actor), 'data-pose': instruction.pose } : {});
+            for (let i = statement.line + 1; i <= statement.endLine; i++) line(i, depth, `${kind} cm-continued`);
+            hide(start, fields.text.from);
+            hide(fields.text.to, to);
+            if (fields.text.from === fields.text.to) {
+                marks.push(Decoration.widget({ widget: new PlaceholderWidget(speech ? 'Escribe lo que dice…' : 'Escribe la narración…'), side: 1 }).range(fields.text.to));
+            }
+            // `\"` se ve como `"`, y se recorre y se borra entero.
+            for (const match of source.slice(fields.text.from, fields.text.to).matchAll(/\\["\\]/g)) {
+                const at = fields.text.from + match.index;
+                marks.push(hidden.range(at, at + 1));
+                atomic.push(hidden.range(at, at + 2));
+            }
+        } else if (editing.isAction(statement)) {
+            const command = commandFor(instruction)!;
+            line(statement.line, depth, `cm-action${state}`);
+            const chip = Decoration.replace({ widget: new ChipWidget(command.summary(valuesOf(instruction), names), command.group) });
+            // Con textos de varias líneas, el resto de la etiqueta también se oculta.
+            const end = statement.endLine > statement.line ? doc.line(statement.line + 1).to : to;
+            marks.push(chip.range(start, end));
+            atomic.push(chip.range(start, end));
+            for (let i = statement.line + 1; i <= statement.endLine; i++) line(i, depth, 'cm-raw');
+        } else if (instruction.type === 'COMMENT') {
+            // Las rayas de adorno (`── Título ──`) se ven como un título, y las sueltas como una línea.
+            const begin = editing.noteStart(source, statement);
+            const [, left, text, right] = source.slice(begin, to).match(/^([=─═-]{2,}\s*)?(.*?)(\s*[=─═-]{3,})?$/)!;
+            const isRule = !text && Boolean(left || right);
+            line(statement.line, depth, `cm-note${isRule ? ' cm-rule' : left ? ' cm-heading' : ''}${state}`);
+            hide(start, isRule ? to : begin + (left?.length ?? 0));
+            if (!isRule) hide(to - (right?.length ?? 0), to);
+        } else {
+            line(statement.line, depth, `${source[from] === '/' ? 'cm-slash' : 'cm-raw'}${state}`);
+        }
+    }
+
+    for (let i = 0; i < doc.lines; i++) {
+        if (covered.has(i)) continue;
+        const blank = doc.line(i + 1);
+        line(i, editing.indentAt(statements, blank.from).length / INDENT.length, 'cm-blank');
+        hide(blank.from, blank.to);
+        if (empty && head >= blank.from && head <= blank.to) {
+            marks.push(Decoration.widget({ widget: new PlaceholderWidget('Escribe, o pulsa / para insertar'), side: 1 }).range(blank.to));
+        }
+    }
+    return { decorations: Decoration.set(marks, true), atomic: Decoration.set(atomic, true) };
+}
+
+const drawingField = StateField.define<Drawing>({
+    create: draw,
+    update: (value, tr) => (tr.docChanged || tr.selection || tr.effects.some((effect) => effect.is(setNames)) ? draw(tr.state) : value),
+    provide: (field) => [
+        EditorView.decorations.from(field, ({ decorations }) => decorations),
+        EditorView.atomicRanges.of((view) => view.state.field(field).atomic),
+    ],
+});
+
+const context = (state: EditorState) => [state.doc.toString(), state.field(statementsField)] as const;
+
+export function applyEdit(view: EditorView, edit: editing.Edit, userEvent = 'input'): void {
+    view.dispatch({
+        changes: { from: edit.from, to: edit.to, insert: edit.insert },
+        selection: { anchor: edit.cursor },
+        annotations: prepared.of(true),
+        userEvent,
+        scrollIntoView: true,
+    });
+}
+
+const keepValid = EditorState.transactionFilter.of((tr) => {
+    if (tr.annotation(prepared)) return tr;
+    const [source, statements] = context(tr.startState);
+
+    if (!tr.docChanged) {
+        const main = tr.selection?.main;
+        if (!main?.empty) return tr;
+        const anchor = editing.clampToText(source, statements, main.head);
+        return anchor === main.head ? tr : [tr, { selection: { anchor }, sequential: true }];
+    }
+    if (tr.isUserEvent('move')) return [];
+    if (!tr.isUserEvent('input') && !tr.isUserEvent('delete')) return tr;
+
+    const changes: { from: number; to: number; insert: string }[] = [];
+    tr.changes.iterChanges((from, to, _from, _to, inserted) => changes.push({ from, to, insert: inserted.toString() }));
+    if (changes.length !== 1) return tr;
+    const [change] = changes;
+    const edit = editing.adaptEdit(source, statements, change.from, change.to, change.insert);
+    if (edit.from === change.from && edit.to === change.to && edit.insert === change.insert) return tr;
+    return {
+        changes: { from: edit.from, to: edit.to, insert: edit.insert },
+        selection: { anchor: edit.cursor },
+        scrollIntoView: true,
+        userEvent: tr.isUserEvent('delete') ? 'delete' : 'input',
+    };
+});
+
+/** Ejecuta una operación de `editing.ts` en el cursor; false si no aplica. */
+const run = (action: (source: string, statements: Statement[], pos: number) => editing.Edit | null, userEvent: string) =>
+    (view: EditorView) => {
+        const { main } = view.state.selection;
+        if (!main.empty) return false;
+        const edit = action(...context(view.state), main.head);
+        if (edit) applyEdit(view, edit, userEvent);
+        return Boolean(edit);
+    };
+
+/** Flechas laterales en el borde de una línea: saltan lo que está oculto. */
+const step = (direction: -1 | 1) => (view: EditorView) => {
+    const { doc, selection } = view.state;
+    const { main } = selection;
+    if (!main.empty) return false;
+    const [source, statements] = context(view.state);
+    const line = doc.lineAt(main.head);
+    const edge = editing.clampToText(source, statements, direction < 0 ? line.from : line.to);
+    const next = line.number + direction;
+    if (direction < 0 ? main.head > edge : main.head < edge) return false;
+    if (next < 1 || next > doc.lines) return true;
+    const target = direction < 0 ? doc.line(next).to : doc.line(next).from;
+    view.dispatch({ selection: { anchor: editing.clampToText(source, statements, target) }, scrollIntoView: true, userEvent: 'select' });
+    return true;
+};
+
+const PRINTABLE = new Set(['Dead', 'Process', 'Unidentified']);
+
+const writing: Extension = [
+    drawingField,
+    keepValid,
+    EditorView.lineWrapping,
+    Prec.high(keymap.of([
+        { key: 'Enter', run: (view) => run(editing.enter, 'input')(view), shift: (view) => run(editing.enter, 'input')(view) },
+        { key: 'Backspace', run: (view) => run(editing.backspace, 'delete')(view) },
+        { key: 'ArrowLeft', run: step(-1) },
+        { key: 'ArrowRight', run: step(1) },
+    ])),
+    EditorView.domEventHandlers({
+        // Escribir en una línea vacía empieza una narración. Se hace antes de que
+        // llegue la letra para no interrumpir las tildes ni los teclados con composición.
+        keydown(event, view) {
+            const shortcut = (event.ctrlKey || event.metaKey) && !event.getModifierState('AltGraph');
+            if (shortcut || event.isComposing || !(event.key.length === 1 || PRINTABLE.has(event.key))) return false;
+            const { main } = view.state.selection;
+            if (!main.empty) return false;
+            const statement = editing.statementAt(...context(view.state), main.head);
+            if (event.key === '/' || (event.key === '#' && !statement)) {
+                if (!editing.isAction(statement)) return false;
+                run(editing.enter, 'input')(view);
+                return false;
+            }
+            run(editing.beginNarration, 'input')(view);
+            return false;
+        },
+    }),
+    // Lo copiado de un texto sale sin barras de escape.
+    EditorView.clipboardOutputFilter.of((text, state) => {
+        const [source, statements] = context(state);
+        const { from, to } = state.selection.main;
+        const statement = editing.statementAt(source, statements, from);
+        return editing.isText(statement) && to <= statement.fields.text.to ? text.replace(/\\(["\\])/g, '$1') : text;
+    }),
+];
+
+// ─── Modo Código ──────────────────────────────────────────────────────────────
+
+const FIELD_CLASS: Record<string, string> = {
+    actor: 'actor', names: 'actor', pose: 'pose', text: 'string', passText: 'string', failText: 'string', title: 'string',
+    time: 'time', duration: 'time', vo: 'time', key: 'flag', item: 'flag', value: 'bool',
+};
+
+const highlight = StateField.define<DecorationSet>({
+    create: colour,
+    update: (value, tr) => (tr.docChanged ? colour(tr.state) : value),
+    provide: (field) => EditorView.decorations.from(field),
+});
+
+function colour(state: EditorState): DecorationSet {
+    const marks: Range<Decoration>[] = [];
+    const mark = (name: string, from: number, to: number) => {
+        if (from < to) marks.push(Decoration.mark({ class: `syn-${name}` }).range(from, to));
+    };
+    for (const { instruction, from, to, fields } of state.field(statementsField)) {
+        if (instruction.type === 'COMMENT') { mark('comment', from, to); continue; }
+        if (instruction.type === 'UNKNOWN') continue;
+        if (instruction.type !== 'DIALOGUE') {
+            mark('keyword', from, from + state.sliceDoc(from, to).match(/^\S+/)![0].length);
+        }
+        for (const [name, span] of Object.entries(fields)) mark(FIELD_CLASS[name] ?? 'slot', span.from, span.to);
+    }
+    return Decoration.set(marks, true);
+}
+
+const code: Extension = [highlight, lineNumbers(), highlightActiveLine(), keymap.of([indentWithTab])];
+
+// ─── Menú «/» ─────────────────────────────────────────────────────────────────
+
+const plain = (text: string) => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+
+/** Comandos cuyo nombre o ayuda contiene lo escrito; antes los que empiezan por ello. */
+export function findCommands(query: string): Command[] {
+    const wanted = plain(query);
+    const score = ({ id, label, help }: Command) => {
+        if (plain(label).startsWith(wanted) || id.startsWith(wanted)) return 0;
+        if (plain(label).includes(wanted)) return 1;
+        return plain(help).includes(wanted) ? 2 : 3;
+    };
+    return OFFERED.map((command) => ({ command, rank: score(command) }))
+        .filter(({ rank }) => rank < 3).sort((a, b) => a.rank - b.rank).map(({ command }) => command);
+}
+
+function slashMenu(insert: (command: Command) => void) {
+    return (completion: CompletionContext): CompletionResult | null => {
+        const match = completion.matchBefore(/^\s*\/[\p{L} ]*/u);
+        if (!match) return null;
+        const query = match.text.trim().slice(1);
+        return {
+            from: match.to - query.length,
+            filter: false,
+            options: findCommands(query).map((command) => ({ label: command.label, detail: command.help, apply: () => insert(command) })),
+        };
+    };
+}
+
+// ─── API ──────────────────────────────────────────────────────────────────────
+
+export type ScriptEditor = ReturnType<typeof createScriptEditor>;
+
+export function createScriptEditor({ parent, text, mode, onChange, onSelect }: Options) {
+    const modeSlot = new Compartment();
+    let content: ProjectContent = { actors: [], puzzles: [], scenes: [], backgrounds: [], music: [], sounds: [] };
+    let current = mode;
+
+    const insert = (command: Command) => {
+        applyEdit(view, editing.insertCommand(...context(view.state), view.state.selection.main.head, command, content));
+        view.focus();
+    };
+
+    const base: Extension = [
+        statementsField, namesField, problemsField,
+        history(), drawSelection(),
+        autocompletion({ override: [slashMenu(insert)], icons: false, maxRenderedOptions: 60 }),
+        keymap.of([...defaultKeymap, ...historyKeymap]),
+        EditorState.tabSize.of(4),
+        EditorView.contentAttributes.of({ 'aria-label': 'Guion', spellcheck: 'true', lang: 'es' }),
+        EditorView.updateListener.of((update) => {
+            if (update.docChanged) onChange();
+            if (update.docChanged || update.selectionSet) onSelect();
+        }),
+    ];
+    const createState = (doc: string) =>
+        EditorState.create({ doc, extensions: [modeSlot.of(current === 'writing' ? writing : code), base] });
+
+    const view = new EditorView({ parent, state: createState(text) });
+    parent.dataset.mode = mode;
+    let names = rawNames;
+
+    const statements = () => view.state.field(statementsField);
+    return {
+        view, insert, statements,
+        text: () => view.state.doc.toString(),
+        /** La instrucción donde está el cursor. */
+        selected: () => editing.statementAt(...context(view.state), view.state.selection.main.head) ?? null,
+        cursorLine: () => view.state.doc.lineAt(view.state.selection.main.head).number - 1,
+
+        /** Otro guion: el historial de deshacer empieza de cero. */
+        open(doc: string) {
+            view.setState(createState(doc));
+            view.dispatch({ effects: setNames.of(names) });
+            onChange();
+            onSelect();
+        },
+        /** Cambia el texto conservando el historial. */
+        replaceAll(doc: string) {
+            view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: doc }, annotations: prepared.of(true) });
+        },
+        apply: (edit: editing.Edit) => applyEdit(view, edit),
+        /** Cambia datos desde la ficha, sin mover el cursor de línea ni quitarle el foco. */
+        setValues(statement: Statement, values: Parameters<typeof editing.setValues>[2]) {
+            const edit = editing.setValues(view.state.doc.toString(), statement, values);
+            view.dispatch({
+                changes: { from: edit.from, to: edit.to, insert: edit.insert },
+                selection: EditorSelection.cursor(editing.isText(statement)
+                    ? edit.from + edit.insert.indexOf('"') + 1 : edit.from + edit.insert.length),
+                annotations: prepared.of(true), userEvent: 'input.field',
+            });
+        },
+        remove: (statement: Statement) => {
+            applyEdit(view, editing.remove(...context(view.state), statement), 'delete');
+            view.focus();
+        },
+        /** Añade al reparto los personajes que falten. No cuenta como paso de deshacer. */
+        syncCast() {
+            const edit = editing.syncCast(...context(view.state), content);
+            if (edit) {
+                view.dispatch({
+                    changes: { from: edit.from, to: edit.to, insert: edit.insert },
+                    annotations: prepared.of(true),
+                });
+            }
+        },
+        setMode(next: Mode) {
+            current = next;
+            parent.dataset.mode = next;
+            view.dispatch({ effects: modeSlot.reconfigure(next === 'writing' ? writing : code) });
+            view.focus();
+        },
+        mode: () => current,
+        setProject(next: ProjectContent) {
+            content = next;
+            const label = (list: { id: string }[], id: string, key: 'name' | 'title') =>
+                ((list.find((item) => item.id === id) as Record<string, string> | undefined)?.[key]) ?? id;
+            names = {
+                actor:  (id) => label(next.actors, id, 'name'),
+                puzzle: (id) => label(next.puzzles, id, 'title'),
+                scene:  sceneLabel,
+            };
+            view.dispatch({ effects: setNames.of(names) });
+        },
+        setProblems: (problems: Diagnostic[]) => view.dispatch({ effects: setProblems.of(problems) }),
+        goTo(line: number, column = 1) {
+            const target = view.state.doc.line(Math.min(line, view.state.doc.lines));
+            const anchor = Math.min(target.from + column - 1, target.to);
+            view.dispatch({ selection: { anchor }, effects: EditorView.scrollIntoView(anchor, { y: 'center' }) });
+            view.focus();
+        },
+        openMenu: () => startCompletion(view),
+    };
+}

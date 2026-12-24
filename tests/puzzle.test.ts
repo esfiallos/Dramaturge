@@ -1,0 +1,101 @@
+import { describe, expect, it, vi } from 'vitest';
+import type { DramaturgeDB } from '../src/core/database/db.ts';
+import { GameState } from '../src/core/State.ts';
+import { PuzzleSystem, type PuzzleView } from '../src/modules/PuzzleSystem.ts';
+import { isCorrect } from '../src/modules/puzzle/answers.ts';
+import type { AnswerSpec, PuzzleAnswer, PuzzleData } from '../src/modules/puzzle/types.ts';
+
+const HOST = { character: 'ana', poses: { thinking: 'duda', pass: 'feliz', fail: 'triste' } };
+const ANA = {
+    id: 'ana', name: 'Ana', basePath: '/s/', voicePrefix: 'ANA_',
+    poses: [{ alias: 'duda', file: 'a' }, { alias: 'feliz', file: 'b' }, { alias: 'triste', file: 'c' }],
+};
+const CHOICE: PuzzleData = { id: 'P1', title: 'Uno', text: '', pieces: [], answer: { type: 'choice', options: ['x', 'y'], correct: [1] }, score: 10 };
+const RIGHT = [1];
+const WRONG = [0];
+
+/** Vista que responde sola y siempre acepta reintentar si se lo ofrecen. */
+function setup(puzzle: PuzzleData, answers: PuzzleAnswer[]) {
+    const view = {
+        ask: vi.fn<PuzzleView['ask']>(async () => answers.shift() ?? null),
+        showVerdict: vi.fn<PuzzleView['showVerdict']>(async (verdict) => verdict.attemptsLeft > 0),
+        close: vi.fn(async () => {}),
+        cancel: vi.fn(),
+    };
+    const db = {
+        characters: { get: async (id: string) => (id === 'ana' ? ANA : undefined) },
+    } as unknown as DramaturgeDB;
+    const state = new GameState();
+    const load = async (id: string) => { if (id !== puzzle.id) throw new Error('no existe'); return puzzle; };
+    return { view, state, system: new PuzzleSystem(db, view, HOST, () => state, load) };
+}
+
+describe('isCorrect', () => {
+    it('compara según el tipo', () => {
+        expect(isCorrect(CHOICE.answer, [1])).toBe(true);
+        expect(isCorrect(CHOICE.answer, [0])).toBe(false);
+        const key: AnswerSpec = { type: 'item', item: 'llave' };
+        expect(isCorrect(key, 'llave')).toBe(true);
+        expect(isCorrect(key, 'carta')).toBe(false);
+    });
+    it('el texto ignora mayúsculas, tildes y espacios', () => {
+        const text: AnswerSpec = { type: 'text', accept: ['Adrián'] };
+        expect(isCorrect(text, '  ADRIAN ')).toBe(true);
+        expect(isCorrect(text, 'Aldric')).toBe(false);
+    });
+    it('no responder nunca acierta', () => {
+        expect(isCorrect({ type: 'text', accept: [''] }, null)).toBe(false);
+    });
+});
+
+describe('PuzzleSystem', () => {
+    it('acertar da los puntos y pasa los sprites de cada pose', async () => {
+        const { system, view } = setup(CHOICE, [RIGHT]);
+        expect(await system.open('P1')).toEqual({ passed: true, score: 10 });
+        expect(view.showVerdict).toHaveBeenCalledWith(
+            { passed: true, score: 10, attemptsLeft: 0 }, { thinking: '/s/a', pass: '/s/b', fail: '/s/c' });
+        expect(view.close).toHaveBeenCalledOnce();
+    });
+    it('sin `attempts` solo hay un intento', async () => {
+        const { system, view } = setup(CHOICE, [WRONG, RIGHT]);
+        expect(await system.open('P1')).toEqual({ passed: false, score: 0 });
+        expect(view.ask).toHaveBeenCalledOnce();
+    });
+    it('permite reintentar hasta agotar los intentos', async () => {
+        const { system, view } = setup({ ...CHOICE, attempts: 3 }, [WRONG, WRONG, RIGHT]);
+        expect((await system.open('P1')).passed).toBe(true);
+        expect(view.showVerdict.mock.calls.map(([verdict]) => verdict.attemptsLeft)).toEqual([2, 1, 0]);
+    });
+    it('dejarlo no ofrece más intentos', async () => {
+        const { system, view } = setup({ ...CHOICE, attempts: 3 }, [null]);
+        expect((await system.open('P1')).passed).toBe(false);
+        expect(view.ask).toHaveBeenCalledOnce();
+    });
+    it('sin personaje o pose sigue funcionando, sin retrato', async () => {
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+        const { system, view } = setup({ ...CHOICE, host: { character: 'nadie', poses: HOST.poses } }, [RIGHT]);
+        expect((await system.open('P1')).passed).toBe(true);
+        expect(view.showVerdict.mock.calls[0][1]).toEqual({ thinking: null, pass: null, fail: null });
+        warn.mockRestore();
+    });
+
+    it('cada pista abierta resta puntos y se queda en la partida', async () => {
+        const { system, view, state } = setup({ ...CHOICE, hints: ['a', 'b'], hintCost: 4, attempts: 2, explanation: 'Por esto.' }, []);
+        view.ask.mockImplementationOnce(async (_puzzle, session) => { session.onHint(); return WRONG; });
+        view.ask.mockImplementationOnce(async (_puzzle, session) => {
+            expect(session).toMatchObject({ hintsOpened: 1, retry: true });
+            return RIGHT;
+        });
+        expect(await system.open('P1')).toEqual({ passed: true, score: 6 });
+        expect(view.showVerdict.mock.calls.map(([verdict]) => verdict.explanation)).toEqual([undefined, 'Por esto.']);
+        expect(GameState.fromJSON(JSON.parse(JSON.stringify(state.toJSON()))).hintsOpened).toEqual({ P1: 1 });
+        expect(GameState.fromJSON({}).hintsOpened).toEqual({});
+    });
+    it('un acertijo que no se puede cargar no detiene la historia', async () => {
+        const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+        const { system, view } = setup(CHOICE, []);
+        expect(await system.open('P9')).toEqual({ passed: false, score: 0 });
+        expect(view.ask).not.toHaveBeenCalled();
+        error.mockRestore();
+    });
+});

@@ -1,0 +1,9 @@
+{
+  "title": "La Puerta Sellada",
+  "text": "El reloj tiene una ranura. ¿Qué objeto usarás?",
+  "pieces": [],
+  "answer": {
+    "type": "item",
+    "item": "llave_maestra"
+  }
+}

@@ -3,7 +3,7 @@
 // Contratos entre Engine, InstructionExecutor y el mundo exterior (DRM-014).
 
 import type { GameState } from './State.ts';
-import type { Renderer } from '../modules/Renderer.js';
+import type { Renderer } from '../modules/Renderer.ts';
 import type { AudioManager } from '../modules/Audio.js';
 
 // ─── Puertos hacia render y audio ─────────────────────────────────────────────
@@ -11,24 +11,31 @@ import type { AudioManager } from '../modules/Audio.js';
 /**
  * La parte del Renderer que usan Engine e InstructionExecutor.
  * Los tests pueden implementar solo esto en lugar del Renderer completo.
- * (DRM-016 convertirá la API pública del Renderer en una interfaz propia.)
  */
 export type EngineRenderer = Pick<Renderer,
-    | 'isSkipLocked'
-    | 'activateInstantMode'
+    | 'finishAnimations'
+    | 'pause'
+    | 'clearScene'
+    | 'coverScreen'
+    | 'changeBackground'
     | 'renderSprite'
     | 'hideSprite'
+    | 'moveSprite'
+    | 'reorderSprite'
     | 'updateSprite'
-    | 'changeBackground'
-    | 'typewriter'
-    | 'skipTypewriter'
-    | 'flashTextBox'
-    | 'applyNarrationMode'
-    | 'modeTransition'
+    | 'faceHeight'
+    | 'moveCamera'
     | 'fxShake'
     | 'fxFlash'
     | 'fxVignette'
-    | 'clearScene'
+    | 'typewriter'
+    | 'skipTypewriter'
+    | 'isSkipLocked'
+    | 'activateInstantMode'
+    | 'setTextSpeed'
+    | 'hideTextBox'
+    | 'flashTextBox'
+    | 'applyNarrationMode'
 >;
 
 /** La parte del AudioManager que usan Engine e InstructionExecutor. */
@@ -55,16 +62,19 @@ export type SceneLoader = (target: string, fadeColor: 'black' | 'white' | null) 
 
 // ─── Estado de escena ─────────────────────────────────────────────────────────
 
-export type SpriteSlot = 'left' | 'center' | 'right';
-
 /** Una línea del historial de diálogos. `speaker` es null en la narración. */
 export interface BacklogEntry {
     speaker: string | null;
     text: string;
 }
 
-/** Lo que devuelve `dispatch()`: un salto que el Engine debe aplicar, o null. */
-export type DispatchResult = { jump: number } | null;
+/**
+ * Lo que devuelve cada handler al Engine:
+ * - `'next'`  → ejecutar la instrucción siguiente
+ * - `'wait'`  → parar hasta que el jugador avance
+ * - `{ jump }` → continuar en otro índice
+ */
+export type DispatchResult = 'next' | 'wait' | { jump: number };
 
 // ─── EngineHooks ──────────────────────────────────────────────────────────────
 
@@ -83,10 +93,8 @@ export interface EngineHooks {
     getSkipMode(): boolean;
     getPuzzleResolver(): PuzzleResolver | null;
     getSceneLoader(): SceneLoader | null;
-    /** Ejecuta la instrucción siguiente. Nunca llamar `engine.next()` desde el executor. */
-    advance(): Promise<void>;
     /** Bloquea o desbloquea el avance por input del jugador. */
     setBlocked(blocked: boolean): void;
     /** Fin del typewriter de una línea de texto. */
-    onTextComplete(): void;
+    onTextComplete(text: string): void;
 }

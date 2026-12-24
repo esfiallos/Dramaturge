@@ -1,0 +1,84 @@
+# Capítulo de prueba: un acertijo de cada clase nueva, con las animaciones de escena.
+# Los acertijos E01 a E05 se editan en /dev/puzzles.html.
+
+pawn detective
+
+audio.bgm play[track_01] 0.3
+bg.set forest fade 1.5s
+camera zoom 1.15 at center 0.1s
+
+narrate "El farolero no volvió anoche. Su cabaña estaba abierta, la mesa puesta y la lámpara, fría."
+
+parallel
+    show detective:neutral at left slide left 0.9s
+    camera reset 1.4s
+end
+detective:neutral "Puerta sin forzar. Ningún plato roto. Nadie se lo llevó: se marchó."
+
+move detective to center 0.8s
+detective:pensativa "Y dejó esto clavado en la puerta. Una nota que no quiere que la lean."
+
+# ── Mensaje cifrado ──────────────────────────────────
+puzzle E01 pass:"Bajo el roble. Solo hay uno en todo el claro." fail:"La nota volvió al bolsillo. Tocaba buscar a la antigua: árbol por árbol, hasta dar con el roble."
+
+if flag.E01_result == true
+    camera zoom 1.3 at detective 0.8s
+    detective:idea "¡Claro! Quien escribe en clave espera que alguien sepa leerla."
+    camera reset 0.8s
+else
+    detective:neutral "Al menos aquí la tierra está removida."
+endif
+
+narrate "Junto al roble, siete estacas se perdían en fila entre los helechos."
+detective:pensativa "Alguien medía distancias. ¿Cuánto hay de punta a punta?"
+
+# ── Teclado numérico ─────────────────────────────────
+puzzle E02 pass:"Veinticuatro pasos después, la pala dio con algo de madera." fail:"Se quedó corta la cuenta. Hubo que cavar el doble para dar con algo de madera."
+
+camera shake 0.4s 0.6
+narrate "Una caja. Pequeña, pesada y con un candado."
+
+# ── Candado ──────────────────────────────────────────
+puzzle E03 pass:"El candado cedió con un chasquido. Dentro había una llave y un cuaderno." fail:"El candado aguantó; las bisagras, no. Dentro había una llave y un cuaderno."
+set inventory.add llave_del_farolero
+
+if flag.E03_result == true
+    detective:explica "Una mala memoria y buenas matemáticas. Empieza a caerme bien."
+else
+    detective:neutral "No es elegante, pero se ha abierto."
+endif
+
+fx vignette on
+hide detective slide right 0.6s
+narrate "Más allá del claro, el barro guardaba tres rastros distintos."
+show detective:pensativa at right fade 0.7s
+detective:pensativa "Tres personas. Tres objetos. Y alguien miente sobre a qué hora llegó."
+
+# ── Emparejar ────────────────────────────────────────
+puzzle E04 pass:"Todo encajaba. Bruno llevaba la luz: era a él a quien seguían." fail:"Los rastros se cruzaban demasiado. Solo uno estaba claro: el de quien llevaba la luz."
+fx vignette off
+
+move detective to 0.35 1s
+detective:explica "Bruno iba delante con el farol. El farolero, entonces, no huía. Los guiaba."
+
+# ── Señalar en una imagen ────────────────────────────
+puzzle E05 pass:"Detrás del tronco torcido, una trampilla." fail:"Anocheció antes de dar con él. Pero entonces, detrás de un tronco torcido, brilló una rendija de luz."
+
+parallel
+    camera zoom 1.4 at right 1.6s
+    move detective to 0.6 1.6s
+end
+audio.se play[rain_ambience] 0.3
+narrate "Empezaba a llover. Bajo la trampilla, alguien silbaba."
+
+if score >= 100
+    detective:idea "¡Le dije que no me haría falta la lámpara!"
+    narrate "Una risa subió por la escalera. «Entonces es que ya puedo jubilarme»."
+else
+    detective:neutral "¿Hay sitio para una persona más?"
+    narrate "Una risa subió por la escalera. «Has tardado. Pasa, que te mojas»."
+endif
+
+camera reset 1.2s
+hide detective fade 0.8s
+narrate "Fin del capítulo de prueba."

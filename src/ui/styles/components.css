@@ -1,0 +1,77 @@
+/* Piezas compartidas: marco, rótulo de madera, papel cosido, botones, avisos. */
+.icon { width: 1.35em; height: 1.35em; flex: none; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+
+/* El dibujo va en ::before para que el contenido pueda usar todo el espacio. */
+.frame { position: relative; isolation: isolate; }
+.frame::before {
+    content: ''; position: absolute; inset: 0; z-index: -1; border: 2.4rem solid transparent;
+    border-image: url('./art/frame.svg') 40 fill / 2.4rem stretch; filter: drop-shadow(0 .4rem .5rem rgb(44 33 64 / .28));
+}
+.plaque {
+    position: relative; isolation: isolate; padding: .8rem 3.6rem .9rem; text-align: center;
+    font: 700 2.2rem/1.1 var(--font-display); color: #fff3dc; text-shadow: 0 2px 0 var(--wood-dark);
+}
+.plaque::before {
+    content: ''; position: absolute; inset: 0; z-index: -1; border: solid transparent; border-width: 0 3rem;
+    border-image: url('./art/plaque.svg') 0 40 fill / 0 3rem stretch;
+}
+.stitched {
+    color: var(--ink); background: #3a2553 url("./art/stitch.svg") 0 0 / 4.5rem 4.5rem;
+}
+
+.btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: .7rem; min-height: 3.1rem; padding: .5rem 1.4rem;
+    font: 500 1.25rem/1.1 var(--font-ui); color: #fff3dc; cursor: pointer; text-decoration: none;
+    background: linear-gradient(#8d5a67, #6d4252); border: 2px solid var(--wood-dark); border-radius: 1rem;
+    box-shadow: inset 0 0 0 2px rgb(224 176 106 / .55), 0 .2rem 0 var(--wood-dark);
+    transition: transform .1s, box-shadow .1s, filter .15s;
+}
+.btn:hover:not(:disabled) { filter: brightness(1.13); }
+.btn:active:not(:disabled) { transform: translateY(.15rem); box-shadow: inset 0 0 0 2px rgb(224 176 106 / .55), 0 .05rem 0 var(--wood-dark); }
+.btn:disabled { opacity: .45; cursor: default; }
+.btn--primary { color: var(--ink); font-weight: 700; background: linear-gradient(var(--amber-light), var(--amber)); }
+.btn--quiet { color: var(--ink); background: none; border-color: transparent; box-shadow: none; text-decoration: underline; text-underline-offset: .25em; text-decoration-color: var(--line); }
+.btn--quiet:active:not(:disabled) { box-shadow: none; }
+.btn[hidden], .ticket[hidden] { display: none; }
+
+/* Acertijos: fondo de pizarra con doble filete y botones de tarjeta. */
+.slate { background: var(--slate) radial-gradient(circle at 50% 40%, rgb(255 255 255 / .07), transparent 60%); transition: opacity .25s, visibility .25s, background-color .3s; }
+.slate::after { content: ''; position: absolute; inset: 1rem; pointer-events: none; border: .12rem solid var(--gold); outline: .12rem solid rgb(227 213 165 / .35); outline-offset: -.55rem; }
+.ticket {
+    position: relative; isolation: isolate; min-height: 3.6rem; padding: .7rem 3.4rem; font: 700 1.4rem/1.1 var(--font-ui);
+    color: var(--slate-deep); background: none; border: 0; cursor: pointer; transition: filter .15s, transform .1s;
+}
+.ticket::before { content: ''; position: absolute; inset: 0; z-index: -1; border: solid transparent; border-width: 0 2.6rem; border-image: url('./art/ticket.svg') 0 36 fill / 0 2.6rem stretch; }
+.ticket--gold::before { border-image-source: url('./art/ticket-gold.svg'); }
+.ticket:hover:not(:disabled) { filter: brightness(1.1); }
+.ticket:active:not(:disabled) { transform: scale(.98); }
+.ticket:disabled { opacity: .4; cursor: default; }
+:where(button, a, input, select, textarea, [tabindex="0"]):focus-visible { outline: 3px solid var(--teal); outline-offset: 2px; }
+
+.empty { padding: 3rem 1rem; text-align: center; font: italic 1.3rem/1.5 var(--font-body); color: var(--ink-soft); }
+
+.sheet { display: grid; grid-template-rows: auto 1fr auto; justify-items: center; padding: 1.6rem 0 1.3rem; }
+.sheet .sheet__title { z-index: 1; min-width: 24rem; margin-bottom: -1.7rem; }
+.sheet .sheet__frame { width: 66rem; max-width: 92%; min-height: 0; padding: 3.4rem 3.6rem 2.8rem; }
+.sheet .sheet__back { margin-top: .9rem; }
+
+.modal { width: 32rem; max-width: 90vw; margin: auto; padding: 2.6rem 3rem 2.2rem; text-align: center; color: var(--ink); background: none; border: 0; overflow: visible; }
+.modal::backdrop { background: rgb(44 33 64 / .6); }
+.modal__title { font: 700 1.8rem/1.2 var(--font-display); }
+.modal__message { margin: .6rem 0 1.6rem; font-size: 1.2rem; line-height: 1.45; }
+.modal__actions { display: flex; justify-content: center; gap: .9rem; }
+
+.toast {
+    position: absolute; left: 50%; bottom: 2rem; z-index: 100; padding: .7rem 1.6rem; font-size: 1.15rem;
+    color: var(--paper); background: var(--teal-ink); border-radius: 2rem; pointer-events: none;
+    opacity: 0; transform: translate(-50%, .8rem); transition: opacity .25s, transform .25s;
+}
+.toast--visible { opacity: 1; transform: translate(-50%, 0); }
+
+.loading {
+    position: absolute; inset: 0; z-index: 90; display: grid; place-content: center; justify-items: center; gap: 1.4rem;
+    color: var(--paper); background: var(--night); font: 1.3rem var(--font-body); opacity: 0; visibility: hidden; transition: opacity .3s, visibility .3s;
+}
+.loading--visible { opacity: 1; visibility: visible; }
+.loading__moon { width: 5rem; height: 5rem; border-radius: 50%; background: #fff1cb; box-shadow: 0 0 2.5rem #ffe9a8; animation: moon 1.8s ease-in-out infinite; }
+@keyframes moon { 50% { box-shadow: 0 0 .8rem #ffe9a8; transform: scale(.94); } }

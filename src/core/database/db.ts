@@ -6,26 +6,6 @@ import type { SaveData, SaveSlotId } from '../State.ts';
 
 // ─── Filas de cada tabla ──────────────────────────────────────────────────────
 
-export type PuzzleType = 'MULTIPLE_CHOICE' | 'FREE_TEXT' | 'INVENTORY';
-
-/** Definición de un puzzle (tabla `puzzles`). Pasa a archivos de contenido en E2. */
-export interface PuzzleData {
-    puzzleId: string;
-    type: PuzzleType;
-    /** Título visible al jugador. */
-    title?: string;
-    /** Enunciado del puzzle. */
-    description?: string;
-    /** Puntos que suma al resolverlo (DRM-079). */
-    score?: number;
-    /** MULTIPLE_CHOICE: opciones visibles. */
-    options?: string[];
-    /** MULTIPLE_CHOICE: índice correcto · FREE_TEXT: respuesta (sin distinguir mayúsculas). */
-    answer?: number | string;
-    /** INVENTORY: ítem que debe estar en el inventario. */
-    requiredItem?: string;
-}
-
 /** CG desbloqueado (tabla `gallery`). Meta-progreso: sobrevive a nuevas partidas. */
 export interface CgEntry {
     id: string;
@@ -46,7 +26,7 @@ export interface LegacyInventoryRow {
  *
  * Tablas:
  * - `characters` — actores y sus poses. Gestionado desde `/dev/characters.html`.
- * - `puzzles`    — definición de puzzles del juego.
+ * - `puzzles`    — sin uso: cada acertijo es un archivo de `public/puzzles/`. Se retira en DRM-022.
  * - `saves`      — partidas guardadas (autosave + 3 slots manuales).
  * - `gallery`    — CGs desbloqueados. Meta-progreso: sobrevive a nuevas partidas.
  * - `inventory`  — heredada de la versión 1, sin uso.
@@ -61,7 +41,6 @@ export interface LegacyInventoryRow {
  */
 export type DramaturgeDB = Dexie & {
     characters: Table<CharacterData, string>;
-    puzzles:    Table<PuzzleData, string>;
     inventory:  Table<LegacyInventoryRow, string>;
     saves:      Table<SaveData, SaveSlotId>;
     gallery:    Table<CgEntry, string>;

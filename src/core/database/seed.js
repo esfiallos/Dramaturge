@@ -1,19 +1,17 @@
 // src/core/database/seed.js
 //
 // Seed de producción.
-// Se ejecuta UNA SOLA VEZ cuando la DB está vacía (primera ejecución del juego).
+// En cada arranque se añaden los personajes que falten en la DB; los que ya están no se tocan.
 //
 // PARA AUDITAR / EDITAR PERSONAJES EN DEV → usar /dev/characters.html
 //
 // PARA AÑADIR UN PERSONAJE NUEVO:
 //   1. Añadir su entrada en CHARACTERS
 //   2. Poner sus sprites en /public/assets/sprites/{carpeta}/
-//   3. Si ya corriste el juego antes, borrar la DB en DevTools → Application → IndexedDB
-//      o añadir una nueva versión en db.ts para migrar automáticamente.
 //
-// PARA AÑADIR UN PUZZLE NUEVO:
-//   1. Añadir su entrada en PUZZLES con un puzzleId único (P01, P02, ...)
-//   2. Referenciarlo en el script .dan con: puzzle P01 pass:"..." fail:"..."
+// Para corregir uno que ya está en tu navegador, edítalo en ese panel.
+//
+// Los acertijos no están aquí: son archivos de public/puzzles/, y se crean en /dev/puzzles.html.
 
 // ─── Personajes ───────────────────────────────────────────────────────────────
 //
@@ -49,6 +47,19 @@ const CHARACTERS = [
         ],
     },
 
+    {
+        id:          'detective',
+        name:        'Detective',
+        basePath:    '/assets/sprites/detective/',
+        voicePrefix: 'DET_',
+        poses: [
+            { alias: 'neutral',   file: 'd_idle'     },
+            { alias: 'pensativa', file: 'd_thinking' },
+            { alias: 'idea',      file: 'd_idea'     },
+            { alias: 'explica',   file: 'd_explains' },
+        ],
+    },
+
     // ── Añadir nuevos personajes aquí ─────────────────────────────────────────
     // {
     //     id:          'guardian',
@@ -61,64 +72,19 @@ const CHARACTERS = [
     // },
 ];
 
-// ─── Puzzles ──────────────────────────────────────────────────────────────────
-//
-// Tipos soportados:
-//   MULTIPLE_CHOICE  { options: string[], answer: number (índice) }
-//   FREE_TEXT        { answer: string (comparación case-insensitive) }
-//   INVENTORY        { requiredItem: string (itemKey del inventario) }
-//
-// Campo común opcional:
-//   score            puntos que suma al resolverlo (puntaje acumulado, DRM-079)
-
-/** @type {import('./db.ts').PuzzleData[]} */
-const PUZZLES = [
-    {
-        puzzleId:    'P01',
-        type:        'MULTIPLE_CHOICE',
-        title:       'El Código del Bibliotecario',
-        description: '¿Cuántos sellos tiene el sello mayor de la biblioteca antigua?',
-        options:     ['Tres sellos', 'Siete sellos', 'Doce sellos'],
-        answer:      1,
-        score:       10,
-    },
-    {
-        puzzleId:    'P02',
-        type:        'FREE_TEXT',
-        title:       'La Contraseña Olvidada',
-        description: 'En el margen del diario encontraste una pista: «el nombre del primer guardián».',
-        answer:      'aldric',
-        score:       20,
-    },
-    {
-        puzzleId:    'P03',
-        type:        'INVENTORY',
-        title:       'La Puerta Sellada',
-        description: 'La puerta responde a la llave maestra.',
-        requiredItem: 'llave_maestra',
-    },
-
-    // ── Añadir nuevos puzzles aquí ────────────────────────────────────────────
-];
-
 // ─── Función principal ────────────────────────────────────────────────────────
 
 /**
- * Inserta los datos iniciales si la DB está vacía.
- * Idempotente: si ya hay personajes, no hace nada.
+ * Añade los personajes de CHARACTERS que falten. Los que ya están no se tocan:
+ * pudieron editarse en /dev/characters.html.
  *
  * @param {import('../database/db.ts').DramaturgeDB} db
- * @returns {Promise<boolean>} true si se ejecutó el seed, false si ya había datos
  */
 export async function seedProductionDB(db) {
-    const count = await db.characters.count();
-    if (count > 0) return false;
-
-    console.log('[Seed] DB vacía — insertando datos iniciales...');
-
-    await db.characters.bulkPut(CHARACTERS);
-    await db.puzzles.bulkPut(PUZZLES);
-
-    console.log(`[Seed] ✓ ${CHARACTERS.length} personaje(s) y ${PUZZLES.length} puzzle(s) insertados.`);
-    return true;
+    const known = await db.characters.toCollection().primaryKeys();
+    const missing = CHARACTERS.filter(({ id }) => !known.includes(id));
+    if (!missing.length) return;
+    // `put`: dos pestañas pueden arrancar a la vez.
+    await db.characters.bulkPut(missing);
+    console.log(`[Seed] ✓ Personajes añadidos: ${missing.map(({ id }) => id).join(', ')}.`);
 }

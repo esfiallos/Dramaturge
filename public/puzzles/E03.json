@@ -1,0 +1,32 @@
+{
+  "title": "La caja del roble",
+  "text": "La caja enterrada tiene un candado de tres ruedas. En la tapa, alguien grabó una ayuda para su propia mala memoria.",
+  "pieces": [
+    {
+      "type": "note",
+      "title": "En la tapa",
+      "text": "La primera es el doble de la última.\nLa del medio es la suma de las otras dos.\nEntre las tres suman doce."
+    }
+  ],
+  "answer": {
+    "type": "lock",
+    "wheels": "digits",
+    "code": "462"
+  },
+  "hints": [
+    "Si la del medio vale lo mismo que las otras dos juntas, es la mitad del total.",
+    "La del medio es un 6. Las otras dos suman 6, y una es el doble de la otra."
+  ],
+  "score": 30,
+  "hintCost": 10,
+  "attempts": 4,
+  "explanation": "La del medio es la mitad de doce: 6. Las otras suman 6 y una dobla a la otra: 4 y 2.",
+  "host": {
+    "character": "detective",
+    "poses": {
+      "thinking": "pensativa",
+      "pass": "idea",
+      "fail": "neutral"
+    }
+  }
+}

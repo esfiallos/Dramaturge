@@ -2,7 +2,7 @@
 //
 //
 // Para añadir un slot nuevo: editar solo este archivo.
-// SlotPanel y MenuSystem lo importan — el cambio se propaga solo.
+// SlotsScreen y App lo importan — el cambio se propaga solo.
 
 /**
  * @typedef {'autosave' | 'slot_1' | 'slot_2' | 'slot_3'} SlotId

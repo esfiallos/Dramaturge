@@ -1,0 +1,19 @@
+.screen--slots .slots__list { display: grid; grid-template-columns: repeat(2, 1fr); gap: 1.1rem; align-content: center; height: 100%; }
+.screen--slots .slots__card { position: relative; }
+.screen--slots .slots__pick {
+    display: grid; gap: .3rem; width: 100%; min-height: 9rem; padding: 1.2rem 1.4rem; align-content: center;
+    text-align: left; color: var(--ink); cursor: pointer;
+    background: var(--paper-light); border: 2px solid var(--line); border-radius: 1.1rem;
+    transition: border-color .15s, transform .15s, box-shadow .15s;
+}
+.screen--slots .slots__pick:hover:not(:disabled) { border-color: var(--teal); transform: translateY(-2px); box-shadow: 0 .5rem 1rem -.6rem var(--shadow); }
+.screen--slots .slots__pick:disabled { cursor: default; }
+.screen--slots .slots__card--empty .slots__pick { border-style: dashed; background: none; color: var(--ink-soft); }
+.screen--slots strong { font: 700 1.35rem/1.1 var(--font-display); }
+.screen--slots .slots__scene { font-size: 1.1rem; }
+.screen--slots .slots__meta { color: var(--ink-soft); }
+.screen--slots .slots__delete {
+    position: absolute; top: .7rem; right: .7rem; display: grid; place-items: center; width: 2.6rem; height: 2.6rem;
+    color: var(--ink-soft); background: none; border: 0; border-radius: 50%; cursor: pointer;
+}
+.screen--slots .slots__delete:hover { color: var(--danger); background: var(--danger-wash); }

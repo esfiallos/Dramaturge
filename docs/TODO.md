@@ -11,7 +11,7 @@ Historial de versiones completadas. **Lo pendiente vive en [`BACKLOG.md`](BACKLO
 - [x] Renderer PixiJS v8 — sprites, fondos, fade, slide, typewriter
 - [x] Audio con 3 canales (bgm · voice · se) + ducking de voz y pausa
 - [x] GameState + SaveManager — Dexie v4 + export/import JSON
-- [x] PuzzleSystem — MULTIPLE_CHOICE · FREE_TEXT · INVENTORY
+- [x] PuzzleSystem
 - [x] SceneManager — fetch `.dan` + caché de instrucciones
 - [x] MenuSystem — splash · pausa · slots · audio · state machine
 - [x] Herramientas dev — editor · characters · canvas · debug
@@ -78,7 +78,53 @@ Historial de versiones completadas. **Lo pendiente vive en [`BACKLOG.md`](BACKLO
 
 ---
 
+## Sin versión asignada — interfaz por pantallas
+
+- [x] `MenuSystem` y sus paneles sustituidos por `src/ui/` en TypeScript (DRM-017)
+- [x] Nuevo estilo visual de misterio y fantasía, con tokens en `src/ui/styles/`
+- [x] Herramientas de `/dev` rediseñadas, con vista previa integrada en el editor
+- [x] Aviso al llegar al final del guion
+- [x] Pantallas propias de acertijo y resolución, con pose según el resultado (parte de DRM-072)
+- [x] Intentos por puzzle con `attempts` (parte de DRM-073)
+- [x] Datos de la novela separados del motor en `src/novel.ts`
+
+---
+
 ## Pendiente
 
 Todo el trabajo pendiente (prioridades, deuda técnica y milestones) se
 gestiona en [`BACKLOG.md`](BACKLOG.md).
+
+## Puesta en escena
+
+- [x] Las animaciones esperan por defecto; `nowait` y `parallel … end` (DRM-050)
+- [x] Cambio de pose con fundido cruzado (DRM-051)
+- [x] Entradas y salidas: `fade`, `slide` por cualquier lado, `zoom`, `silhouette` (DRM-052)
+- [x] `move`: sitio libre, tamaño, espejo y orden (DRM-053)
+- [x] Cámara: `zoom`, `pan`, `roll`, `shake`, `reset` (DRM-056)
+- [x] Renderer en TypeScript y dividido: Director, Stage, Typewriter (DRM-016)
+- [x] Cargar vuelve a la frase o al acertijo en que se guardó
+- [x] Velocidad del texto en Ajustes; modo automático según la longitud
+- [ ] Ajustar tiempos por defecto tras probarlos en un navegador a 60 fps
+
+## Editor de escritura
+
+- [x] Escritura visual sobre el `.dan`, con modo Código (CodeMirror 6)
+- [x] Catálogo de comandos, formateador y posición de cada campo (DRM-109)
+- [x] Fichas, botones y menú `/`
+- [x] Guardar, abrir y crear escenas en `public/scripts/`
+- [x] Avisos de contenido inexistente (parte de DRM-031; falta actor sin `pawn`)
+- [x] «Probar desde aquí»
+- [ ] Buscar dentro del guion: necesita `@codemirror/search`
+
+## Acertijos
+
+- [x] Un archivo por acertijo en `public/puzzles/`, con validador en español (DRM-020 y DRM-021, solo acertijos)
+- [x] Ocho piezas, siete cifrados y diez formas de responder (DRM-071, 075, 076, 077)
+- [x] Hasta tres pistas que restan puntos, guardadas en la partida (parte de DRM-073 y DRM-074)
+- [x] Editor con plantillas, vista previa real y «Probar en grande» (DRM-106, sin finales)
+- [x] Editar y crear desde el guion; «Jugar escena» abre el juego completo
+- [x] Capítulo de prueba `pruebas/acertijos.dan` con cinco acertijos
+- [ ] Monedas de pista (DRM-074)
+- [ ] Simulaciones: jarras, cruzar el río, cerillas, piezas deslizantes
+- [ ] Poner nombre definitivo al personaje «Detective»

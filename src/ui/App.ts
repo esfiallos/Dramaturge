@@ -1,0 +1,413 @@
+// src/ui/App.ts
+//
+// Flujo del juego: qué pantalla se abre y qué hace cada botón.
+// Las pantallas no se conocen entre sí; avisan aquí con callbacks.
+
+import { SLOT_CONFIG } from '../config/slots.js';
+import type { Dramaturge } from '../core/Engine.ts';
+import { ReadProgress } from '../core/ReadProgress.ts';
+import type { SaveManager } from '../core/SaveManager.ts';
+import type { SceneManager } from '../core/SceneManager.js';
+import type { AudioSettings, SaveSlotId } from '../core/State.ts';
+import type { AudioManager } from '../modules/Audio.js';
+import type { PuzzleSystem } from '../modules/PuzzleSystem.ts';
+import type { Novel } from '../novel.ts';
+import type { Loading } from './components/Loading.ts';
+import type { Modal, ModalOptions } from './components/Modal.ts';
+import type { Toast } from './components/Toast.ts';
+import { PuzzleFlow } from './PuzzleFlow.ts';
+import { playTimeLabel, sceneLabel } from './sceneLabel.ts';
+import { ScreenManager } from './ScreenManager.ts';
+import { BacklogScreen } from './screens/backlog/BacklogScreen.ts';
+import { GalleryScreen } from './screens/gallery/GalleryScreen.ts';
+import { GameScreen } from './screens/game/GameScreen.ts';
+import { PauseScreen } from './screens/pause/PauseScreen.ts';
+import { loadTextSpeed, saveTextSpeed } from './textSpeed.ts';
+import { type AudioChannel, SettingsScreen } from './screens/settings/SettingsScreen.ts';
+import { type SlotsMode, SlotsScreen, type SlotStates } from './screens/slots/SlotsScreen.ts';
+import { TitleScreen } from './screens/title/TitleScreen.ts';
+
+/** Descarta dobles clics y rebotes de teclado. */
+const INPUT_COOLDOWN_MS = 60;
+
+const VOLUME_KEY: Record<AudioChannel, keyof AudioSettings> = {
+    bgm: 'bgmVolume', se: 'sfxVolume', voice: 'voiceVolume',
+};
+
+export interface AppServices {
+    engine: Dramaturge;
+    saveManager: SaveManager;
+    sceneManager: SceneManager;
+    puzzleSystem: PuzzleSystem;
+    audio: AudioManager;
+}
+
+export class App {
+    readonly #novel: Novel;
+    readonly #screens: ScreenManager;
+    readonly #modal: Modal;
+    readonly #toast: Toast;
+    readonly #loading: Loading;
+    readonly #read = new ReadProgress();
+
+    /** Pantallas de acertijo y resolución; se inyecta en PuzzleSystem. */
+    readonly puzzles: PuzzleFlow;
+
+    readonly #title: TitleScreen;
+    readonly #game: GameScreen;
+    readonly #pause: PauseScreen;
+    readonly #slots: SlotsScreen;
+    readonly #settings: SettingsScreen;
+    readonly #backlog: BacklogScreen;
+    readonly #gallery: GalleryScreen;
+
+    #services!: AppServices;
+    #busy = false;
+    #lastInput = 0;
+    /** El jugador tocó el volumen en esta sesión: manda sobre el de la partida cargada. */
+    #volumeChanged = false;
+
+    /** Monta las pantallas. Renderer se crea después: busca su DOM aquí. */
+    constructor(host: HTMLElement, novel: Novel, shared: { modal: Modal; toast: Toast; loading: Loading }) {
+        this.#novel   = novel;
+        this.#modal   = shared.modal;
+        this.#toast   = shared.toast;
+        this.#loading = shared.loading;
+        this.#screens = new ScreenManager(host);
+        const onBack = () => this.#back();
+
+        this.#title = new TitleScreen(novel, `v${__APP_VERSION__}`, {
+            onContinue: () => this.#continueLatest(),
+            onNewGame:  () => this.#newGame(),
+            onLoad:     () => this.#openSlots('load'),
+            onGallery:  () => this.#openGallery(),
+            onSettings: () => this.#openSettings(),
+        });
+        this.#game = new GameScreen({
+            onAdvance: () => this.#advance(),
+            onBacklog: () => this.#openBacklog(),
+            onAuto:    () => this.#toggleAuto(),
+            onSkip:    () => this.#toggleSkip(),
+            onSave:    () => this.#openSlots('save'),
+            onPause:   () => this.#openPause(),
+        });
+        this.#pause = new PauseScreen({
+            onResume:   onBack,
+            onSave:     () => this.#openSlots('save'),
+            onLoad:     () => this.#openSlots('load'),
+            onBacklog:  () => this.#openBacklog(),
+            onSettings: () => this.#openSettings(),
+            onExit:     () => this.#exitToTitle(),
+        });
+        this.#slots = new SlotsScreen({
+            onSave:   (id) => this.#saveTo(id),
+            onLoad:   (id) => this.#confirmLoad(id),
+            onDelete: (id) => this.#deleteSlot(id),
+            onBack,
+        });
+        this.#settings = new SettingsScreen({
+            onVolume: (channel, volume) => this.#setVolume(channel, volume),
+            onTextSpeed: (speed) => {
+                saveTextSpeed(speed);
+                this.#services.engine.renderer.setTextSpeed(speed);
+            },
+            onBack,
+        });
+        this.#backlog = new BacklogScreen({ onBack });
+        this.#gallery = new GalleryScreen({ onBack });
+
+        this.#screens.register(this.#title, this.#game, this.#pause, this.#slots,
+            this.#settings, this.#backlog, this.#gallery);
+        this.puzzles = new PuzzleFlow(this.#screens, {
+            onPause: () => this.#openPause(),
+            confirmGiveUp: () => this.#modal.ask({
+                title: '¿Dejar el acertijo?',
+                message: 'Contará como no resuelto y la historia seguirá por ese camino.',
+                confirmLabel: 'Dejarlo',
+                cancelLabel: 'Seguir pensando',
+            }),
+        });
+        host.append(this.#loading.root, this.#toast.root);
+        document.body.append(this.#modal.root);
+    }
+
+    /** `scene`: empieza por ahí en vez de por la portada (solo en desarrollo). */
+    async start(services: AppServices, scene: string | null = null): Promise<void> {
+        this.#services = services;
+        services.engine.renderer.setTextSpeed(loadTextSpeed());
+        services.engine.onLineRead = (file, count) => this.#read.set(file, count);
+        services.engine.onScriptEnd = () => void this.#exitToTitle({
+            title: 'Fin de la historia, por ahora',
+            message: 'Has llegado al final de lo que hay escrito. Gracias por jugar.',
+            confirmLabel: 'Volver al inicio',
+            cancelLabel: 'Quedarme aquí',
+        });
+        document.addEventListener('keydown', (event) => this.#onKey(event));
+        setInterval(() => this.#updateSceneLabel(), 1000);
+        await this.#showTitle();
+        if (scene) await this.#newGame(scene);
+    }
+
+    // ── Entrada del jugador ────────────────────────────────────────────────
+
+    #advance(): void {
+        if (this.#screens.current !== 'game' || this.#busy || this.#modal.isOpen) return;
+        const now = Date.now();
+        if (now - this.#lastInput < INPUT_COOLDOWN_MS) return;
+        this.#lastInput = now;
+        void this.#services.engine.next();
+    }
+
+    #onKey(event: KeyboardEvent): void {
+        if (this.#modal.isOpen || this.#busy) return;
+        const target = event.target as HTMLElement;
+        const typing = target.matches?.('input, textarea');
+        const { current } = this.#screens;
+
+        if (event.key === 'Escape') {
+            if (current === 'gallery' && this.#gallery.closeViewer()) return;
+            if (current === 'game' || current === 'puzzle' || current === 'verdict') this.#openPause();
+            else this.#back();
+        } else if (current === 'gallery' && event.key === 'ArrowLeft') {
+            this.#gallery.step(-1);
+        } else if (current === 'gallery' && event.key === 'ArrowRight') {
+            this.#gallery.step(1);
+        } else if (event.key.toLowerCase() === 'l' && !typing) {
+            if (current === 'backlog') this.#back();
+            else if (current === 'game') this.#openBacklog();
+        } else if ((event.code === 'Space' || event.code === 'Enter') && current === 'game'
+            && !typing && !target.closest?.('button, a')) {
+            event.preventDefault();
+            this.#advance();
+        }
+    }
+
+    // ── Navegación ─────────────────────────────────────────────────────────
+
+    #back(): void {
+        if (!this.#screens.back()) return;
+        if (this.#screens.current === 'game') this.#services.audio.pauseUnduck();
+    }
+
+    #enterGame(): void {
+        this.#game.setReadingMode(null);
+        this.#updateSceneLabel();
+        this.#screens.replace('game');
+        this.#services.audio.pauseUnduck();
+    }
+
+    async #showTitle(): Promise<void> {
+        this.#screens.replace('title');
+        this.#title.setHasSaves(Object.values(await this.#loadSlots()).some(Boolean));
+    }
+
+    #openPause(): void {
+        this.#stopReading();
+        this.#services.audio.pauseDuck();
+        const { state, sessionElapsedMs } = this.#services.engine;
+        this.#pause.update(sceneLabel(state.currentFile), playTimeLabel(state.playTime + sessionElapsedMs / 1000));
+        this.#screens.open('pause');
+    }
+
+    async #openSlots(mode: SlotsMode): Promise<void> {
+        this.#stopReading();
+        this.#slots.render(mode, await this.#loadSlots());
+        this.#screens.open('slots');
+    }
+
+    #openSettings(): void {
+        this.#settings.render(this.#services.engine.state.audioSettings, loadTextSpeed());
+        this.#screens.open('settings');
+    }
+
+    #openBacklog(): void {
+        this.#stopReading();
+        this.#backlog.render(this.#services.engine.backlog);
+        this.#screens.open('backlog');
+        this.#backlog.scrollToEnd();
+    }
+
+    async #openGallery(): Promise<void> {
+        this.#gallery.render(await this.#services.saveManager.listUnlockedCGs());
+        this.#screens.open('gallery');
+    }
+
+    #updateSceneLabel(): void {
+        this.#game.setScene(sceneLabel(this.#services.engine.state.currentFile));
+    }
+
+    // ── Partida ────────────────────────────────────────────────────────────
+
+    /** Evita que dos acciones largas se solapen y nunca deja la interfaz bloqueada. */
+    async #exclusive(message: string, action: () => Promise<void>): Promise<void> {
+        if (this.#busy) return;
+        this.#busy = true;
+        this.#loading.show(message);
+        try {
+            await action();
+        } catch (error) {
+            console.error('[App]', error);
+            this.#toast.show('Algo salió mal. Inténtalo de nuevo.');
+            await this.#showTitle();
+        } finally {
+            this.#loading.hide();
+            this.#busy = false;
+        }
+    }
+
+    async #newGame(scene = this.#novel.startScene): Promise<void> {
+        const { engine, audio, saveManager } = this.#services;
+        if (await saveManager.load('autosave') && !await this.#modal.ask({
+            title: '¿Empezar de nuevo?',
+            message: 'La partida nueva reemplazará tu autoguardado. Las ranuras no cambian.',
+            confirmLabel: 'Empezar',
+        })) return;
+
+        await this.#exclusive('Preparando la historia…', async () => {
+            audio.unlock();
+            this.#clearGame();
+            await this.#loadScene(scene);
+            this.#enterGame();
+            void engine.next();
+        });
+    }
+
+    async #continueLatest(): Promise<void> {
+        const saves = Object.entries(await this.#loadSlots())
+            .filter(([, save]) => save)
+            .sort(([, a], [, b]) => (b!.savedAt ?? 0) - (a!.savedAt ?? 0));
+        if (saves[0]) await this.#loadFrom(saves[0][0] as SaveSlotId);
+    }
+
+    async #confirmLoad(slotId: SaveSlotId): Promise<void> {
+        if (this.#screens.base === 'game' && !await this.#modal.ask({
+            title: '¿Cargar esta partida?',
+            message: 'Dejarás la partida actual. Lo que no hayas guardado se perderá.',
+            confirmLabel: 'Cargar',
+        })) return;
+        await this.#loadFrom(slotId);
+    }
+
+    async #loadFrom(slotId: SaveSlotId): Promise<void> {
+        await this.#exclusive('Abriendo tu partida…', async () => {
+            const { engine, audio, saveManager } = this.#services;
+            // Siempre de la DB: el motor modifica el objeto que recibe.
+            const saved = await saveManager.load(slotId);
+            if (!saved) throw new Error(`Ranura "${slotId}" vacía`);
+            if (this.#volumeChanged) saved.audioSettings = { ...engine.state.audioSettings };
+
+            audio.unlock();
+            this.#clearGame();
+            if (!saved.visualState?.bgm) audio.stopBGM(200);
+            const file = saved.currentFile;
+            await this.#loadScene(file.replace(/\.dan$/, ''));
+            await engine.resumeFromState(saved);
+            engine.highWaterMark = Math.max(engine.highWaterMark, this.#read.get(file));
+            this.#enterGame();
+            void engine.next();
+        });
+    }
+
+    async #loadScene(target: string): Promise<void> {
+        const { engine, sceneManager } = this.#services;
+        if (!await sceneManager.loadOnly(target)) throw new Error(`No se pudo cargar la escena "${target}"`);
+        engine.highWaterMark = this.#read.get(`${target}.dan`);
+    }
+
+    /** Descarta la partida en curso, incluido un puzzle a medias. */
+    #clearGame(): void {
+        this.#services.puzzleSystem.cancel();
+        this.#services.engine.reset();
+    }
+
+    async #exitToTitle(question: ModalOptions = {
+        title: '¿Volver al inicio?',
+        message: 'Tu avance queda en el autoguardado. Podrás seguir con «Continuar».',
+        confirmLabel: 'Volver al inicio',
+    }): Promise<void> {
+        const { engine, audio } = this.#services;
+        if (this.#modal.isOpen || !await this.#modal.ask(question)) return;
+        await this.#exclusive('Guardando…', async () => {
+            this.#stopReading();
+            await engine.saveToSlot('autosave');
+            audio.stopBGM(250);
+            this.#clearGame();
+            await this.#showTitle();
+        });
+    }
+
+    // ── Ranuras ────────────────────────────────────────────────────────────
+
+    async #loadSlots(): Promise<SlotStates> {
+        const { saveManager } = this.#services;
+        return Object.fromEntries(await Promise.all(
+            SLOT_CONFIG.IDS.map(async (id) => [id, await saveManager.load(id)] as const)));
+    }
+
+    async #saveTo(slotId: SaveSlotId): Promise<void> {
+        const { engine, saveManager } = this.#services;
+        const name = SLOT_CONFIG.DISPLAY_NAMES[slotId];
+        if (await saveManager.load(slotId) && !await this.#modal.ask({
+            title: `¿Reemplazar ${name}?`,
+            message: 'La partida que había en esta ranura se perderá.',
+            confirmLabel: 'Reemplazar',
+        })) return;
+        try {
+            await engine.saveToSlot(slotId);
+            this.#back();
+            this.#toast.show(`Partida guardada en ${name}`);
+        } catch (error) {
+            console.error('[App]', error);
+            this.#toast.show('No se pudo guardar. Inténtalo de nuevo.');
+        }
+    }
+
+    async #deleteSlot(slotId: SaveSlotId): Promise<void> {
+        const name = SLOT_CONFIG.DISPLAY_NAMES[slotId];
+        if (!await this.#modal.ask({
+            title: `¿Eliminar ${name}?`,
+            message: 'Esta partida se borrará y no podrás recuperarla.',
+            confirmLabel: 'Eliminar',
+        })) return;
+        await this.#services.saveManager.deleteSlot(slotId);
+        const saves = await this.#loadSlots();
+        this.#slots.render(this.#slots.mode, saves);
+        this.#title.setHasSaves(Object.values(saves).some(Boolean));
+        this.#toast.show(`${name} eliminada`);
+    }
+
+    // ── Lectura y sonido ───────────────────────────────────────────────────
+
+    /** Fuera de la pantalla de juego la historia no avanza sola. */
+    #stopReading(): void {
+        if (this.#screens.current !== 'game' && this.#screens.current !== 'pause') return;
+        this.#services.engine.stopAllReadingModes();
+        this.#game.setReadingMode(null);
+    }
+
+    #toggleAuto(): void {
+        const { engine } = this.#services;
+        const active = engine.toggleAutoMode();
+        this.#game.setReadingMode(active ? 'auto' : null);
+        // Si la línea ya terminó nada dispararía el avance: se arranca aquí.
+        if (active && !engine.isBlocked) void engine.next();
+    }
+
+    #toggleSkip(): void {
+        const { engine } = this.#services;
+        if (!engine.skipMode && engine.currentIndex >= engine.highWaterMark) {
+            this.#toast.show('Desde aquí todo es nuevo: no hay texto leído que saltar');
+            return;
+        }
+        const active = engine.triggerSkipMode(() => this.#game.setReadingMode(null));
+        this.#game.setReadingMode(active ? 'skip' : null);
+        // Completa la línea que se está escribiendo para que el salto empiece ya.
+        if (active && engine.isBlocked) void engine.next();
+    }
+
+    #setVolume(channel: AudioChannel, volume: number): void {
+        this.#volumeChanged = true;
+        this.#services.audio.setVolume(channel, volume);
+        this.#services.engine.state.audioSettings[VOLUME_KEY[channel]] = volume;
+    }
+}

@@ -1,6 +1,7 @@
 # Dramaturge
 
-> Motor de novelas visuales para web con scripting propio, puzzles integrados y estética de misterio.  
+> Motor de novelas visuales para web con scripting propio y puzzles integrados.  
+> La historia incluida (Valeria y Miki) es solo de prueba.  
 > JavaScript vanilla · Vite · PixiJS v8 · Dexie v4.
 
 ---
@@ -31,7 +32,7 @@
 | Render 2D | PixiJS v8 |
 | UI / Texto | DOM puro |
 | Persistencia | Dexie v4 (IndexedDB) |
-| Estilos | CSS puro · Cinzel / Crimson Pro |
+| Estilos | CSS puro · Almendra / Alegreya |
 | Scripting | Koedan — lenguaje `.dan` propio (Table-Driven Parser) |
 
 ---
@@ -48,7 +49,7 @@ npm run preview
 
 Node.js 20.19+ o 22.12+ (requisito de Vite 7). Sin otras dependencias de sistema.
 
-`npm run dev` abre el editor de scripts en `/dev/editor.html`, no el juego. Para ver el juego en desarrollo ir a `localhost:5173/` manualmente.
+`npm run dev` abre el editor de scripts en `/dev/editor.html`, no el juego. Para ver el juego en desarrollo ir a `localhost:5173/` manualmente. Direcciones, recorrido de prueba y problemas frecuentes: [`docs/PRUEBAS.md`](docs/PRUEBAS.md).
 
 **Dependencias principales** — no requieren configuración adicional más allá de `npm install`:
 - `pixi.js ^8` — importado directamente como ESM, Vite lo bundlea sin plugins
@@ -65,6 +66,8 @@ Node.js 20.19+ o 22.12+ (requisito de Vite 7). Sin otras dependencias de sistema
 |---|---|
 | [`README.md`](README.md) | Este archivo — setup, índice, contribución |
 | [`CONTRIBUTING.md`](CONTRIBUTING.md) | Guía de contribución — Issues, PRs, convenciones, reglas del engine |
+| [`docs/PRUEBAS.md`](docs/PRUEBAS.md) | Levantar el proyecto, direcciones y recorrido de prueba |
+| [`docs/ACERTIJOS.md`](docs/ACERTIJOS.md) | Crear acertijos en el editor y añadir tipos nuevos |
 | [`docs/KOEDAN.md`](docs/KOEDAN.md) | Referencia completa del lenguaje de scripting `.dan` |
 | [`docs/rfc/KOEDAN-2.0.md`](docs/rfc/KOEDAN-2.0.md) | Especificación aprobada de Koedan 2.0 (se implementa en E3/E4) |
 | [`docs/WORKFLOW.md`](docs/WORKFLOW.md) | Incorporación de assets, personajes, seed.js, PWA |
@@ -82,9 +85,14 @@ Node.js 20.19+ o 22.12+ (requisito de Vite 7). Sin otras dependencias de sistema
 
 | Archivo | Clase / Módulo | Responsabilidad |
 |---|---|---|
-| `src/main.js` | — | Bootstrap · instancia todos los módulos · **InputGate** centralizado |
-| `src/style.css` | — | Sistema de diseño · tokens CSS · fuentes · layout base |
-| `src/menu-additions.css` | — | HUD activo · backlog · galería · responsive · letterbox |
+| `src/main.js` | — | Bootstrap · crea los servicios y arranca `App` |
+| `src/novel.ts` | `NOVEL` | Datos de la novela: título, primera escena, acompañante de los acertijos |
+| `src/ui/PuzzleFlow.ts` | `PuzzleFlow` | Pantallas de acertijo y resolución |
+| `src/ui/App.ts` | `App` | Flujo entre pantallas · teclado · guardar y cargar |
+| `src/ui/ScreenManager.ts` | `ScreenManager` | Pila de pantallas: solo la superior es visible e interactiva |
+| `src/ui/screens/<nombre>/` | `TitleScreen` · `GameScreen` · `PuzzleScreen` · `VerdictScreen` · `PauseScreen` · `SlotsScreen` · `SettingsScreen` · `BacklogScreen` · `GalleryScreen` | Una carpeta por pantalla, con su `.ts` y su `.css` |
+| `src/ui/components/` | `Modal` · `Toast` · `Loading` · `sheet` | Piezas compartidas entre pantallas |
+| `src/ui/styles/` | — | `tokens.css` (colores y fuentes) · `base.css` · `components.css` (marcos, placas, botones) |
 | `src/core/Engine.ts` | `Dramaturge` | Bucle de avance (CUÁNDO avanzar) · skip/auto · autosave |
 | `src/core/InstructionExecutor.ts` | `InstructionExecutor` | Ejecución de cada instrucción (CÓMO) · condiciones · backlog |
 | `src/core/State.ts` | `GameState` | Tipos del save (`GameStateSnapshot`, `SaveData`, `SaveSlotId`) · flags · inventario · `highWaterMark` · `visualState` |
@@ -93,30 +101,33 @@ Node.js 20.19+ o 22.12+ (requisito de Vite 7). Sin otras dependencias de sistema
 | `src/core/models/Character.ts` | `Character` | Modelo de actor cargado en memoria |
 | `src/core/parser/Instruction.ts` | — | Tipos de las instrucciones: unión discriminada `Instruction` + `InstructionHandlers` |
 | `src/core/parser/Grammar.ts` | — | Regex nombrados por tipo de instrucción Koedan |
-| `src/core/parser/Parser.ts` | `KParser` | Table-Driven · 2 pases: match + `resolveBlocks` (if/else/endif → COND_JUMP/JUMP) |
-| `src/core/database/db.ts` | `db` | Schema Dexie v3 tipado (`PuzzleData`, `CgEntry`…) · tablas: characters · puzzles · saves · gallery |
+| `src/core/parser/Parser.ts` | `KParser` | Table-Driven · 3 pases: match, `parallel`, if/else/endif → COND_JUMP/JUMP · `outline()` para el editor |
+| `src/core/lang/` | — | Catálogo de comandos · formato canónico · avisos de contenido inexistente · «Probar desde aquí» |
+| `src/core/database/db.ts` | `db` | Schema Dexie v3 tipado (`CgEntry`…) · tablas: characters · saves · gallery |
 | `src/core/database/seed.js` | — | Bootstrap de DB vacía · corre una vez · generado desde `/dev/characters.html` |
-| `src/modules/Renderer.js` | `Renderer` | PixiJS v8 · sprites · fondos · typewriter · letterbox 16:9 · resize |
+| `src/modules/Renderer.ts` | `Renderer` | Lo que se ve en la escena: cuadro de texto, fundidos, efectos · letterbox 16:9 |
+| `src/modules/stage/` | `Director` · `Stage` | Reproducción de animaciones · fondo, personajes y cámara (PixiJS v8) · tiempos por defecto |
+| `src/modules/Typewriter.ts` | `Typewriter` | Texto carácter a carácter con pausas en la puntuación |
 | `src/modules/Audio.js` | `AudioManager` | 3 canales con Howler.js · ducking de voz y pausa · fades |
-| `src/modules/PuzzleSystem.js` | `PuzzleSystem` | MULTIPLE_CHOICE · FREE_TEXT · INVENTORY · Promise-based |
-| `src/modules/MenuSystem.js` | `MenuSystem` | State machine · menú principal · pausa · orquesta los paneles |
-| `src/modules/panels/*.js` | `SlotPanel` · `AudioPanel` · `BacklogPanel` · `GalleryPanel` · `ModalPanel` | Paneles autónomos del menú |
+| `src/modules/PuzzleSystem.ts` | `PuzzleSystem` | Ciclo de un acertijo: pregunta, resolución, intentos, pistas y puntos |
+| `src/modules/puzzle/` | — | Tipos, catálogo, cifrados, comprobación y validación de acertijos |
+| `src/core/ReadProgress.ts` | `ReadProgress` | Hasta dónde se leyó cada escena, para el modo saltar |
 | `src/config/slots.js` | `SLOT_CONFIG` | Fuente única de verdad de los slots de guardado |
 
 ### Herramientas de desarrollo (`dev/`)
 
 | Archivos | URL | Función |
 |---|---|---|
-| `editor.html` / `editor.js` | `/dev/editor.html` | Editor de scripts `.dan` · preview en tiempo real · exportador de VO (CSV) |
-| `characters.html` / `characters.js` | `/dev/characters.html` | Gestión de personajes · derivación auto de paths · export seed.js |
-| `canvas.html` / `canvas.js` | `/dev/canvas.html` | Vista del renderer con HUD de prueba y controles manuales |
+| `editor.html` / `editor.ts`, `editor/` | `/dev/editor.html` | Editor de guiones: escritura visual o código · fichas · menú `/` · guarda en `public/scripts/` · revisión · vista previa · guion de voces (CSV) |
+| `characters.html` / `characters.js` | `/dev/characters.html` | Gestión de personajes con retratos · derivación auto de paths · exportar para `seed.js` |
+| `canvas.html` / `canvas.js` | `/dev/canvas.html` | Vista previa de una escena; la usa el editor y se puede abrir aparte |
 | `debug.html` / `debug.js` | `/dev/debug.html` | Consola de estado del engine en tiempo real |
 
 ### Configuración y entrada
 
 | Archivo | Descripción |
 |---|---|
-| `index.html` | Viewport de producción · capas z-index documentadas · meta PWA |
+| `index.html` | Contenedor del juego (`#stage`) · meta PWA |
 | `public/manifest.json` | PWA · `orientation: landscape` · `display: standalone` |
 | `public/sw.js` | Service Worker cache-first |
 | `vite.config.js` | Config Vite MPA mode |
@@ -155,19 +166,26 @@ Node.js 20.19+ o 22.12+ (requisito de Vite 7). Sin otras dependencias de sistema
 │           ├── se/               ← Efectos  (mp3)
 │           └── voice/            ← Voces  {voicePrefix}{id}.mp3
 ├── src/
-│   ├── main.js · style.css · menu-additions.css
+│   ├── main.js · novel.ts · globals.d.ts
 │   ├── config/slots.js
 │   ├── core/
 │   │   ├── Engine.ts · InstructionExecutor.ts · EngineHooks.ts · State.ts
 │   │   ├── SaveManager.ts · SceneManager.js
 │   │   ├── models/Character.ts
 │   │   ├── parser/Instruction.ts · Grammar.ts · Parser.ts
+│   │   ├── lang/commands.ts · format.ts · content.ts · startAt.ts
 │   │   └── database/db.ts · seed.js
-│   └── modules/
-│       ├── Renderer.js · Audio.js · PuzzleSystem.js · MenuSystem.js
-│       └── panels/  ← Slot · Audio · Backlog · Gallery · Modal
+│   ├── modules/
+│   │   ├── Renderer.ts · Typewriter.ts · Audio.js · PuzzleSystem.ts
+│   │   └── stage/       ← Director · Stage · camera · effects · presets
+│   └── ui/
+│       ├── App.ts · ScreenManager.ts
+│       ├── components/  ← Modal · Toast · Loading · sheet
+│       ├── screens/     ← title · game · puzzle · verdict · pause · slots · settings · backlog · gallery
+│       └── styles/      ← tokens.css · base.css · components.css · art/
 └── dev/
-    ├── editor.html · editor.js
+    ├── editor.html · editor.ts · editor/ · project.ts
+    ├── server/projectFiles.js   ← guardar escenas; solo en npm run dev
     ├── characters.html · characters.js
     ├── canvas.html · canvas.js
     └── debug.html · debug.js
@@ -235,11 +253,11 @@ Ver [`docs/WORKFLOW.md`](docs/WORKFLOW.md) para el proceso completo de incorpora
 | Tabla | PK | Notas |
 |---|---|---|
 | `characters` | `id` | Actores y poses — gestionado desde `/dev/characters.html` |
-| `puzzles` | `puzzleId` | Puzzles del juego |
+| `puzzles` | `puzzleId` | Sin uso: los acertijos son archivos en `public/puzzles/` |
 | `saves` | `slotId` | 3 slots + autosave |
 | `gallery` | `id` | CGs desbloqueados — **meta-progreso, sobrevive a todo** |
 
-`seed.js` puebla la DB en instalación fresca. Se genera desde `/dev/characters.html` → **Exportar seed.js**.  
+`seed.js` puebla la DB en instalación fresca. Se genera desde `/dev/characters.html` → **Exportar para seed.js**.  
 Ver [`docs/ARQUITECTURA.md`](docs/ARQUITECTURA.md) para el schema completo y reglas de migración.
 
 ---
@@ -278,9 +296,9 @@ Ver [`docs/ARQUITECTURA.md`](docs/ARQUITECTURA.md) para el schema completo y reg
 
 | URL | Función |
 |---|---|
-| `/dev/editor.html` | Editor de scripts `.dan` con exportador de líneas de voz (CSV) |
-| `/dev/characters.html` | Gestión de personajes · derivación auto de paths · export seed.js |
-| `/dev/canvas.html` | Vista del renderer con HUD de prueba y controles manuales |
+| `/dev/editor.html` | Editor de scripts `.dan` con vista previa, revisión y guion de voces (CSV) |
+| `/dev/characters.html` | Gestión de personajes con retratos · derivación auto de paths · exportar para `seed.js` |
+| `/dev/canvas.html` | Vista previa de una escena; la usa el editor y se puede abrir aparte |
 | `/dev/debug.html` | Consola de estado del engine en tiempo real |
 
 ---

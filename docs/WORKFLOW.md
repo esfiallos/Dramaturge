@@ -68,7 +68,7 @@ public/assets/audio/voice/
 
 En el script el número va entre corchetes: `valeria:neutral "Texto." [001]`
 
-El prefijo (`VAL_`, `MIK_`) viene del personaje en la base de datos. El exportador de voces en el editor genera el CSV con todos los IDs y textos listos para grabar.
+El prefijo (`VAL_`, `MIK_`) viene del personaje en la base de datos. En el editor, *Más → Guion de voces* genera el CSV con el número, el texto y el nombre de archivo de cada línea.
 
 ---
 
@@ -92,20 +92,20 @@ Convención: carpeta con el ID del personaje en minúsculas, archivos en snake_c
 
 Abrir `/dev/characters.html`.
 
-Al escribir el ID (`aldric`), los campos **basePath** y **voicePrefix** se derivan automáticamente:
+Pulsar **Nuevo personaje**. Al escribir el nombre (`Aldric`) se rellenan solos el ID, la **carpeta de imágenes** y el **prefijo de voces**:
 
-- basePath → `/assets/sprites/aldric/`  
-- voicePrefix → `ALD_`
+- Carpeta de imágenes → `/assets/sprites/aldric/`  
+- Prefijo de voces → `ALD_`
 
 Si los nombres no son los correctos, se editan directamente. Son campos de texto normales.
 
-Para las poses, cada fila es un par **alias → archivo**. El alias es lo que se escribe en el script; el archivo es el nombre real en la carpeta. Al salir del campo de alias, el campo de archivo se completa automáticamente como `alias.webp` — editar si el nombre real es distinto.
+Para las poses, cada fila es un par **alias → archivo**. El alias es lo que se escribe en el script; el archivo es el nombre real en la carpeta. Al salir del campo de alias, el campo de archivo se completa con el mismo nombre, sin extensión — editar si el nombre real es distinto.
 
 Guardar. El personaje queda disponible inmediatamente en `pawn aldric`.
 
 ### Paso 3 — Sincronizar con seed.js (cuando corresponda)
 
-El botón **Exportar seed.js** en `/dev/characters.html` genera el bloque de código para pegar en `src/core/database/seed.js`. Esto es el backup del estado de la DB — sirve para que alguien que clone el repo o borre IndexedDB pueda restaurar los personajes sin pasar por la UI.
+El botón **Exportar para seed.js** en `/dev/characters.html` genera el bloque de código para pegar en `src/core/database/seed.js`. Esto es el backup del estado de la DB — sirve para que alguien que clone el repo o borre IndexedDB pueda restaurar los personajes sin pasar por la UI.
 
 No es necesario hacerlo en cada cambio. Hacerlo como checkpoint cuando el elenco está estable o antes de un despliegue.
 
@@ -128,7 +128,15 @@ public/scripts/
 
 El goto usa la ruta relativa sin extensión: `goto cap01/scene_02_pass`
 
-Para escribir y probar scripts sin ejecutar el juego completo: `/dev/editor.html`
+Para escribir y probar escenas sin ejecutar el juego completo: `/dev/editor.html`
+
+- **Escribir:** en una línea vacía, lo que se teclea es narración. Enter tras un diálogo sigue con el mismo personaje; Enter en uno vacío sale de él.
+- **Insertar:** con los botones, o con `/` en una línea vacía (`/zoom`, `/entra`…).
+- **Cambiar datos:** clic en una etiqueta o en un diálogo abre su ficha, con lo que hay en el proyecto.
+- **Automático:** el reparto (`pawn`), las comillas y el cierre de los bloques.
+- **Guardar** (Ctrl+S) escribe en `public/scripts/`. Si el archivo cambió fuera, pregunta antes.
+- **Probar escena** (Ctrl+Enter) o **desde aquí** (Ctrl+Mayús+Enter), que monta el fondo y los personajes de ese punto. Supone que las condiciones anteriores se cumplieron.
+- **Código** muestra el `.dan` tal cual.
 
 ---
 

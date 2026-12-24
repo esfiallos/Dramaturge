@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="icon" type="image/svg+xml" href="/assets/icons/favicon.svg">
+    <title>Acertijos · Dramaturge</title>
+</head>
+<body>
+    <main class="workshop">
+        <nav class="panel list" aria-label="Acertijos del proyecto">
+            <h2>Acertijos <button type="button" class="btn btn--primary" data-icon="plus" id="btn-new">Nuevo</button></h2>
+            <ul id="puzzle-list"></ul>
+        </nav>
+        <section class="design">
+            <div class="toolbar" id="actions" hidden>
+                <strong id="puzzle-id"></strong> <span id="status" class="muted" role="status"></span>
+                <span class="spacer"></span>
+                <button type="button" class="btn" data-icon="copy" id="btn-duplicate">Duplicar</button>
+                <button type="button" class="btn btn--danger" data-icon="trash" id="btn-delete">Borrar</button>
+                <button type="button" class="btn" data-icon="save" id="btn-save" title="Ctrl+S">Guardar</button>
+            </div>
+            <div id="form"></div>
+        </section>
+        <aside>
+            <section class="panel try" id="try">
+                <h2>Vista previa <span class="spacer"></span>
+                    <button type="button" class="btn" data-icon="play" id="btn-try">Probar en grande</button></h2>
+                <div class="try__frame"><iframe id="preview" title="Vista previa del acertijo" src="/dev/puzzle-preview.html"></iframe></div>
+            </section>
+            <section class="panel review">
+                <h2>Revisión <span id="review-count"></span></h2>
+                <div id="review" aria-live="polite"></div>
+            </section>
+        </aside>
+    </main>
+    <script type="module" src="./puzzles.ts"></script>
+</body>
+</html>

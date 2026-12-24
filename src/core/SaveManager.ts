@@ -59,7 +59,7 @@ export class SaveManager {
      * Devuelve todos los CGs desbloqueados, ordenados por fecha de desbloqueo.
      *
      * Encapsula el acceso a la tabla `gallery` de IndexedDB.
-     * MenuSystem nunca necesita saber que esa tabla existe.
+     * La interfaz nunca necesita saber que esa tabla existe.
      */
     async listUnlockedCGs(): Promise<CgEntry[]> {
         if (!this.#db.gallery) return [];

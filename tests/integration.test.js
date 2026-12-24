@@ -49,7 +49,15 @@ function createMockRenderer() {
         renderSprite:      vi.fn().mockResolvedValue(undefined),
         hideSprite:        vi.fn().mockResolvedValue(undefined),
         updateSprite:      vi.fn().mockResolvedValue(undefined),
-        modeTransition:    vi.fn().mockResolvedValue(undefined),
+        moveSprite:        vi.fn().mockResolvedValue(undefined),
+        reorderSprite:     vi.fn(),
+        faceHeight:        vi.fn(() => null),
+        moveCamera:        vi.fn().mockResolvedValue(undefined),
+        hideTextBox:       vi.fn().mockResolvedValue(undefined),
+        finishAnimations:  vi.fn(),
+        pause:             vi.fn().mockResolvedValue(undefined),
+        coverScreen:       vi.fn().mockResolvedValue(undefined),
+        setTextSpeed:      vi.fn(),
         applyNarrationMode: vi.fn(),
         activateInstantMode: vi.fn(),
         skipTypewriter:    vi.fn(),
@@ -438,6 +446,21 @@ describe('Integración — goto y escenas', () => {
     });
 });
 
+describe('Integración — fin del guion', () => {
+
+    it('avisa al agotar las instrucciones, no antes', async () => {
+        const { engine } = createTestEngine();
+        engine.onScriptEnd = vi.fn();
+        await engine.loadScript(parser.parse('narrate "Última línea."'));
+
+        await engine.next();
+        expect(engine.onScriptEnd).not.toHaveBeenCalled();
+
+        await engine.next();
+        expect(engine.onScriptEnd).toHaveBeenCalledTimes(1);
+    });
+});
+
 // ─────────────────────────────────────────────────────────────────────────────
 
 describe('Integración — script completo con múltiples mecánicas', () => {
@@ -736,7 +759,7 @@ describe('Cargar partida — personajes fuera de pantalla', () => {
         await wait(50);
 
         expect(renderer.renderSprite).toHaveBeenCalledWith(
-            'miki', expect.stringContaining('m_idle'), 'right', undefined);
+            'miki', expect.stringContaining('m_idle'), 'right', expect.objectContaining({ effect: undefined }));
         expect(errorSpy).not.toHaveBeenCalledWith(expect.stringContaining('no está cargado'));
 
         // El diálogo usa el nombre visible del personaje, no su ID.
@@ -754,5 +777,38 @@ describe('Cargar partida — personajes fuera de pantalla', () => {
         expect(renderer.renderSprite).not.toHaveBeenCalledWith('fantasma', expect.anything(), expect.anything(), expect.anything());
         expect(errorSpy).toHaveBeenCalledWith(expect.stringContaining('"fantasma" no encontrado'));
         expect(engine.backlog.at(-1)?.text).toBe('Sigue.');
+    });
+});
+
+// ─────────────────────────────────────────────────────────────────────────────
+// DRM-133 — El texto tras un puzzle es narración normal
+// ─────────────────────────────────────────────────────────────────────────────
+
+describe('DRM-133 — texto de acierto o fallo del puzzle', () => {
+
+    it('tras un diálogo, se escribe como narración y queda en el historial', async () => {
+        const { engine, renderer } = createTestEngine();
+
+        await runScript(engine, [
+            'pawn miki',
+            'miki:neutral "¿Qué tan lista estás?"',
+            'puzzle P01 pass:"Correcto, eran siete." fail:"No era eso."',
+        ].join('\n'));
+
+        expect(renderer.typewriter).toHaveBeenLastCalledWith(null, 'Correcto, eran siete.', expect.any(Function));
+        expect(engine.backlog.at(-1)).toEqual({ speaker: null, text: 'Correcto, eran siete.' });
+        expect(engine.state.visualState.mode).toBe('narrate');
+    });
+
+    it('tras una narración, también se escribe como narración', async () => {
+        const { engine, renderer } = createTestEngine();
+
+        await runScript(engine, [
+            'narrate "La sala estaba en silencio."',
+            'puzzle P01 pass:"Bien." fail:"Mal."',
+        ].join('\n'));
+
+        expect(renderer.typewriter).toHaveBeenLastCalledWith(null, 'Bien.', expect.any(Function));
+        expect(engine.backlog.map(entry => entry.text)).toEqual(['La sala estaba en silencio.', 'Bien.']);
     });
 });

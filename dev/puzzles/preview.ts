@@ -1,0 +1,53 @@
+// dev/puzzles/preview.ts — juega el acertijo que se está diseñando, con las pantallas del juego.
+// Entrada: postMessage({ puzzle, waiting }) desde dev/puzzles.ts. Al terminar vuelve a empezar.
+
+import '../../src/ui/styles/tokens.css';
+import '../../src/ui/styles/base.css';
+import '../../src/ui/styles/components.css';
+import '../canvas.css';
+
+import { db } from '../../src/core/database/db.ts';
+import { GameState } from '../../src/core/State.ts';
+import { PuzzleSystem } from '../../src/modules/PuzzleSystem.ts';
+import type { PuzzleData } from '../../src/modules/puzzle/types.ts';
+import { NOVEL } from '../../src/novel.ts';
+import { PuzzleFlow } from '../../src/ui/PuzzleFlow.ts';
+import { ScreenManager } from '../../src/ui/ScreenManager.ts';
+
+const message = document.getElementById('preview-message')!;
+const screens = new ScreenManager(document.getElementById('stage')!);
+screens.register({ name: 'game', root: document.createElement('section') });
+screens.replace('game');
+const flow = new PuzzleFlow(screens, { confirmGiveUp: async () => true });
+
+let state = new GameState();
+let puzzle: PuzzleData;
+let version = 0;
+const system = new PuzzleSystem(db, flow, NOVEL.puzzleHost, () => state, async () => puzzle);
+
+async function play() {
+    const current = ++version;
+    system.cancel();
+    while (current === version) {
+        state = new GameState({
+            // Objetos de relleno para que elegir el correcto no sea la única opción.
+            inventory: puzzle.answer.type === 'item' ? ['carta_antigua', puzzle.answer.item, 'farol'] : [],
+        });
+        await system.open(puzzle.id);
+    }
+}
+
+addEventListener('message', ({ data, origin }) => {
+    if (origin !== location.origin || !data?.puzzle) return;
+    message.hidden = !data.waiting;
+    message.textContent = data.waiting ?? '';
+    if (data.waiting) {
+        version++;
+        system.cancel();
+        return;
+    }
+    puzzle = data.puzzle;
+    // Mientras se escribe en la ficha, la vista previa no debe quitarle el foco.
+    void play();
+});
+parent.postMessage('puzzle-preview-ready', location.origin);

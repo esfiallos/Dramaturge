@@ -1,0 +1,25 @@
+#char-list { flex: 1; overflow-y: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(23rem, 1fr)); gap: 1rem; align-content: start; padding: .3rem 1.25rem 2rem; }
+.char { display: grid; grid-template-columns: 9rem 1fr; min-height: 15rem; }
+.char__portrait { display: grid; place-items: end center; overflow: hidden; background: linear-gradient(#b9a5d8, #f2c4b8); }
+.char__portrait img { width: 100%; height: 15rem; object-fit: cover; object-position: top; }
+.char__body { display: flex; flex-direction: column; gap: .6rem; padding: 1rem; min-width: 0; }
+.char h2 { font: 700 1.5rem/1.1 var(--font-display); }
+.char code { font: .85rem var(--font-code); color: var(--ink-soft); overflow-wrap: anywhere; }
+.char__poses { display: flex; flex-wrap: wrap; gap: .35rem; }
+.char__poses button { padding: .15rem .65rem; font: 500 .92rem var(--font-ui); color: var(--teal-ink); background: var(--teal-wash); border: 1.5px solid transparent; border-radius: 1rem; cursor: pointer; }
+.char__poses button[aria-pressed="true"] { border-color: var(--teal); }
+.char__actions { display: flex; gap: .5rem; margin-top: auto; }
+#char-list .blank { grid-column: 1 / -1; display: grid; justify-items: center; gap: 1rem; }
+.field-row { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+.field { display: grid; gap: .25rem; font-weight: 500; }
+.field input, .pose-row input { width: 100%; min-height: 38px; padding: .35rem .75rem; font: 400 1rem var(--font-ui); color: var(--ink); background: var(--paper-light); border: 1.5px solid var(--line); border-radius: .6rem; }
+.field input:disabled { background: var(--paper-deep); color: var(--ink-soft); }
+fieldset { display: grid; gap: .5rem; justify-items: start; padding: .8rem 1rem 1rem; border: 1.5px solid var(--line); border-radius: .8rem; }
+legend { padding: 0 .4rem; font-weight: 700; }
+#poses-list { display: grid; gap: .4rem; width: 100%; }
+.pose-row { display: grid; grid-template-columns: 38px 1fr 1fr 40px; gap: .5rem; align-items: center; width: 100%; }
+.pose-row--head { font-size: .92rem; }
+.pose-row__thumb { width: 38px; height: 38px; object-fit: cover; object-position: top; border-radius: .5rem; background: var(--paper-deep); }
+#form-error { min-height: 1.4em; font-weight: 500; color: var(--danger); }
+#export-code { max-height: 45vh; overflow: auto; padding: 1rem; font: .82rem/1.5 var(--font-code); background: var(--paper-light); border: 1.5px solid var(--line); border-radius: .6rem; }
+@media (max-width: 560px) { #char-list { grid-template-columns: 1fr; } .field-row { grid-template-columns: 1fr; } }
