@@ -51,10 +51,37 @@ interface ConditionalFrame {
     column: number;
 }
 
+/** Tramo del guion: posiciones absolutas, `to` exclusivo. */
+export interface Span {
+    from: number;
+    to: number;
+}
+
+/** Nota del guionista (`# …`). */
+export interface CommentStatement {
+    type: 'COMMENT';
+    text: string;
+    line: number;
+}
+
+/** Una instrucción o nota con su lugar en el archivo. Lo que edita el editor. */
+export interface Statement extends Span {
+    instruction: MatchedInstruction | CommentStatement;
+    /** Primera y última línea física (0-based). */
+    line: number;
+    endLine: number;
+    /** Cuántos bloques `if` o `parallel` la contienen. */
+    depth: number;
+    /** Lugar de cada campo. En un texto de varias líneas, solo el de `text`. */
+    fields: Record<string, Span>;
+}
+
 /** Línea lógica: una o varias líneas físicas unidas por un texto multilínea. */
 interface LogicalLine {
     text: string;
     lineIndex: number;
+    /** Última línea física que ocupa. */
+    endLineIndex: number;
     /** Columna (1-based) donde empieza el texto en la línea física. */
     column: number;
     isUnterminated: boolean;
@@ -112,6 +139,27 @@ const QUOTED_TEXT_GROUPS = ['text', 'passText', 'failText', 'title'];
 function hasOpenQuote(line: string): boolean {
     const unescapedQuotes = (line.match(/\\.|"/g) ?? []).filter(token => token === '"');
     return unescapedQuotes.length % 2 === 1;
+}
+
+/** Lugar de cada campo de una instrucción dentro del guion. */
+function fieldSpans(
+    { type }: Statement['instruction'], source: string, offset: number, isMultiline: boolean,
+): Record<string, Span> {
+    const spans: Record<string, Span> = {};
+    const regex = PARSE_RULES.find((parseRule) => parseRule.type === type)?.regex;
+
+    if (regex && !isMultiline) {
+        // El indicador `d` da la posición de cada grupo.
+        const groups = new RegExp(regex.source, `${regex.flags}d`).exec(source)?.indices?.groups ?? {};
+        for (const [name, range] of Object.entries(groups)) {
+            if (range) spans[name] = { from: offset + range[0], to: offset + range[1] };
+        }
+    } else if (type === 'DIALOGUE' || type === 'NARRATE') {
+        const start = firstQuoteIndex(source) + 1;
+        const end   = start + firstQuoteIndex(source.slice(start));
+        spans.text = { from: offset + start, to: offset + end };
+    }
+    return spans;
 }
 
 /** Convierte `\"` en `"` y `\\` en `\` dentro de los grupos de texto. */
@@ -289,6 +337,48 @@ export class KParser {
         return { instructions, diagnostics };
     }
 
+    /**
+     * Las instrucciones y notas tal como están escritas, con su lugar exacto,
+     * sin compilar los bloques. Es la vista que usa el editor.
+     */
+    outline(rawScript: string): Statement[] {
+        const lines    = rawScript.split('\n');
+        const comments: LogicalLine[] = [];
+        const logical  = this.#joinLogicalLines(lines, comments);
+        const all      = [...logical, ...comments].sort((a, b) => a.lineIndex - b.lineIndex);
+
+        const lineStarts: number[] = [];
+        let offset = 0;
+        for (const line of lines) {
+            lineStarts.push(offset);
+            offset += line.length + 1;
+        }
+
+        let depth = 0;
+        return all.map((entry) => {
+            const { text, lineIndex, endLineIndex, isUnterminated } = entry;
+            const from = lineStarts[lineIndex] + entry.column - 1;
+            const to   = lineStarts[endLineIndex] + lines[endLineIndex].trimEnd().length;
+
+            const instruction: Statement['instruction'] = text.startsWith('#')
+                ? { type: 'COMMENT', text: text.replace(/^#\s?/, ''), line: lineIndex }
+                : isUnterminated
+                    ? { type: 'UNKNOWN', raw: text, line: lineIndex }
+                    : this.#matchSingleLine(text, lineIndex).instruction;
+
+            const { type } = instruction;
+            const opens  = type === 'PARALLEL' || type.startsWith('IF_');
+            const closes = type === 'END' || type === 'ENDIF';
+            if (closes || type === 'ELSE') depth = Math.max(depth - 1, 0);
+            const statement: Statement = {
+                instruction, from, to, line: lineIndex, endLine: endLineIndex, depth,
+                fields: fieldSpans(instruction, rawScript.slice(from, to), from, endLineIndex > lineIndex),
+            };
+            if (opens || type === 'ELSE') depth++;
+            return statement;
+        });
+    }
+
     // ─────────────────────────────────────────────────────────────────────────
     // PASE 1 — Match de líneas
     // ─────────────────────────────────────────────────────────────────────────
@@ -334,7 +424,7 @@ export class KParser {
      * abiertas, una línea que empieza con `#` es texto, no comentario.
      * La línea lógica conserva el índice de la línea donde empieza.
      */
-    #joinLogicalLines(lines: string[]): LogicalLine[] {
+    #joinLogicalLines(lines: string[], comments: LogicalLine[] = []): LogicalLine[] {
         const logicalLines: LogicalLine[] = [];
         let open: { parts: string[]; lineIndex: number; column: number } | null = null;
 
@@ -345,23 +435,27 @@ export class KParser {
                 if (trimmedLine) open.parts.push(trimmedLine);
                 const joined = open.parts.join(' ');
                 if (hasOpenQuote(joined)) return;
-                logicalLines.push({ text: joined, lineIndex: open.lineIndex, column: open.column, isUnterminated: false });
+                logicalLines.push({ text: joined, lineIndex: open.lineIndex, endLineIndex: lineIndex, column: open.column, isUnterminated: false });
                 open = null;
                 return;
             }
 
-            if (!trimmedLine || trimmedLine.startsWith('#')) return;
+            if (!trimmedLine) return;
 
             const column = firstColumn(rawLine);
+            if (trimmedLine.startsWith('#')) {
+                comments.push({ text: trimmedLine, lineIndex, endLineIndex: lineIndex, column, isUnterminated: false });
+                return;
+            }
             if (hasOpenQuote(trimmedLine)) {
                 open = { parts: [trimmedLine], lineIndex, column };
                 return;
             }
-            logicalLines.push({ text: trimmedLine, lineIndex, column, isUnterminated: false });
+            logicalLines.push({ text: trimmedLine, lineIndex, endLineIndex: lineIndex, column, isUnterminated: false });
         });
 
         if (open) {
-            logicalLines.push({ text: open.parts.join(' '), lineIndex: open.lineIndex, column: open.column, isUnterminated: true });
+            logicalLines.push({ text: open.parts.join(' '), lineIndex: open.lineIndex, endLineIndex: lines.length - 1, column: open.column, isUnterminated: true });
         }
         return logicalLines;
     }

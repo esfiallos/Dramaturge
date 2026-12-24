@@ -1,0 +1,112 @@
+// src/core/lang/format.ts
+//
+// Escribe Koedan en su forma canónica a partir de los campos (DRM-109).
+// Es el único sitio que sabe dónde va cada palabra: el editor nunca monta
+// texto de guion por su cuenta.
+
+import type { MatchedInstruction, Statement } from '../parser/Parser.ts';
+
+/** Campos de una instrucción como texto. Un campo vacío o ausente se omite. */
+export type Values = Record<string, string | undefined>;
+
+export const INDENT = '    ';
+
+/** Escapa un texto para ponerlo entre comillas. */
+export function escapeText(text: string): string {
+    return text.replace(/["\\]/g, '\\$&');
+}
+
+const quote = (text = '') => `"${escapeText(text)}"`;
+
+/** `500ms` y `0.50s` → `0.5s`; una duración sin unidad son segundos. */
+export function canonicalDuration(time: string | undefined): string {
+    const match = /^(\d+(?:\.\d+)?)(ms|s)?$/.exec(time?.trim() ?? '');
+    if (!match) return time ?? '';
+    return `${match[2] === 'ms' ? Number(match[1]) / 1000 : Number(match[1])}s`;
+}
+
+/** Une las partes que tienen algo. */
+const words = (...parts: (string | false | undefined)[]) => parts.filter(Boolean).join(' ');
+
+const timing = ({ time, ease, nowait }: Values) =>
+    words(time && canonicalDuration(time), ease, nowait && 'nowait');
+const entrance = ({ effect, side }: Values) => words(effect, effect === 'slide' && side);
+
+type Writer = (values: Values) => string;
+
+const shake: Writer = (v) => words(`camera shake ${canonicalDuration(v.time)}`, v.intensity, v.nowait && 'nowait');
+
+const WRITERS: Record<Exclude<MatchedInstruction['type'], 'UNKNOWN'> | 'COMMENT', Writer> = {
+    COMMENT:   (v) => words('#', v.text),
+    DIALOGUE:  (v) => words(`${v.actor}:${v.pose}`, quote(v.text), v.vo && `[${v.vo}]`),
+    NARRATE:   (v) => words('narrate', quote(v.text)),
+
+    PAWN_LOAD:   (v) => `pawn ${v.names}`,
+    SPRITE_SHOW: (v) => words(`show ${v.actor}:${v.pose} at ${v.slot}`, entrance(v), timing(v)),
+    SPRITE_HIDE: (v) => words(`hide ${v.actor}`, entrance(v), timing(v)),
+    SPRITE_MOVE: (v) => words(`move ${v.actor}`, v.slot && `to ${v.slot}`, v.scale && `scale ${v.scale}`,
+        v.flip && 'flip', v.order, timing(v)),
+
+    BG_CHANGE: (v) => words(`bg.set ${v.target}`, v.effect || (v.time && 'fade'), timing({ ...v, ease: undefined })),
+    AUDIO:     (v) => words(`audio.${v.audioType} ${v.action || 'play'}[${v.param}]`, v.vol),
+
+    CAMERA_ZOOM:  (v) => words(`camera zoom ${v.zoom}`, v.target && `at ${v.target}`, timing(v)),
+    CAMERA_PAN:   (v) => words(`camera pan to ${v.x} ${v.y}`, timing(v)),
+    CAMERA_ROLL:  (v) => words(`camera roll ${v.degrees}`, timing(v)),
+    CAMERA_SHAKE: shake,
+    CAMERA_RESET: (v) => words('camera reset', timing(v)),
+    PARALLEL:     () => 'parallel',
+    END:          () => 'end',
+
+    FX_SHAKE:    shake, // forma antigua
+    FX_FLASH:    (v) => `fx flash ${v.color} ${canonicalDuration(v.duration)}`,
+    FX_VIGNETTE: (v) => `fx vignette ${v.state}`,
+
+    WAIT:   (v) => `wait ${canonicalDuration(v.duration)}`,
+    PUZZLE: (v) => `puzzle ${v.puzzleId} pass:${quote(v.passText)} fail:${quote(v.failText)}`,
+    GOTO:   (v) => words(`goto ${v.target}`, v.fadeColor && `fade:${v.fadeColor}`),
+
+    SET_FLAG:         (v) => `set flag.${v.key} = ${v.value}`,
+    INVENTORY_ADD:    (v) => `set inventory.add ${v.item}`,
+    INVENTORY_REMOVE: (v) => `set inventory.remove ${v.item}`,
+    UNLOCK:           (v) => words(`unlock ${v.cgId}`, v.title && `title:${quote(v.title)}`),
+
+    IF_FLAG:      (v) => `if flag.${v.key} ${v.op} ${v.value}`,
+    IF_SCORE:     (v) => `if score ${v.op} ${v.value}`,
+    IF_INVENTORY: (v) => `if inventory.has ${v.item}`,
+    ELSE:         () => 'else',
+    ENDIF:        () => 'endif',
+};
+
+export type WritableType = keyof typeof WRITERS;
+
+/** Una línea de Koedan en forma canónica, sin sangría. */
+export function formatInstruction(type: WritableType, values: Values): string {
+    return WRITERS[type](values);
+}
+
+/** Los campos de una instrucción como texto: lo contrario de `formatInstruction`. */
+export function valuesOf(instruction: Statement['instruction']): Values {
+    const values: Values = {};
+    for (const [key, value] of Object.entries(instruction)) {
+        if (key === 'type' || key === 'line' || key === 'children' || value === undefined || value === false) continue;
+        values[key] = Array.isArray(value) ? value.join(', ') : String(value);
+    }
+    if (instruction.type === 'FX_SHAKE') return { time: values.duration };
+    return values;
+}
+
+/**
+ * Da a un guion su forma canónica: sangría, espacios y variantes antiguas.
+ * No toca textos de varias líneas, notas, líneas vacías ni lo que no entiende.
+ */
+export function formatScript(source: string, statements: Statement[]): string {
+    const lines = source.split('\n');
+    for (const { instruction, from, to, line, endLine, depth } of statements) {
+        const canonical = instruction.type === 'UNKNOWN' || instruction.type === 'COMMENT' || endLine > line
+            ? source.slice(from, to).split('\n')[0]
+            : formatInstruction(instruction.type, valuesOf(instruction));
+        lines[line] = INDENT.repeat(depth) + canonical;
+    }
+    return lines.map((line) => line.trimEnd()).join('\n');
+}

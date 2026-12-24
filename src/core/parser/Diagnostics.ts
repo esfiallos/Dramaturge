@@ -70,19 +70,24 @@ export function editDistance(a: string, b: string): number {
     return previous[b.length];
 }
 
-/** La palabra clave más parecida, o null si ninguna está cerca. */
-export function closestKeyword(word: string): string | null {
+/** La opción más parecida, o null si ninguna está cerca. */
+export function closest(word: string, options: readonly string[]): string | null {
     const maxDistance = word.length <= 4 ? 1 : 2;
     let best: string | null = null;
     let bestDistance = Infinity;
-    for (const keyword of KEYWORDS) {
-        const distance = editDistance(word.toLowerCase(), keyword);
+    for (const option of options) {
+        const distance = editDistance(word.toLowerCase(), option.toLowerCase());
         if (distance < bestDistance) {
-            best = keyword;
+            best = option;
             bestDistance = distance;
         }
     }
     return bestDistance <= maxDistance ? best : null;
+}
+
+/** La palabra clave más parecida, o null si ninguna está cerca. */
+export function closestKeyword(word: string): string | null {
+    return closest(word, KEYWORDS);
 }
 
 // ─── Diagnóstico de una línea no reconocida ──────────────────────────────────
