@@ -1,0 +1,85 @@
+// dev/editor/toolbar.ts — botones para insertar comandos y menús desplegables.
+
+import { COMMANDS, type Command, type Group } from '../../src/core/lang/commands.ts';
+import { icon, type IconName } from '../../src/ui/icons.ts';
+
+export const GROUPS: { id: Group; label: string; icon: IconName }[] = [
+    { id: 'text',   label: 'Texto',     icon: 'pen' },
+    { id: 'actor',  label: 'Personaje', icon: 'people' },
+    { id: 'scene',  label: 'Escena',    icon: 'image' },
+    { id: 'camera', label: 'Cámara',    icon: 'expand' },
+    { id: 'audio',  label: 'Sonido',    icon: 'mic' },
+    { id: 'puzzle', label: 'Acertijo',  icon: 'key' },
+    { id: 'logic',  label: 'Historia',  icon: 'book' },
+    { id: 'note',   label: 'Nota',      icon: 'copy' },
+];
+export const groupIcon = (group: Group) => GROUPS.find(({ id }) => id === group)!.icon;
+
+/** Comandos que se ofrecen, en orden. */
+export const OFFERED = COMMANDS.filter(({ hidden }) => !hidden);
+
+interface MenuItem { label: string; help?: string; run: () => void }
+
+/** Botón con un menú: flechas para moverse, Escape para cerrar. */
+export function menuButton(content: string, items: MenuItem[], className = ''): HTMLElement {
+    const wrapper = document.createElement('div');
+    wrapper.className = 'menu';
+    wrapper.innerHTML = `<button type="button" class="${className}" aria-haspopup="menu" aria-expanded="false">${content}</button>
+        <div class="menu__list" role="menu" hidden></div>`;
+    const button = wrapper.querySelector('button')!;
+    const list = wrapper.querySelector<HTMLElement>('.menu__list')!;
+
+    const toggle = (open: boolean) => {
+        list.hidden = !open;
+        button.setAttribute('aria-expanded', String(open));
+        // Pegado a la derecha si no cabe.
+        if (open) list.classList.toggle('menu__list--end', wrapper.getBoundingClientRect().left + list.offsetWidth > innerWidth - 8);
+    };
+    for (const { label, help, run } of items) {
+        const item = document.createElement('button');
+        item.type = 'button';
+        item.setAttribute('role', 'menuitem');
+        item.append(label);
+        if (help) item.append(Object.assign(document.createElement('small'), { textContent: help }));
+        item.addEventListener('click', () => { toggle(false); run(); });
+        list.append(item);
+    }
+    button.addEventListener('click', () => {
+        toggle(list.hidden);
+        if (!list.hidden) list.querySelector('button')?.focus();
+    });
+    wrapper.addEventListener('keydown', (event) => {
+        if (list.hidden) return;
+        const options = [...list.querySelectorAll('button')];
+        const index = options.indexOf(document.activeElement as HTMLButtonElement);
+        const step = { ArrowDown: 1, ArrowUp: -1 }[event.key];
+        if (step) options[(index + step + options.length) % options.length].focus();
+        else if (event.key === 'Escape') { toggle(false); button.focus(); }
+        else return;
+        event.preventDefault();
+    });
+    wrapper.addEventListener('focusout', (event) => {
+        if (!wrapper.contains(event.relatedTarget as Node)) toggle(false);
+    });
+    return wrapper;
+}
+
+export function mountInsertBar(container: HTMLElement, onInsert: (command: Command) => void): void {
+    const direct = (command: Command, name: IconName) => {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.title = command.help;
+        button.innerHTML = `${icon(name)}${command.label}`;
+        button.addEventListener('click', () => onInsert(command));
+        return button;
+    };
+    for (const group of GROUPS) {
+        const commands = OFFERED.filter((command) => command.group === group.id);
+        const elements = group.id === 'text' || commands.length === 1
+            ? commands.map((command) => direct(command, group.icon))
+            : [menuButton(`${icon(group.icon)}${group.label} ▾`,
+                commands.map((command) => ({ label: command.label, help: command.help, run: () => onInsert(command) })))];
+        elements.forEach((element) => { element.dataset.group = group.id; });
+        container.append(...elements);
+    }
+}

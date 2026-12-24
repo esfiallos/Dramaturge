@@ -8,27 +8,27 @@
 </head>
 <body>
     <div class="toolbar">
-        <input id="filename" type="text" value="scene_01" spellcheck="false" aria-label="Nombre del archivo, sin .dan">
-        <select id="project-scenes" aria-label="Abrir una escena del proyecto"><option value="">Abrir escena del proyecto…</option></select>
-        <button type="button" class="btn" data-icon="folder" id="btn-open">Abrir archivo</button>
+        <select id="project-scenes" aria-label="Escena abierta"></select>
+        <button type="button" class="btn" data-icon="plus" id="btn-new">Nueva</button>
+        <button type="button" class="btn" data-icon="save" id="btn-save" title="Ctrl+S">Guardar</button>
+        <span id="more"></span>
         <input id="load-file" type="file" accept=".dan,.txt" hidden>
-        <button type="button" class="btn" data-icon="save" id="btn-save" title="Ctrl+S">Descargar .dan</button>
-        <button type="button" class="btn" data-icon="mic" id="btn-export-vo" title="Tabla de líneas para grabar voces">Guion de voces</button>
         <span class="spacer"></span>
+        <div class="switch" role="group" aria-label="Cómo ver el guion">
+            <button type="button" data-mode-button="writing">Escritura</button>
+            <button type="button" data-mode-button="code">Código</button>
+        </div>
+        <button type="button" class="btn" data-icon="next" id="btn-run-here" title="Ctrl+Mayús+Enter">Probar desde aquí</button>
         <button type="button" class="btn btn--primary" data-icon="play" id="btn-run" title="Ctrl+Enter">Probar escena</button>
     </div>
-    <div class="insert" role="toolbar" aria-label="Insertar en el guion"><span class="muted">Insertar</span></div>
+    <div class="insert" id="insert-bar" role="toolbar" aria-label="Insertar en el guion"></div>
     <main class="editor">
         <section class="panel code">
-            <div id="line-numbers" aria-hidden="true"></div>
-            <div id="code-area">
-                <div id="highlight" aria-hidden="true"></div>
-                <textarea id="script" spellcheck="false" autocomplete="off" autocapitalize="off" aria-label="Guion"
-                    placeholder="Escribe tu escena, o inserta un bloque con los botones de arriba."></textarea>
-            </div>
-            <footer><span id="status-pos"></span><span id="status-count"></span><span class="spacer"></span><span>Borrador guardado en este navegador</span></footer>
+            <div id="script"></div>
+            <footer><span id="status-pos"></span><span id="status-count"></span><span class="spacer"></span><span id="status-file" role="status"></span></footer>
         </section>
         <aside>
+            <section class="panel inspector" id="inspector" aria-label="Ficha"></section>
             <section class="panel preview">
                 <h2>Vista previa <span id="preview-step" class="muted"></span>
                     <span class="spacer"></span>
@@ -45,6 +45,6 @@
             </section>
         </aside>
     </main>
-    <script type="module" src="./editor.js"></script>
+    <script type="module" src="./editor.ts"></script>
 </body>
 </html>

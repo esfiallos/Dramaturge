@@ -103,6 +103,15 @@ export function diagnoseUnknownLine(text: string, line: number, column: number):
     const firstWord = text.split(/\s+/)[0];
     const wordSpan  = { line, column, endColumn: column + firstWord.length };
 
+    if (/^(?:\w+:\w+|narrate)\s*""/.test(text)) {
+        return {
+            ...wordSpan,
+            severity:   'warning',
+            message:    'El texto está vacío: esta línea se salta al jugar.',
+            suggestion: 'Escribe algo o bórrala.',
+        };
+    }
+
     if (KEYWORD_USAGE[firstWord]) {
         return {
             ...wordSpan,

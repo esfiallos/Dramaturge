@@ -6,7 +6,7 @@
     "target": "ES2022",
     "module": "ESNext",
     "moduleResolution": "bundler",
-    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "lib": ["ES2023", "DOM", "DOM.Iterable"],
     "types": ["vite/client"],
 
     "allowJs": true,
@@ -23,7 +23,7 @@
     "noFallthroughCasesInSwitch": true,
     "forceConsistentCasingInFileNames": true
   },
-  // dev/ se incorpora al migrar las herramientas (DRM-018).
+  // Del resto de dev/ falta migrar Depurar, Personajes y la vista previa (DRM-018).
   // vite.config.js corre en Node y no comparte entorno con el navegador.
-  "include": ["src", "tests"]
+  "include": ["src", "tests", "dev/editor", "dev/editor.ts", "dev/project.ts"]
 }

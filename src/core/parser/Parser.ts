@@ -141,18 +141,26 @@ function hasOpenQuote(line: string): boolean {
     return unescapedQuotes.length % 2 === 1;
 }
 
+/** Diálogo o narración sin nada entre las comillas. */
+const EMPTY_TEXT = /^(?:\w+:\w+|narrate)\s*""\s*(?:\[\w+\])?$/;
+
 /** Lugar de cada campo de una instrucción dentro del guion. */
 function fieldSpans(
-    { type }: Statement['instruction'], source: string, offset: number, isMultiline: boolean,
+    { type }: Statement['instruction'], source: string, offset: number, isMultiline: boolean, isEmptyText: boolean,
 ): Record<string, Span> {
     const spans: Record<string, Span> = {};
     const regex = PARSE_RULES.find((parseRule) => parseRule.type === type)?.regex;
 
     if (regex && !isMultiline) {
         // El indicador `d` da la posición de cada grupo.
-        const groups = new RegExp(regex.source, `${regex.flags}d`).exec(source)?.indices?.groups ?? {};
+        const groups = new RegExp(regex.source, `${regex.flags}d`).exec(isEmptyText ? source.replace('""', '"-"') : source)?.indices?.groups ?? {};
         for (const [name, range] of Object.entries(groups)) {
             if (range) spans[name] = { from: offset + range[0], to: offset + range[1] };
+        }
+        if (isEmptyText && spans.text) {
+            // Se deshace el carácter de relleno.
+            spans.text.to = spans.text.from;
+            if (spans.vo) spans.vo = { from: spans.vo.from - 1, to: spans.vo.to - 1 };
         }
     } else if (type === 'DIALOGUE' || type === 'NARRATE') {
         const start = firstQuoteIndex(source) + 1;
@@ -360,11 +368,14 @@ export class KParser {
             const from = lineStarts[lineIndex] + entry.column - 1;
             const to   = lineStarts[endLineIndex] + lines[endLineIndex].trimEnd().length;
 
+            // Un texto recién empezado (`""`) no se puede jugar, pero sí editar.
+            const isEmptyText = !isUnterminated && EMPTY_TEXT.test(text);
             const instruction: Statement['instruction'] = text.startsWith('#')
                 ? { type: 'COMMENT', text: text.replace(/^#\s?/, ''), line: lineIndex }
                 : isUnterminated
                     ? { type: 'UNKNOWN', raw: text, line: lineIndex }
-                    : this.#matchSingleLine(text, lineIndex).instruction;
+                    : this.#matchSingleLine(isEmptyText ? text.replace('""', '"-"') : text, lineIndex).instruction;
+            if (isEmptyText && 'text' in instruction) instruction.text = '';
 
             const { type } = instruction;
             const opens  = type === 'PARALLEL' || type.startsWith('IF_');
@@ -372,7 +383,7 @@ export class KParser {
             if (closes || type === 'ELSE') depth = Math.max(depth - 1, 0);
             const statement: Statement = {
                 instruction, from, to, line: lineIndex, endLine: endLineIndex, depth,
-                fields: fieldSpans(instruction, rawScript.slice(from, to), from, endLineIndex > lineIndex),
+                fields: fieldSpans(instruction, rawScript.slice(from, to), from, endLineIndex > lineIndex, isEmptyText),
             };
             if (opens || type === 'ELSE') depth++;
             return statement;

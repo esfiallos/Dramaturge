@@ -10,6 +10,7 @@ import { db }               from '../src/core/database/db.ts';
 import { seedProductionDB } from '../src/core/database/seed.js';
 import { Dramaturge }       from '../src/core/Engine.ts';
 import { KParser }          from '../src/core/parser/Parser.ts';
+import { startAt }          from '../src/core/lang/startAt.ts';
 import { SceneManager }     from '../src/core/SceneManager.js';
 import { GameState }        from '../src/core/State.ts';
 import { AudioManager }     from '../src/modules/Audio.js';
@@ -92,6 +93,17 @@ async function boot() {
     renderer.setTextSpeed(loadTextSpeed());
     await renderer.init();
     await seedProductionDB(db);
-    await engine.loadScript(parser.parse(script));
+    // «Probar desde aquí»: se monta la escena al instante y se sigue por esa línea.
+    const full = parser.parse(script);
+    const from = Number(new URLSearchParams(location.search).get('from'));
+    const start = from > 0 ? startAt(parser.outline(script), from - 1) : { prologue: '', line: 0 };
+    if (start.prologue) {
+        engine.skipMode = true;
+        await engine.loadScript(parser.parse(start.prologue));
+        await engine.next();
+        engine.skipMode = false;
+    }
+    await engine.loadScript(full);
+    engine.currentIndex = Math.max(full.findIndex(({ line }) => line >= start.line), 0);
     await engine.next();
 }
