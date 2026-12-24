@@ -2,12 +2,9 @@
 //
 // DRM-133 — Animaciones que no se pisan.
 //
-// Antes, cada fade o tween añadía su propia función al ticker de PixiJS sin
-// cancelar las anteriores. Si se avanzaba rápido, varias animaciones movían
-// el mismo valor (p. ej. la opacidad de la capa de sprites) a la vez y
-// producían parpadeos. Ahora cada objeto tiene, por canal, una sola
-// animación activa: empezar otra cancela la anterior, que continúa desde
-// el valor actual.
+// Cada objeto tiene, por canal, una sola animación activa: empezar otra
+// cancela la anterior, que continúa desde el valor actual. Además se pueden
+// completar todas a la vez (un clic del jugador) o cancelarlas (salir de la escena).
 
 /** La parte del ticker de PixiJS que se usa. */
 export interface TickerLike {
@@ -16,36 +13,44 @@ export interface TickerLike {
 }
 
 /** Qué propiedad anima un tween: una animación activa por objeto y canal. */
-export type TweenChannel = 'alpha' | 'position';
+export type TweenChannel =
+    | 'alpha' | 'position' | 'scale' | 'rotation' | 'shade' | 'flip' | 'pose' | 'entrance' | 'shake' | 'time';
 
 interface ActiveTween {
-    tick: () => void;
-    settle: () => void;
+    /** Salta al estado final y termina. */
+    finish: () => void;
+    /** Se detiene donde está y termina. */
+    stop: () => void;
 }
 
-export function createTweener(ticker: TickerLike, now: () => number = () => performance.now()) {
-    const active = new WeakMap<object, Map<TweenChannel, ActiveTween>>();
+export interface TweenerOptions {
+    /**
+     * Tiempo máximo que avanza una animación en un fotograma. Tras un tirón,
+     * la animación continúa donde iba en lugar de saltar al final.
+     */
+    maxFrameMs?: number;
+}
 
-    function channelsOf(target: object): Map<TweenChannel, ActiveTween> {
-        let channels = active.get(target);
-        if (!channels) {
-            channels = new Map();
-            active.set(target, channels);
-        }
-        return channels;
-    }
+export function createTweener(
+    ticker: TickerLike,
+    now: () => number = () => performance.now(),
+    { maxFrameMs = Infinity }: TweenerOptions = {},
+) {
+    const active = new Map<object, Map<TweenChannel, ActiveTween>>();
 
     /**
-     * Detiene la animación de un canal. El valor queda donde estaba y la
-     * promesa de esa animación se resuelve (quien la esperaba continúa).
+     * Detiene la animación de un canal, o todas las del objeto si no se indica.
+     * El valor queda donde estaba y la promesa se resuelve (quien la esperaba continúa).
      */
-    function cancel(target: object, channel: TweenChannel): void {
+    function cancel(target: object, channel?: TweenChannel): void {
         const channels = active.get(target);
-        const current  = channels?.get(channel);
-        if (!current) return;
-        ticker.remove(current.tick);
-        channels!.delete(channel);
-        current.settle();
+        if (!channels) return;
+        if (channel) channels.get(channel)?.stop();
+        else for (const tween of [...channels.values()]) tween.stop();
+    }
+
+    function forEachActive(action: (tween: ActiveTween) => void): void {
+        for (const tween of [...active.values()].flatMap((channels) => [...channels.values()])) action(tween);
     }
 
     /**
@@ -62,25 +67,47 @@ export function createTweener(ticker: TickerLike, now: () => number = () => perf
         }
 
         return new Promise<void>((resolve) => {
-            const start = now();
+            let last    = now();
+            let elapsed = 0;
+
+            const tick = () => {
+                const time = now();
+                elapsed += Math.min(time - last, maxFrameMs);
+                last = time;
+                if (elapsed >= ms) entry.finish();
+                else step(elapsed / ms);
+            };
             const entry: ActiveTween = {
-                settle: resolve,
-                tick: () => {
-                    const t = Math.min((now() - start) / ms, 1);
-                    step(t);
-                    if (t >= 1) {
-                        ticker.remove(entry.tick);
-                        if (channelsOf(target).get(channel) === entry) channelsOf(target).delete(channel);
-                        resolve();
+                stop: () => {
+                    ticker.remove(tick);
+                    const channels = active.get(target);
+                    if (channels?.get(channel) === entry) {
+                        channels.delete(channel);
+                        if (channels.size === 0) active.delete(target);
                     }
+                    resolve();
+                },
+                finish: () => {
+                    step(1);
+                    entry.stop();
                 },
             };
-            channelsOf(target).set(channel, entry);
-            ticker.add(entry.tick);
+
+            const channels = active.get(target) ?? new Map<TweenChannel, ActiveTween>();
+            channels.set(channel, entry);
+            active.set(target, channels);
+            ticker.add(tick);
         });
     }
 
-    return { tween, cancel };
+    return {
+        tween,
+        cancel,
+        /** Lleva todas las animaciones a su estado final. */
+        finishAll: () => forEachActive((entry) => entry.finish()),
+        /** Detiene todas las animaciones donde estén. */
+        cancelAll: () => forEachActive((entry) => entry.stop()),
+    };
 }
 
 export type Tweener = ReturnType<typeof createTweener>;

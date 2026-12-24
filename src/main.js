@@ -13,7 +13,7 @@ import { SceneManager }     from './core/SceneManager.js';
 import { GameState }        from './core/State.ts';
 import { AudioManager }     from './modules/Audio.js';
 import { PuzzleSystem }     from './modules/PuzzleSystem.ts';
-import { Renderer }         from './modules/Renderer.js';
+import { Renderer }         from './modules/Renderer.ts';
 import { NOVEL }            from './novel.ts';
 import { App }              from './ui/App.ts';
 import { Loading }          from './ui/components/Loading.ts';

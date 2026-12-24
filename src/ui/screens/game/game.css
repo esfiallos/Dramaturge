@@ -2,16 +2,17 @@
    son ids únicos que solo crea createStageView(). */
 #viewport { position: absolute; inset: 0; overflow: hidden; background: var(--night); }
 #click-zone { position: absolute; inset: 0; z-index: 30; cursor: pointer; }
-/* Por encima del cuadro de texto: el cambio diálogo ↔ narración ocurre tapado. */
+/* La opacidad de los fundidos y del cuadro la anima el Renderer: aquí no hay transiciones. */
 #scene-transition { position: absolute; inset: 0; z-index: 35; pointer-events: none; opacity: 0; background: var(--night); }
+
+#fx-vignette-overlay { position: absolute; inset: 0; z-index: 15; pointer-events: none; opacity: 0; background: radial-gradient(ellipse at center, transparent 55%, rgba(0, 0, 0, .72) 100%); }
+#fx-flash-overlay { position: absolute; inset: 0; z-index: 20; pointer-events: none; opacity: 0; }
 
 /* Diálogo */
 #text-box {
     position: absolute; left: 7%; right: 7%; bottom: 1.6rem; min-height: 11.5rem;
-    padding: 2.6rem 4.2rem 1.8rem; color: var(--ink); transition: opacity .2s;
+    padding: 2.6rem 4.2rem 1.8rem; color: var(--ink); opacity: 0;
 }
-/* Sin nada que decir (inicio de escena) el cuadro se retira. */
-#text-box:has(#char-name:empty):has(#char-text:empty) { opacity: 0; transition-delay: .35s; }
 #char-name { position: absolute; top: -1.5rem; left: 2.8rem; min-width: 13rem; font-size: 1.45rem; padding-block: .6rem; }
 #char-name:empty { display: none; }
 #char-text { font: 400 1.6rem/1.5 var(--font-body); text-wrap: pretty; }

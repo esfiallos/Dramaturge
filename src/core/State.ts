@@ -29,6 +29,18 @@ export interface SpriteSlotState {
     actorId: string;
     /** Ruta completa del sprite activo */
     path: string;
+    /** Posición horizontal (0–1). Ausente en partidas antiguas: la da su sitio. */
+    x?: number;
+    scale?: number;
+    flip?: boolean;
+}
+
+/** Encuadre de la cámara. Ausente = plano general. */
+export interface CameraSnapshot {
+    zoom: number;
+    x: number;
+    y: number;
+    roll: number;
 }
 
 export type TextboxMode = 'dialogue' | 'narrate';
@@ -36,12 +48,17 @@ export type TextboxMode = 'dialogue' | 'narrate';
 export interface VisualState {
     /** Nombre del fondo activo o null */
     bg: string | null;
-    /** Estado de cada slot de sprite */
+    /**
+     * Personajes en escena por ID, de atrás hacia delante.
+     * En partidas antiguas la clave es el sitio (`left`, `center`, `right`).
+     */
     sprites: Record<string, SpriteSlotState>;
     /** Modo de textbox activo */
     mode: TextboxMode | null;
     /** BGM activo o null */
     bgm: ActiveBgmState | null;
+    camera?: CameraSnapshot;
+    vignette?: boolean;
 }
 
 /** Snapshot plano de una partida: lo que se serializa a Dexie o a JSON. */
@@ -164,6 +181,8 @@ export class GameState {
             sprites: snapshot.visualState?.sprites ?? {},
             mode:    snapshot.visualState?.mode    ?? null,
             bgm:     snapshot.visualState?.bgm     ?? null,
+            ...(snapshot.visualState?.camera && { camera: { ...snapshot.visualState.camera } }),
+            ...(snapshot.visualState?.vignette && { vignette: true }),
         };
     }
 
@@ -230,6 +249,8 @@ export class GameState {
                 sprites: { ...this.visualState.sprites },
                 mode:    this.visualState.mode,
                 bgm:     this.visualState.bgm ? { ...this.visualState.bgm } : null,
+                ...(this.visualState.camera && { camera: { ...this.visualState.camera } }),
+                ...(this.visualState.vignette && { vignette: true }),
             },
             savedAt:  this.savedAt,
             playTime: this.playTime,

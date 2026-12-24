@@ -1,0 +1,309 @@
+// src/modules/Renderer.ts
+//
+// Todo lo que se ve en la escena. Reúne el escenario de Pixi (`stage/Stage.ts`),
+// el cuadro de texto (`Typewriter.ts`) y los fundidos del DOM.
+//
+// ANIMACIONES: las reproduce siempre `Director`, también las del DOM. Nada de
+// transiciones CSS, `element.animate()` ni `setTimeout` en la escena: un clic no
+// podría completarlas, ni salir de la escena detenerlas.
+//
+// PROMESAS: los métodos que animan se resuelven cuando la animación EMPIEZA
+// (las imágenes ya están cargadas) y devuelven `{ finished }`. Quien quiera
+// esperar al final espera `finished`; quien no (`nowait`), sigue.
+
+import { Application, Assets, type Texture } from 'pixi.js';
+import { parseDuration } from '../core/duration.ts';
+import { positionToX } from '../core/stagePosition.ts';
+import { createFormatResolver } from './imageFormats.ts';
+import type { CameraState } from './stage/camera.ts';
+import { Director } from './stage/Director.ts';
+import { NARRATION_SHADE, TIMING, type Ease } from './stage/presets.ts';
+import { Stage, type Entrance, type Placement } from './stage/Stage.ts';
+import { TEXT_SPEEDS, Typewriter, type TextSpeed } from './Typewriter.ts';
+
+/** Una animación en marcha. */
+export interface Playing {
+    finished: Promise<unknown>;
+}
+
+export interface SpriteOptions extends Entrance {
+    scale?: number;
+    flip?: boolean;
+}
+
+/** Tras completar un texto con un clic, ignora los siguientes durante este tiempo. */
+const SKIP_LOCK_MS = 180;
+
+const STILL: Playing = Object.freeze({ finished: Promise.resolve() });
+
+/**
+ * Carga una textura sin extensión probando formatos una sola vez por sesión
+ * (DRM-132). PixiJS cachea las texturas; el resolver recuerda qué formato existe.
+ */
+const loadTexture = createFormatResolver((url: string) => Assets.load<Texture>(url));
+
+/** Capa del DOM cuya opacidad anima el director. */
+class Veil {
+    opacity = 0;
+    constructor(readonly element: HTMLElement) {}
+    readonly apply = () => { this.element.style.opacity = String(this.opacity); };
+
+    set(opacity: number): void {
+        this.opacity = opacity;
+        this.apply();
+    }
+}
+
+export class Renderer {
+    readonly app = new Application();
+
+    readonly #viewport   = document.getElementById('viewport')!;
+    readonly #nameEl     = document.getElementById('char-name')!;
+    readonly #typewriter = new Typewriter(document.getElementById('char-text')!);
+    readonly #textBox    = new Veil(document.getElementById('text-box')!);
+    readonly #cover      = new Veil(document.getElementById('scene-transition')!);
+    readonly #flash      = new Veil(document.createElement('div'));
+    readonly #vignette   = new Veil(document.createElement('div'));
+    readonly #indicator  = document.createElement('span');
+
+    #director!: Director;
+    #stage!: Stage;
+
+    /** Cambia al limpiar la escena: lo que estaba cargando ya no debe aparecer. */
+    #epoch = 0;
+    #instantText = false;
+    #skipLockedUntil = 0;
+
+    async init(): Promise<void> {
+        await this.app.init({
+            resizeTo:    this.#viewport,
+            background:  0x000000,
+            antialias:   true,
+            autoDensity: true,
+            resolution:  window.devicePixelRatio || 1,
+        });
+        this.app.canvas.style.cssText = 'position:absolute;inset:0;z-index:5;';
+        this.#viewport.insertBefore(this.app.canvas, this.#viewport.querySelector('#click-zone'));
+
+        this.#director = new Director(this.app.ticker);
+        this.#stage    = new Stage(this.app, this.#director);
+
+        this.#indicator.id = 'advance-indicator';
+        this.#indicator.textContent = '▼';
+        this.#textBox.element.append(this.#indicator);
+        this.#vignette.element.id = 'fx-vignette-overlay';
+        this.#flash.element.id    = 'fx-flash-overlay';
+        this.#viewport.append(this.#vignette.element, this.#flash.element);
+        for (const veil of [this.#textBox, this.#cover, this.#flash, this.#vignette]) veil.apply();
+    }
+
+    // ── Control ────────────────────────────────────────────────────────────
+
+    /** Lleva a su final todas las animaciones en marcha (clic del jugador). */
+    finishAnimations(): void {
+        this.#director.finishAll();
+    }
+
+    /** Pausa del guion. */
+    pause(ms: number): Promise<void> {
+        return this.#director.wait(ms);
+    }
+
+    /**
+     * Vacía la escena y detiene sus animaciones.
+     * @param keepCover conserva el fundido: se está cambiando de escena tras él
+     */
+    clearScene({ keepCover = false } = {}): void {
+        this.#epoch++;
+        this.#director.cancelAll();
+        this.#stage.clear();
+        this.#typewriter.clear();
+        this.#nameEl.textContent = '';
+        this.#instantText = false;
+        this.#setIndicator(false);
+        for (const veil of [this.#textBox, this.#flash, this.#vignette]) veil.set(0);
+        if (!keepCover) this.#cover.set(0);
+    }
+
+    // ── Fondo y personajes ─────────────────────────────────────────────────
+
+    /** @param target nombre sin extensión en `assets/bg/` */
+    async changeBackground(target: string, effect = 'fade', time?: string | number): Promise<Playing> {
+        const texture = await this.#load(`${import.meta.env.BASE_URL}assets/bg/${target}`, 'Fondo');
+        if (!texture) return STILL;
+        const ms = effect === 'fade' || effect === 'dissolve' ? parseDuration(time, TIMING.background) : 0;
+
+        // Con la pantalla cubierta, el fondo se coloca y es el telón quien lo descubre.
+        if (this.#cover.opacity > 0) {
+            await this.#stage.setBackground(texture, 0);
+            return { finished: this.#reveal(ms) };
+        }
+        return { finished: this.#stage.setBackground(texture, ms) };
+    }
+
+    async renderSprite(actor: string, path: string, position: string, options: SpriteOptions = {}): Promise<Playing> {
+        const texture = await this.#load(path, 'Sprite');
+        if (!texture) return STILL;
+        await this.#reveal(options.ms === 0 ? 0 : undefined);
+        const { scale = 1, flip = false, ...entrance } = options;
+        return { finished: this.#stage.show(actor, texture, path, { x: positionToX(position), scale, flip }, entrance) };
+    }
+
+    async hideSprite(actor: string, entrance: Entrance = {}): Promise<Playing> {
+        return { finished: this.#stage.hide(actor, entrance) };
+    }
+
+    async moveSprite(actor: string, goal: Partial<Placement>, ms?: number, ease?: Ease): Promise<Playing> {
+        return { finished: this.#stage.move(actor, goal, ms, ease) };
+    }
+
+    reorderSprite(actor: string, order: 'front' | 'back'): void {
+        this.#stage.reorder(actor, order);
+    }
+
+    /** Cambio de pose de un personaje en escena. */
+    async updateSprite(actor: string, path: string, ms?: number): Promise<Playing> {
+        if (!this.#stage.has(actor)) return STILL;
+        const texture = await this.#load(path, 'Pose');
+        return texture ? { finished: this.#stage.setPose(actor, texture, path, ms) } : STILL;
+    }
+
+    /** null si no existe o si la escena cambió mientras cargaba. */
+    async #load(path: string, what: string): Promise<Texture | null> {
+        const epoch   = this.#epoch;
+        const texture = await loadTexture(path);
+        if (!texture) console.warn(`[Renderer] ${what} no encontrado: ${path}`);
+        return epoch === this.#epoch ? texture : null;
+    }
+
+    // ── Cámara y efectos ───────────────────────────────────────────────────
+
+    async moveCamera(goal: Partial<CameraState>, ms: number = TIMING.camera, ease: Ease = 'ease-in-out'): Promise<Playing> {
+        return { finished: this.#stage.moveCamera(goal, ms, ease) };
+    }
+
+    async fxShake(ms: number, intensity = 0.5): Promise<Playing> {
+        return { finished: this.#stage.shake(ms, intensity) };
+    }
+
+    async fxFlash(color: 'white' | 'black', ms: number): Promise<Playing> {
+        this.#flash.element.style.background = color === 'white' ? '#fff' : '#000';
+        // Golpe rápido y vuelta lenta.
+        const flash = async () => {
+            await this.#fade(this.#flash, 1, ms * 0.25, 'ease-out');
+            await this.#fade(this.#flash, 0, ms * 0.75, 'ease-in-out');
+        };
+        return { finished: flash() };
+    }
+
+    async fxVignette(active: boolean, ms: number = TIMING.vignette): Promise<Playing> {
+        return { finished: this.#fade(this.#vignette, active ? 1 : 0, ms, 'ease-in-out') };
+    }
+
+    // ── Telón entre escenas ────────────────────────────────────────────────
+
+    /** Cubre la pantalla. Se descubre sola con lo primero que muestre la escena nueva. */
+    async coverScreen(color: 'black' | 'white', ms: number = TIMING.sceneFade): Promise<void> {
+        this.#cover.element.style.background = color === 'white' ? '#fff' : '#000';
+        await this.#fade(this.#cover, 1, ms, 'ease-in-out');
+    }
+
+    async #reveal(ms: number = TIMING.sceneFade): Promise<void> {
+        if (this.#cover.opacity > 0) await this.#fade(this.#cover, 0, ms, 'ease-in-out');
+    }
+
+    // ── Texto ──────────────────────────────────────────────────────────────
+
+    setTextSpeed(speed: TextSpeed): void {
+        this.#typewriter.charMs = TEXT_SPEEDS[speed];
+    }
+
+    /** El próximo texto aparece completo y sin fundidos (modo saltar). Se consume solo. */
+    activateInstantMode(): void {
+        this.#instantText = true;
+    }
+
+    get isSkipLocked(): boolean {
+        return performance.now() < this.#skipLockedUntil;
+    }
+
+    /**
+     * Muestra una línea. Se resuelve cuando empieza a escribirse; `onDone` avisa
+     * al terminar. El cuadro solo se funde si estaba oculto o cambia de forma.
+     *
+     * @param name nombre del personaje; null en la narración
+     */
+    async typewriter(name: string | null, text: string, onDone: () => void): Promise<void> {
+        const epoch     = this.#epoch;
+        const instant   = this.#instantText;
+        const narration = !name;
+        this.#instantText = false;
+        this.#skipLockedUntil = 0;
+        this.#setIndicator(false);
+        const ms = instant ? 0 : TIMING.textBox;
+
+        await this.#reveal(instant ? 0 : undefined);
+        if (this.#isNarration !== narration) await this.#fade(this.#textBox, 0, ms, 'ease-in-out');
+        if (epoch !== this.#epoch) return;
+
+        this.#typewriter.clear();
+        this.#nameEl.textContent = name ?? '';
+        this.applyNarrationMode(narration, instant ? 0 : TIMING.shade);
+        await this.#fade(this.#textBox, 1, ms, 'ease-in-out');
+        if (epoch !== this.#epoch) return;
+
+        this.#typewriter.type(text, () => {
+            this.#setIndicator(!instant);
+            onDone();
+        });
+        if (instant) this.#typewriter.finish();
+    }
+
+    /** Completa el texto que se está escribiendo. */
+    skipTypewriter(): void {
+        if (!this.#typewriter.isTyping) return;
+        this.#skipLockedUntil = performance.now() + SKIP_LOCK_MS;
+        this.#typewriter.finish();
+    }
+
+    /** Retira el cuadro para que se vea la acción, y devuelve su brillo a los personajes. */
+    async hideTextBox(ms: number = TIMING.textBox): Promise<void> {
+        if (this.#textBox.opacity === 0) return;
+        const epoch = this.#epoch;
+        await Promise.all([
+            this.#fade(this.#textBox, 0, ms, 'ease-in-out'),
+            this.#stage.shadeActors(1, ms),
+        ]);
+        if (epoch === this.#epoch) this.#typewriter.clear();
+    }
+
+    /** Pequeño destello del cuadro: el clic se recibió. */
+    flashTextBox(): void {
+        const { classList } = this.#textBox.element;
+        classList.remove('click-flash');
+        void this.#textBox.element.offsetWidth; // reinicia la animación
+        classList.add('click-flash');
+    }
+
+    /** Forma del cuadro (página central o diálogo) y brillo de los personajes. */
+    applyNarrationMode(active: boolean, ms = 0): void {
+        this.#textBox.element.classList.toggle('narration-mode', active);
+        void this.#stage.shadeActors(active ? NARRATION_SHADE : 1, ms);
+    }
+
+    get #isNarration(): boolean {
+        return this.#textBox.element.classList.contains('narration-mode');
+    }
+
+    #setIndicator(visible: boolean): void {
+        this.#indicator.classList.toggle('visible', visible);
+    }
+
+    #fade(veil: Veil, opacity: number, ms: number, ease: Ease): Promise<void> {
+        if (veil.opacity === opacity) {
+            this.#director.release(veil); // por si iba hacia otro valor
+            return Promise.resolve();
+        }
+        return this.#director.to(veil, 'alpha', { opacity }, ms, ease, veil.apply);
+    }
+}

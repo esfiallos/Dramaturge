@@ -19,6 +19,7 @@
 
 import { Character } from './models/Character.ts';
 import { parseDuration } from './duration.ts';
+import { positionToX } from './stagePosition.ts';
 import type { DramaturgeDB } from './database/db.ts';
 import type { SpriteSlotState } from './State.ts';
 import type {
@@ -35,7 +36,6 @@ import type {
     EngineHooks,
     EngineRenderer,
     PuzzleResult,
-    SpriteSlot,
 } from './EngineHooks.ts';
 
 export type * from './EngineHooks.ts';
@@ -76,19 +76,26 @@ function compare(left: unknown, op: ComparisonOp, right: unknown): boolean {
 
 // ─── InstructionExecutor ──────────────────────────────────────────────────────
 
+/** Instrucciones que cambian lo que se ve en el escenario. */
+type StageInstruction = InstructionOf<
+    'SPRITE_SHOW' | 'SPRITE_HIDE' | 'BG_CHANGE' | 'FX_SHAKE' | 'FX_FLASH' | 'FX_VIGNETTE'>;
+
 export interface ExecutorDependencies {
     db: DramaturgeDB;
     renderer: EngineRenderer;
     audio: EngineAudio;
 }
 
-type HandlerResult = Promise<DispatchResult | void>;
+type HandlerResult = Promise<DispatchResult>;
+
+/** Una animación en marcha, como la devuelve el Renderer. */
+type Started = { finished: Promise<unknown> } | void;
 
 /**
  * Ejecuta instrucciones individuales del lenguaje Koedan.
  *
- * Gestiona el estado visual de la escena: qué personajes están cargados,
- * qué slot ocupa cada uno, y el historial de diálogos (backlog).
+ * Mantiene `visualState` (lo que hay en escena, para guardar y cargar),
+ * los personajes en memoria y el historial de diálogos (backlog).
  *
  * @example
  * const executor = new InstructionExecutor({ db, renderer, audio }, engineHooks);
@@ -108,16 +115,12 @@ export class InstructionExecutor {
     /** Actores cargados en memoria. */
     #loadedCharacters = new Map<string, Character>();
 
-    /** ActorId que ocupa cada slot de sprite en pantalla. */
-    #occupiedSlots: Record<SpriteSlot, string | null> = { left: null, center: null, right: null };
+    /** Cambia al reiniciar: lo que estaba cargando ya no debe tocar el estado. */
+    #epoch = 0;
 
     // ── Historial de diálogos ──────────────────────────────────────────────
 
     #backlog: BacklogEntry[] = [];
-
-    // ── Tracking de modo de texto ──────────────────────────────────────────
-
-    #lastRenderedTextMode: 'dialogue' | 'narrate' | null = null;
 
     constructor({ db, renderer, audio }: ExecutorDependencies, hooks: EngineHooks) {
         this.#db       = db;
@@ -134,18 +137,14 @@ export class InstructionExecutor {
     /** Personajes cargados en memoria. */
     get loadedCharacters(): Map<string, Character> { return this.#loadedCharacters; }
 
-    /** Slots ocupados por actores. */
-    get occupiedSlots(): Record<SpriteSlot, string | null> { return this.#occupiedSlots; }
-
     /**
      * Limpia el estado de escena para una partida nueva.
      * Llamar desde Engine.reset().
      */
     reset(): void {
+        this.#epoch++;
         this.#loadedCharacters.clear();
-        this.#occupiedSlots        = { left: null, center: null, right: null };
-        this.#backlog              = [];
-        this.#lastRenderedTextMode = null;
+        this.#backlog = [];
     }
 
     /**
@@ -153,11 +152,16 @@ export class InstructionExecutor {
      * Llamar desde Engine.resumeFromState().
      */
     async restoreSprites(savedSprites: Record<string, SpriteSlotState>): Promise<void> {
-        for (const [slot, { actorId, path }] of Object.entries(savedSprites)) {
+        const sprites: Record<string, SpriteSlotState> = {};
+        for (const [key, saved] of Object.entries(savedSprites)) {
+            // En partidas antiguas la clave es el sitio y no hay `x`.
+            const x = saved.x ?? positionToX(key);
+            const { actorId, path, scale = 1, flip = false } = saved;
             await this.#getOrLoadCharacter(actorId);
-            this.#occupiedSlots[slot as SpriteSlot] = actorId;
-            await this.#renderer.renderSprite(actorId, path, slot, 'none');
+            sprites[actorId] = { actorId, path, x, scale, flip };
+            await this.#renderer.renderSprite(actorId, path, String(x), { effect: 'none', scale, flip });
         }
+        this.#hooks.getState().visualState.sprites = sprites;
     }
 
     // ── Despachador ────────────────────────────────────────────────────────
@@ -167,132 +171,85 @@ export class InstructionExecutor {
      * que estén todos: si se añade un tipo a `Instruction.ts` y falta su
      * handler aquí, el typecheck falla.
      *
-     * Cada handler es responsable de llamar `this.#hooks.advance()` para
-     * encadenar la instrucción siguiente, o `this.#hooks.setBlocked(true)`
-     * para esperar input del jugador. Puede devolver `{ jump }` para que el
-     * Engine salte a otro índice.
-     *
-     * Regla invariable: nunca llamar Engine.next() desde aquí —
-     * siempre `this.#hooks.advance()` para evitar romper el re-entrancy guard.
+     * Cada handler devuelve qué hace el Engine después: `'next'`, `'wait'`
+     * (tras `setBlocked(true)`, en espera del jugador) o `{ jump }`.
      */
     #handlers: InstructionHandlers<HandlerResult> = {
 
-        // ── Personajes ─────────────────────────────────────────────────────
+        // ── Escenario: animaciones que se esperan ──────────────────────────
+
+        SPRITE_SHOW: (instruction) => this.#perform(instruction),
+        SPRITE_HIDE: (instruction) => this.#perform(instruction),
+        BG_CHANGE:   (instruction) => this.#perform(instruction),
+        FX_SHAKE:    (instruction) => this.#perform(instruction),
+        FX_FLASH:    (instruction) => this.#perform(instruction),
+        FX_VIGNETTE: (instruction) => this.#perform(instruction),
+
+        WAIT: async (instruction) => {
+            if (!this.#hooks.getSkipMode()) {
+                await this.#renderer.hideTextBox();
+                await this.#renderer.pause(parseDuration(instruction.duration));
+            }
+            return 'next';
+        },
+
+        // ── Personajes y audio ─────────────────────────────────────────────
 
         PAWN_LOAD: async (instruction) => {
-            await this.#loadCharactersIntoMemory(instruction.names);
-            await this.#hooks.advance();
-        },
-
-        SPRITE_SHOW: async (instruction) => {
-            await this.#showCharacterSprite(instruction);
-            await this.#hooks.advance();
-        },
-
-        SPRITE_HIDE: async (instruction) => {
-            await this.#hideCharacterSprite(instruction);
-            await this.#hooks.advance();
-        },
-
-        // ── Escena y audio ─────────────────────────────────────────────────
-
-        BG_CHANGE: async (instruction) => {
-            await this.#renderer.changeBackground(
-                instruction.target, instruction.effect, instruction.time);
-            this.#hooks.getState().visualState.bg = instruction.target;
-            await this.#hooks.advance();
+            for (const id of instruction.names) await this.#getOrLoadCharacter(id);
+            return 'next';
         },
 
         AUDIO: async (instruction) => {
-            await this.#handleAudioInstruction(instruction);
-            await this.#hooks.advance();
+            this.#playAudio(instruction);
+            return 'next';
         },
 
         // ── Diálogo y narración ────────────────────────────────────────────
 
         DIALOGUE: (instruction) => this.#renderDialogueLine(instruction),
-
-        NARRATE: (instruction) => this.#renderNarrationLine(instruction),
+        NARRATE:  (instruction) => this.#typeLine('narrate', null, instruction.text),
 
         // ── Control de flujo ───────────────────────────────────────────────
 
-        WAIT: async (instruction) => {
-            await this.#waitIfNotSkipping(instruction.duration);
-            await this.#hooks.advance();
-        },
-
         PUZZLE: (instruction) => this.#openAndResolvePuzzle(instruction),
+        GOTO:   (instruction) => this.#navigateToScene(instruction),
 
-        GOTO: (instruction) => this.#navigateToScene(instruction),
-
-        // ── Efectos de pantalla ────────────────────────────────────────────
-
-        FX_SHAKE: async (instruction) => {
-            await this.#renderer.fxShake(parseDuration(instruction.duration));
-            await this.#hooks.advance();
-        },
-
-        FX_FLASH: async (instruction) => {
-            await this.#renderer.fxFlash(
-                instruction.color, parseDuration(instruction.duration));
-            await this.#hooks.advance();
-        },
-
-        FX_VIGNETTE: async (instruction) => {
-            this.#renderer.fxVignette(instruction.state === 'on');
-            await this.#hooks.advance();
-        },
+        COND_JUMP: async (instruction) =>
+            this.#evaluateCondition(instruction.condition) ? 'next' : { jump: instruction.targetIndex },
+        JUMP: async (instruction) => ({ jump: instruction.targetIndex }),
 
         // ── Estado del juego ───────────────────────────────────────────────
 
         SET_FLAG: async (instruction) => {
             this.#hooks.getState().setFlag(instruction.key, instruction.value);
-            await this.#hooks.advance();
+            return 'next';
         },
 
         INVENTORY_ADD: async (instruction) => {
             this.#hooks.getState().addItem(instruction.item);
-            await this.#hooks.advance();
+            return 'next';
         },
 
         INVENTORY_REMOVE: async (instruction) => {
             this.#hooks.getState().removeItem(instruction.item);
-            await this.#hooks.advance();
+            return 'next';
         },
 
         UNLOCK: async (instruction) => {
             await this.#unlockGalleryCg(instruction);
-            await this.#hooks.advance();
+            return 'next';
         },
-
-        // ── Condicionales ──────────────────────────────────────────────────
-
-        COND_JUMP: async (instruction) => {
-            // Engine ajusta currentIndex antes de llamar a dispatch,
-            // pero la evaluación de la condición vive aquí porque
-            // accede al state y al inventario.
-            if (!this.#evaluateCondition(instruction.condition)) {
-                // Señalizamos el salto devolviendo el targetIndex.
-                // Engine lo aplica antes del siguiente advance.
-                return { jump: instruction.targetIndex };
-            }
-            await this.#hooks.advance();
-        },
-
-        JUMP: async (instruction) => ({ jump: instruction.targetIndex }),
 
         // ── Líneas no reconocidas ──────────────────────────────────────────
 
         UNKNOWN: async (instruction) => {
             console.warn(`[Executor] Línea no reconocida (línea ${instruction.line + 1}): "${instruction.raw}". Saltando.`);
-            await this.#hooks.advance();
+            return 'next';
         },
     };
 
-    /**
-     * Ejecuta una instrucción Koedan con su handler.
-     * @returns `{ jump }` si hay que saltar, o null
-     */
+    /** Ejecuta una instrucción Koedan con su handler. */
     async dispatch(instruction: Instruction): Promise<DispatchResult> {
         const handler = this.#handlers[instruction.type] as
             ((instruction: Instruction) => HandlerResult) | undefined;
@@ -300,23 +257,88 @@ export class InstructionExecutor {
         if (!handler) {
             // Solo posible con datos no producidos por el parser (p. ej. un tipo inventado).
             console.warn(`[Executor] Instrucción desconocida: "${instruction.type}". Saltando.`);
-            await this.#hooks.advance();
-            return null;
+            return 'next';
         }
+        return handler(instruction);
+    }
 
-        const result = await handler(instruction);
-        return result || null;
+    // ─────────────────────────────────────────────────────────────────────────
+    // ESCENARIO
+    // ─────────────────────────────────────────────────────────────────────────
+
+    /** Retira el cuadro de texto, ejecuta la acción y espera a que termine. */
+    async #perform(instruction: StageInstruction): Promise<DispatchResult> {
+        const epoch = this.#epoch;
+        // La viñeta es ambiente: se posa mientras la historia sigue.
+        const waits = instruction.type !== 'FX_VIGNETTE';
+        if (waits) await this.#renderer.hideTextBox(this.#ms(undefined));
+        if (epoch !== this.#epoch) return 'next';
+
+        const started = await this.#start(instruction);
+        if (waits && started) await started.finished;
+        return 'next';
+    }
+
+    /**
+     * Duración en ms: la del guion, 0 al saltar texto leído, o `undefined`
+     * para que el Renderer use la suya por defecto.
+     */
+    #ms(time: string | undefined): number | undefined {
+        if (this.#hooks.getSkipMode()) return 0;
+        return time === undefined ? undefined : parseDuration(time);
+    }
+
+    /**
+     * Pone en marcha una acción de escena. El estado se actualiza antes de
+     * animar: si se guarda a mitad, la partida ya tiene el resultado.
+     */
+    async #start(instruction: StageInstruction): Promise<Started> {
+        const { visualState } = this.#hooks.getState();
+
+        switch (instruction.type) {
+            case 'SPRITE_SHOW':
+                return this.#showCharacter(instruction);
+
+            case 'SPRITE_HIDE':
+                delete visualState.sprites[instruction.actor];
+                return this.#renderer.hideSprite(instruction.actor, { effect: instruction.effect, ms: this.#ms(undefined) });
+
+            case 'BG_CHANGE':
+                visualState.bg = instruction.target;
+                return this.#renderer.changeBackground(
+                    instruction.target, instruction.effect, this.#hooks.getSkipMode() ? 0 : instruction.time);
+
+            case 'FX_SHAKE':
+                return this.#renderer.fxShake(this.#ms(instruction.duration)!);
+
+            case 'FX_FLASH':
+                return this.#renderer.fxFlash(instruction.color, this.#ms(instruction.duration)!);
+
+            case 'FX_VIGNETTE':
+                visualState.vignette = instruction.state === 'on';
+                return this.#renderer.fxVignette(visualState.vignette);
+        }
+    }
+
+    async #showCharacter(instruction: InstructionOf<'SPRITE_SHOW'>): Promise<Started> {
+        const epoch     = this.#epoch;
+        const character = await this.#getOrLoadCharacter(instruction.actor);
+        if (!character || epoch !== this.#epoch) return;
+
+        const { sprites } = this.#hooks.getState().visualState;
+        const { scale = 1, flip = false } = sprites[instruction.actor] ?? {};
+        const path = buildAssetUrl(character.getSprite(instruction.pose));
+        sprites[instruction.actor] = {
+            actorId: instruction.actor, path, x: positionToX(instruction.slot), scale, flip,
+        };
+        return this.#renderer.renderSprite(instruction.actor, path, instruction.slot, {
+            effect: instruction.effect, ms: this.#ms(undefined), scale, flip,
+        });
     }
 
     // ─────────────────────────────────────────────────────────────────────────
     // HANDLERS PRIVADOS
     // ─────────────────────────────────────────────────────────────────────────
-
-    async #loadCharactersIntoMemory(characterIds: string[]): Promise<void> {
-        for (const characterId of characterIds) {
-            await this.#getOrLoadCharacter(characterId);
-        }
-    }
 
     /**
      * Devuelve el personaje, cargándolo de la DB si todavía no está en memoria.
@@ -342,109 +364,58 @@ export class InstructionExecutor {
         return character;
     }
 
-    async #showCharacterSprite(instruction: InstructionOf<'SPRITE_SHOW'>): Promise<void> {
-        const character = await this.#getOrLoadCharacter(instruction.actor);
-        if (!character) return;
-
-        const spritePath = buildAssetUrl(character.getSprite(instruction.pose));
-        const slot       = instruction.slot as SpriteSlot;
-
-        this.#removeCharacterFromOccupiedSlots(instruction.actor);
-        this.#occupiedSlots[slot] = instruction.actor;
-
-        await this.#renderer.renderSprite(
-            instruction.actor, spritePath, instruction.slot, instruction.effect);
-
-        this.#hooks.getState().visualState.sprites[instruction.slot] = {
-            actorId: instruction.actor,
-            path:    spritePath,
-        };
-    }
-
-    async #hideCharacterSprite(instruction: InstructionOf<'SPRITE_HIDE'>): Promise<void> {
-        const occupiedSlot = this.#findSlotOccupiedByCharacter(instruction.actor);
-        if (!occupiedSlot) return;
-
-        await this.#renderer.hideSprite(instruction.actor, occupiedSlot, instruction.effect);
-
-        this.#occupiedSlots[occupiedSlot] = null;
-        delete this.#hooks.getState().visualState.sprites[occupiedSlot];
-    }
-
-    async #handleAudioInstruction(instruction: InstructionOf<'AUDIO'>): Promise<void> {
-        if (instruction.audioType === 'bgm') {
-            const volume = instruction.vol !== undefined ? parseFloat(instruction.vol) : 0.5;
-            this.#audio.playBGM(instruction.param, volume);
-            this.#hooks.getState().visualState.bgm = { track: instruction.param, vol: volume };
-        } else if (instruction.audioType === 'se') {
-            this.#audio.playSE(instruction.param, instruction.vol !== undefined ? parseFloat(instruction.vol) : 0.8);
+    #playAudio({ audioType, param, vol }: InstructionOf<'AUDIO'>): void {
+        if (audioType === 'bgm') {
+            const volume = vol !== undefined ? parseFloat(vol) : 0.5;
+            this.#audio.playBGM(param, volume);
+            this.#hooks.getState().visualState.bgm = { track: param, vol: volume };
+        } else {
+            this.#audio.playSE(param, vol !== undefined ? parseFloat(vol) : 0.8);
         }
     }
 
-    async #renderDialogueLine(instruction: InstructionOf<'DIALOGUE'>): Promise<void> {
+    // ─────────────────────────────────────────────────────────────────────────
+    // TEXTO
+    // ─────────────────────────────────────────────────────────────────────────
+
+    async #renderDialogueLine(instruction: InstructionOf<'DIALOGUE'>): Promise<DispatchResult> {
+        const epoch     = this.#epoch;
         const character = await this.#getOrLoadCharacter(instruction.actor);
+        if (epoch !== this.#epoch) return 'wait';
 
-        if (this.#lastRenderedTextMode === 'narrate') {
-            await this.#renderer.modeTransition(false);
-        }
-
-        this.#lastRenderedTextMode              = 'dialogue';
-        this.#hooks.getState().visualState.mode = 'dialogue';
-
-        if (instruction.pose && character) {
-            const posePath   = buildAssetUrl(character.getSprite(instruction.pose));
-            const activeSlot = this.#findSlotOccupiedByCharacter(instruction.actor);
-            if (activeSlot) this.#renderer.updateSprite(instruction.actor, posePath);
+        const onStage = this.#hooks.getState().visualState.sprites[instruction.actor];
+        if (instruction.pose && character && onStage) {
+            onStage.path = buildAssetUrl(character.getSprite(instruction.pose));
+            // El gesto cambia mientras empieza a hablar: no se espera.
+            void this.#renderer.updateSprite(instruction.actor, onStage.path, this.#ms(undefined));
         }
 
         if (instruction.vo && character) {
             this.#audio.playVoice(`${character.voicePrefix}${instruction.vo}.mp3`);
         }
+        return this.#typeLine('dialogue', character ? character.name : instruction.actor, instruction.text);
+    }
 
-        const speakerName = character ? character.name : instruction.actor;
-        this.#pushToBacklog({ speaker: speakerName, text: instruction.text });
+    /** Escribe una línea y queda a la espera del jugador. */
+    async #typeLine(mode: 'dialogue' | 'narrate', speaker: string | null, text: string): Promise<DispatchResult> {
+        this.#hooks.getState().visualState.mode = mode;
+        this.#backlog.push({ speaker, text });
+        if (this.#backlog.length > BACKLOG_MAX_ENTRIES) this.#backlog.shift();
 
         this.#hooks.setBlocked(true);
-        await this.#renderer.typewriter(speakerName, instruction.text, () => {
+        await this.#renderer.typewriter(speaker, text, () => {
             this.#hooks.setBlocked(false);
-            this.#hooks.onTextComplete();
+            this.#hooks.onTextComplete(text);
         });
+        return 'wait';
     }
 
-    async #renderNarrationLine(instruction: InstructionOf<'NARRATE'>): Promise<void> {
-        await this.#typeNarration(instruction.text);
-    }
+    // ─────────────────────────────────────────────────────────────────────────
+    // FLUJO
+    // ─────────────────────────────────────────────────────────────────────────
 
-    /**
-     * Escribe un texto de narración: transición desde el diálogo si hace falta,
-     * historial y typewriter. Lo usan `narrate` y el texto tras un puzzle.
-     */
-    async #typeNarration(text: string): Promise<void> {
-        if (this.#lastRenderedTextMode === 'dialogue') {
-            await this.#renderer.modeTransition(true);
-        }
-
-        this.#lastRenderedTextMode              = 'narrate';
-        this.#hooks.getState().visualState.mode = 'narrate';
-
-        this.#pushToBacklog({ speaker: null, text });
-
-        this.#hooks.setBlocked(true);
-        await this.#renderer.typewriter(null, text, () => {
-            this.#hooks.setBlocked(false);
-            this.#hooks.onTextComplete();
-        });
-    }
-
-    async #waitIfNotSkipping(duration: string): Promise<void> {
-        if (this.#hooks.getSkipMode()) return;
-
-        this.#hooks.setBlocked(true);
-        await new Promise(resolve => setTimeout(resolve, parseDuration(duration)));
-        this.#hooks.setBlocked(false);
-    }
-
-    async #openAndResolvePuzzle(instruction: InstructionOf<'PUZZLE'>): Promise<void> {
+    async #openAndResolvePuzzle(instruction: InstructionOf<'PUZZLE'>): Promise<DispatchResult> {
+        const epoch = this.#epoch;
         this.#hooks.setBlocked(true);
 
         const puzzleResolver = this.#hooks.getPuzzleResolver();
@@ -452,6 +423,7 @@ export class InstructionExecutor {
 
         if (puzzleResolver) {
             const rawResult = await puzzleResolver(instruction.puzzleId);
+            if (epoch !== this.#epoch) return 'wait';
             result = typeof rawResult === 'boolean'
                 ? { passed: rawResult, score: 0 }
                 : { passed: Boolean(rawResult?.passed), score: Number(rawResult?.score) || 0 };
@@ -466,19 +438,19 @@ export class InstructionExecutor {
         this.#incrementPuzzleCounter(puzzlePassed);
         console.log(`[Executor] Puzzle "${instruction.puzzleId}" → ${puzzlePassed ? 'PASS' : 'FAIL'} (+${puzzlePassed ? result.score : 0} pts, total ${state.score})`);
 
-        // El texto de acierto/fallo es narración normal: con su transición
-        // desde el diálogo y en el historial (DRM-133).
-        await this.#typeNarration(puzzlePassed ? instruction.passText : instruction.failText);
+        // El texto de acierto o fallo es narración normal (DRM-133).
+        return this.#typeLine('narrate', null, puzzlePassed ? instruction.passText : instruction.failText);
     }
 
-    async #navigateToScene(instruction: InstructionOf<'GOTO'>): Promise<void> {
+    async #navigateToScene(instruction: InstructionOf<'GOTO'>): Promise<DispatchResult> {
         const sceneLoader = this.#hooks.getSceneLoader();
         if (!sceneLoader) {
             this.#hooks.getState().currentFile = `${instruction.target}.dan`;
             console.warn(`[Executor] GOTO "${instruction.target}": sceneLoader no inyectado.`);
-            return;
+            return 'wait';
         }
         await sceneLoader(instruction.target, instruction.fadeColor ?? null);
+        return 'next'; // ya con el guion nuevo
     }
 
     async #unlockGalleryCg(instruction: InstructionOf<'UNLOCK'>): Promise<void> {
@@ -528,21 +500,6 @@ export class InstructionExecutor {
     // ─────────────────────────────────────────────────────────────────────────
     // UTILIDADES PRIVADAS
     // ─────────────────────────────────────────────────────────────────────────
-
-    #findSlotOccupiedByCharacter(actorId: string): SpriteSlot | null {
-        const slots = Object.keys(this.#occupiedSlots) as SpriteSlot[];
-        return slots.find(slot => this.#occupiedSlots[slot] === actorId) ?? null;
-    }
-
-    #removeCharacterFromOccupiedSlots(actorId: string): void {
-        const previousSlot = this.#findSlotOccupiedByCharacter(actorId);
-        if (previousSlot) this.#occupiedSlots[previousSlot] = null;
-    }
-
-    #pushToBacklog(entry: BacklogEntry): void {
-        this.#backlog.push(entry);
-        if (this.#backlog.length > BACKLOG_MAX_ENTRIES) this.#backlog.shift();
-    }
 
     #incrementPuzzleCounter(puzzlePassed: boolean): void {
         const counterKey   = puzzlePassed ? 'puzzles_solved' : 'puzzles_failed';

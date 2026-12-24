@@ -1,5 +1,7 @@
 // src/core/SceneManager.js
 
+import { TIMING } from '../modules/stage/presets.ts';
+
 /**
  * Gestiona la carga y navegación entre escenas .dan.
  *
@@ -62,7 +64,8 @@ export class SceneManager {
     }
 
     /**
-     * Navega a otra escena con transición de color opcional.
+     * Cambia a otra escena, con transición de color opcional. No la ejecuta:
+     * lo llama la instrucción `goto`, y el Engine continúa con el guion nuevo.
      * Inyectado en `engine.sceneLoader = (t, f) => sceneManager.goto(t, f)`.
      *
      * @param {string}                   target
@@ -71,13 +74,17 @@ export class SceneManager {
     async goto(target, fadeColor = null) {
         console.log(`[SceneManager] goto → "${target}"${fadeColor ? ` fade:${fadeColor}` : ''}.`);
 
-        if (fadeColor) {
-            await this.#executeChapterTransition(fadeColor, async () => {
-                await this.loadOnly(target);
-            });
-        } else {
-            await this.#loadAndRun(target);
+        if (!fadeColor) {
+            await this.loadOnly(target);
+            return;
         }
+
+        const { renderer } = this.#engine;
+        await renderer.coverScreen(fadeColor);
+        this.#engine.clearStage({ keepCover: true });
+        await this.loadOnly(target);
+        await renderer.pause(TIMING.sceneHold);
+        // El telón se abre solo con lo primero que muestre la escena nueva.
     }
 
     /**
@@ -162,72 +169,5 @@ export class SceneManager {
             console.error(`[SceneManager] Error de red: "${scriptUrl}"`, networkError.message);
             return null;
         }
-    }
-
-    // ── Transición de capítulo ─────────────────────────────────────────────
-
-    /**
-     * Transición estructural entre capítulos.
-     *
-     * Tiempos deliberadamente lentos — señal al jugador de que algo importante
-     * está cambiando. La duración es decisión del motor, no del escritor.
-     *
-     * Secuencia:
-     *   1. Fade IN  → 800ms (pantalla se oscurece)
-     *   2. Hold     → 300ms (negro total — se limpia y carga la escena nueva)
-     *   3. Fade OUT → 800ms (pantalla revela el nuevo estado)
-     *
-     * El input queda bloqueado durante toda la transición.
-     *
-     * @param {'black' | 'white'}   color
-     * @param {() => Promise<void>} onSceneReady — ejecutado mientras la pantalla está opaca
-     * @returns {Promise<void>}
-     */
-    #executeChapterTransition(color, onSceneReady) {
-        return new Promise((resolve) => {
-            const transitionOverlay = document.getElementById('scene-transition');
-            if (!transitionOverlay) { resolve(); return; }
-
-            const FADE_IN_MS  = 800;
-            const HOLD_MS     = 300;
-            const FADE_OUT_MS = 800;
-
-            // Renderer.modeTransition() deja animaciones WAAPI con fill: 'forwards' en este
-            // mismo overlay, y mandan sobre style.opacity: sin esto el fundido no se ve.
-            transitionOverlay.getAnimations().forEach((animation) => animation.cancel());
-
-            this.#engine.isBlocked                = true;
-            transitionOverlay.style.background    = color === 'white' ? '#ffffff' : '#000000';
-            transitionOverlay.style.transition    = `opacity ${FADE_IN_MS}ms ease`;
-            transitionOverlay.style.pointerEvents = 'all';
-            transitionOverlay.style.opacity       = '0';
-
-            void transitionOverlay.offsetHeight; // fuerza reflow
-
-            transitionOverlay.style.opacity = '1';
-
-            setTimeout(async () => {
-                // Pantalla opaca — limpiar escena anterior y cargar la nueva
-                this.#engine.renderer.clearScene?.();
-
-                await onSceneReady();
-                resolve();
-
-                setTimeout(() => {
-                    transitionOverlay.style.transition = `opacity ${FADE_OUT_MS}ms ease`;
-                    void transitionOverlay.offsetHeight;
-                    transitionOverlay.style.opacity = '0';
-
-                    setTimeout(() => {
-                        transitionOverlay.style.pointerEvents = 'none';
-                        transitionOverlay.style.background    = '';
-                        this.#engine.isBlocked = false;
-                        this.#engine.next();
-                    }, FADE_OUT_MS);
-
-                }, HOLD_MS);
-
-            }, FADE_IN_MS);
-        });
     }
 }

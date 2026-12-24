@@ -14,7 +14,7 @@ import { SceneManager }     from '../src/core/SceneManager.js';
 import { GameState }        from '../src/core/State.ts';
 import { AudioManager }     from '../src/modules/Audio.js';
 import { PuzzleSystem }     from '../src/modules/PuzzleSystem.ts';
-import { Renderer }         from '../src/modules/Renderer.js';
+import { Renderer }         from '../src/modules/Renderer.ts';
 import { NOVEL }            from '../src/novel.ts';
 import { PuzzleFlow }       from '../src/ui/PuzzleFlow.ts';
 import { ScreenManager }    from '../src/ui/ScreenManager.ts';

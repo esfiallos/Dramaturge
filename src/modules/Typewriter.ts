@@ -1,0 +1,108 @@
+// src/modules/Typewriter.ts
+//
+// Escribe el texto carácter a carácter. El texto completo está colocado desde
+// el principio, con lo que falta invisible: ninguna palabra salta de línea.
+
+/** Velocidades que elige el jugador, en ms por carácter. */
+export const TEXT_SPEEDS = Object.freeze({ slow: 48, normal: 30, fast: 15, instant: 0 });
+export type TextSpeed = keyof typeof TEXT_SPEEDS;
+
+/** Respiros tras la puntuación, en múltiplos del tiempo de un carácter. */
+const COMMA_REST    = 5;
+const SENTENCE_REST = 11;
+
+/** Tras un tirón, el texto avanza como mucho esto en un fotograma. */
+const MAX_FRAME_MS = 100;
+
+const segmenter = new Intl.Segmenter('es', { granularity: 'grapheme' });
+
+/** Separa en caracteres visibles: un emoji o una letra con tilde cuentan como uno. */
+export function graphemes(text: string): string[] {
+    return Array.from(segmenter.segment(text), ({ segment }) => segment);
+}
+
+/** En qué momento (ms) aparece cada carácter, con respiros tras la puntuación. */
+export function revealTimes(chars: string[], charMs: number): number[] {
+    let time = 0;
+    return chars.map((char, index) => {
+        time += charMs;
+        const shownAt = time;
+        // Solo al final de una palabra: ni en «3,5» ni entre los puntos de «...».
+        if (/\s/.test(chars[index + 1] ?? '')) {
+            if (/[.!?…]/.test(char)) time += charMs * SENTENCE_REST;
+            else if (/[,;:—]/.test(char)) time += charMs * COMMA_REST;
+        }
+        return shownAt;
+    });
+}
+
+export class Typewriter {
+    charMs: number = TEXT_SPEEDS.normal;
+
+    readonly #shown  = document.createElement('span');
+    readonly #hidden = document.createElement('span');
+    #frame = 0;
+    #text  = '';
+    #onDone: (() => void) | null = null;
+
+    constructor(private readonly element: HTMLElement) {
+        this.#hidden.style.visibility = 'hidden';
+    }
+
+    /** true mientras quedan caracteres por aparecer. */
+    get isTyping(): boolean {
+        return this.#onDone !== null;
+    }
+
+    /** Vacía el cuadro y abandona el texto en curso sin avisar. */
+    clear(): void {
+        cancelAnimationFrame(this.#frame);
+        this.#onDone = null;
+        this.element.replaceChildren();
+    }
+
+    type(text: string, onDone: () => void): void {
+        this.clear();
+        this.#text   = text;
+        this.#onDone = onDone;
+        if (this.charMs <= 0) {
+            this.finish();
+            return;
+        }
+
+        const chars = graphemes(text);
+        const times = revealTimes(chars, this.charMs);
+        this.#shown.textContent  = '';
+        this.#hidden.textContent = text;
+        this.element.append(this.#shown, this.#hidden);
+
+        let count = 0, elapsed = 0;
+        let last: number | null = null;
+        const tick = (now: number) => {
+            elapsed += Math.min(now - (last ?? now), MAX_FRAME_MS);
+            last = now;
+            const before = count;
+            while (count < chars.length && times[count] <= elapsed) count++;
+            if (count === chars.length) {
+                this.finish();
+                return;
+            }
+            if (count !== before) {
+                this.#shown.textContent  = chars.slice(0, count).join('');
+                this.#hidden.textContent = chars.slice(count).join('');
+            }
+            this.#frame = requestAnimationFrame(tick);
+        };
+        this.#frame = requestAnimationFrame(tick);
+    }
+
+    /** Muestra el texto completo y avisa. */
+    finish(): void {
+        const done = this.#onDone;
+        if (!done) return;
+        cancelAnimationFrame(this.#frame);
+        this.#onDone = null;
+        this.element.textContent = this.#text;
+        done();
+    }
+}

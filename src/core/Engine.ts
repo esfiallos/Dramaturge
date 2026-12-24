@@ -33,7 +33,9 @@ export type { PuzzleResolver, SceneLoader };
 
 const AUTOSAVE_DEBOUNCE_MS     = 2500;
 const SKIP_ADVANCE_INTERVAL_MS = 30;
-const AUTO_ADVANCE_DEFAULT_MS  = 1800;
+/** Modo automático: pausa mínima tras una línea y tiempo de lectura por carácter. */
+const AUTO_ADVANCE_BASE_MS     = 1000;
+const AUTO_ADVANCE_CHAR_MS     = 25;
 
 // ─── Engine ───────────────────────────────────────────────────────────────────
 
@@ -88,9 +90,6 @@ export class Dramaturge {
     autoMode = false;
     skipMode = false;
 
-    /** ms entre avances en modo automático. */
-    autoAdvanceDelayMs = AUTO_ADVANCE_DEFAULT_MS;
-
     /**
      * Cantidad de instrucciones leídas desde el inicio de la escena actual.
      * La instrucción con índice `i` está leída si `i < highWaterMark`;
@@ -101,8 +100,14 @@ export class Dramaturge {
 
     // ── Guards y timers ────────────────────────────────────────────────────
 
-    /** Previene re-entrancia en next(). */
+    /** true mientras se ejecutan instrucciones, incluidas sus animaciones. */
     #isAdvancing = false;
+
+    /**
+     * Cambia al reiniciar. Una ejecución que esperaba una animación comprueba
+     * al volver si sigue siendo la suya: si no, la escena vieja no continúa.
+     */
+    #run = 0;
 
     #readingModeTimer: ReturnType<typeof setTimeout> | null = null;
     #autosaveTimer: ReturnType<typeof setTimeout> | null = null;
@@ -167,29 +172,34 @@ export class Dramaturge {
     /**
      * Avanza el script un paso. Punto de entrada único para el input del jugador.
      *
-     * Si el typewriter está activo → lo completa instantáneamente.
-     * Si el engine está bloqueado → no hace nada.
-     * Guard de re-entrancia → descarta llamadas mientras ya está avanzando.
+     * Si hay una animación en marcha → la completa.
+     * Si se está escribiendo un texto → lo completa.
+     * Si no → ejecuta hasta la próxima pausa.
      */
     async next(): Promise<void> {
-        if (this.#isAdvancing) return;
-
-        if (this.isBlocked) {
-            if (this.renderer.isSkipLocked) {
-                this.renderer.flashTextBox?.();
-                return;
-            }
-            this.renderer.flashTextBox?.();
-            this.renderer.skipTypewriter?.();
+        if (this.#isAdvancing) {
+            this.renderer.finishAnimations();
             return;
         }
 
-        this.#isAdvancing = true;
-        try {
-            await this.#advance();
-        } finally {
-            this.#isAdvancing = false;
+        if (this.isBlocked) {
+            if (this.renderer.isSkipLocked) {
+                this.renderer.flashTextBox();
+                return;
+            }
+            this.renderer.flashTextBox();
+            this.renderer.skipTypewriter();
+            return;
         }
+
+        await this.#advance();
+    }
+
+    /** Vacía el escenario al cambiar de escena; la música y la historia continúan. */
+    clearStage(options?: { keepCover?: boolean }): void {
+        const { mode, bgm } = this.state.visualState;
+        this.state.visualState = { bg: null, sprites: {}, mode, bgm };
+        this.renderer.clearScene(options);
     }
 
     /** Restaura el engine desde un GameState guardado. */
@@ -209,6 +219,7 @@ export class Dramaturge {
      * Preserva las preferencias de audio del jugador.
      */
     reset(): void {
+        this.#run++;
         this.state.reset();
         this.instructions  = [];
         this.currentIndex  = 0;
@@ -221,7 +232,7 @@ export class Dramaturge {
 
         clearTimeout(this.#readingModeTimer ?? undefined);
         this.#executor.reset();
-        this.renderer.clearScene?.();
+        this.renderer.clearScene();
 
         console.log('[Engine] Reset completo. Partida nueva.');
     }
@@ -313,31 +324,26 @@ export class Dramaturge {
     // ─────────────────────────────────────────────────────────────────────────
 
     /**
-     * Toma la instrucción actual, activa el modo instantáneo si corresponde
-     * y la delega al executor.
-     *
-     * Solo InstructionExecutor llama este método (a través de hooks.advance).
-     * Los métodos públicos de Engine usan next().
+     * Ejecuta instrucciones hasta que una pide esperar al jugador o se acaba el guion.
+     * Cada una empieza cuando la anterior terminó, animación incluida.
      */
     async #advance(): Promise<void> {
-        if (this.currentIndex >= this.instructions.length) {
+        const run = this.#run;
+        this.#isAdvancing = true;
+        try {
+            while (this.currentIndex < this.instructions.length) {
+                const instruction = this.instructions[this.currentIndex];
+                this.currentIndex++;
+                this.#activateInstantModeIfSkipping(instruction);
+
+                const result = await this.#executor.dispatch(instruction);
+                if (run !== this.#run || result === 'wait') return;
+                if (typeof result === 'object') this.currentIndex = result.jump;
+            }
             console.log('[Engine] Fin del script.');
             this.onScriptEnd?.();
-            return;
-        }
-
-        const instruction = this.instructions[this.currentIndex];
-        this.currentIndex++;
-
-        this.#activateInstantModeIfSkipping(instruction);
-
-        const result = await this.#executor.dispatch(instruction);
-
-        // El executor señaliza saltos condicionales devolviendo { jump: index }.
-        // Engine aplica el salto y continúa el avance.
-        if (result) {
-            this.currentIndex = result.jump;
-            await this.#advance();
+        } finally {
+            if (run === this.#run) this.#isAdvancing = false;
         }
     }
 
@@ -373,9 +379,8 @@ export class Dramaturge {
             getSkipMode:       () => this.skipMode,
             getPuzzleResolver: () => this.puzzleResolver,
             getSceneLoader:    () => this.sceneLoader,
-            advance:           () => this.#advance(),
             setBlocked:        (blocked) => { this.isBlocked = blocked; },
-            onTextComplete:    () => this.#onTextLineComplete(),
+            onTextComplete:    (text) => this.#onTextLineComplete(text),
         };
     }
 
@@ -388,7 +393,7 @@ export class Dramaturge {
      * una línea de texto. Actualiza highWaterMark, programa autosave
      * y gestiona el avance automático si hay modo activo.
      */
-    #onTextLineComplete(): void {
+    #onTextLineComplete(text: string): void {
         // currentIndex ya apunta a la instrucción siguiente: equivale a la
         // cantidad de instrucciones leídas hasta la línea recién completada.
         const readCount = this.currentIndex;
@@ -398,7 +403,7 @@ export class Dramaturge {
         this.onLineRead?.(this.state.currentFile, this.highWaterMark);
         this.#syncStateSnapshot();
         this.#scheduleAutosave();
-        this.#scheduleNextAdvanceIfReadingMode();
+        this.#scheduleNextAdvanceIfReadingMode(text);
     }
 
     // ── Modo skip ──────────────────────────────────────────────────────────
@@ -429,21 +434,19 @@ export class Dramaturge {
         }, AUTOSAVE_DEBOUNCE_MS);
     }
 
-    #scheduleNextAdvanceIfReadingMode(): void {
+    #scheduleNextAdvanceIfReadingMode(text: string): void {
         if (this.autoMode) {
             clearTimeout(this.#readingModeTimer ?? undefined);
             this.#readingModeTimer = setTimeout(() => {
                 if (this.autoMode && !this.isBlocked) void this.next();
-            }, this.autoAdvanceDelayMs);
+            }, AUTO_ADVANCE_BASE_MS + text.length * AUTO_ADVANCE_CHAR_MS);
 
         } else if (this.skipMode) {
             const stillHasSeenContent = this.currentIndex < this.highWaterMark;
             if (stillHasSeenContent) {
                 clearTimeout(this.#readingModeTimer ?? undefined);
                 this.#readingModeTimer = setTimeout(() => {
-                    if (!this.skipMode || this.#isAdvancing) return;
-                    this.#isAdvancing = true;
-                    this.#advance().finally(() => { this.#isAdvancing = false; });
+                    if (this.skipMode) void this.next();
                 }, SKIP_ADVANCE_INTERVAL_MS);
             } else {
                 this.#cancelSkipMode();
@@ -465,6 +468,8 @@ export class Dramaturge {
         if (visualState.bg) {
             await this.renderer.changeBackground(visualState.bg, 'none');
         }
+        if (visualState.camera) await this.renderer.moveCamera(visualState.camera, 0);
+        if (visualState.vignette) await this.renderer.fxVignette(true, 0);
 
         if (visualState.sprites) {
             await this.#executor.restoreSprites(visualState.sprites);
@@ -475,9 +480,9 @@ export class Dramaturge {
         }
 
         if (visualState.mode === 'narrate') {
-            this.renderer.applyNarrationMode?.(true);
+            this.renderer.applyNarrationMode(true);
         } else if (visualState.mode === 'dialogue') {
-            this.renderer.applyNarrationMode?.(false);
+            this.renderer.applyNarrationMode(false);
         }
     }
 }

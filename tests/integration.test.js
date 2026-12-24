@@ -49,7 +49,14 @@ function createMockRenderer() {
         renderSprite:      vi.fn().mockResolvedValue(undefined),
         hideSprite:        vi.fn().mockResolvedValue(undefined),
         updateSprite:      vi.fn().mockResolvedValue(undefined),
-        modeTransition:    vi.fn().mockResolvedValue(undefined),
+        moveSprite:        vi.fn().mockResolvedValue(undefined),
+        reorderSprite:     vi.fn(),
+        moveCamera:        vi.fn().mockResolvedValue(undefined),
+        hideTextBox:       vi.fn().mockResolvedValue(undefined),
+        finishAnimations:  vi.fn(),
+        pause:             vi.fn().mockResolvedValue(undefined),
+        coverScreen:       vi.fn().mockResolvedValue(undefined),
+        setTextSpeed:      vi.fn(),
         applyNarrationMode: vi.fn(),
         activateInstantMode: vi.fn(),
         skipTypewriter:    vi.fn(),
@@ -751,7 +758,7 @@ describe('Cargar partida — personajes fuera de pantalla', () => {
         await wait(50);
 
         expect(renderer.renderSprite).toHaveBeenCalledWith(
-            'miki', expect.stringContaining('m_idle'), 'right', undefined);
+            'miki', expect.stringContaining('m_idle'), 'right', expect.objectContaining({ effect: undefined }));
         expect(errorSpy).not.toHaveBeenCalledWith(expect.stringContaining('no está cargado'));
 
         // El diálogo usa el nombre visible del personaje, no su ID.
@@ -778,7 +785,7 @@ describe('Cargar partida — personajes fuera de pantalla', () => {
 
 describe('DRM-133 — texto de acierto o fallo del puzzle', () => {
 
-    it('tras un diálogo, pasa por la transición a narración y queda en el historial', async () => {
+    it('tras un diálogo, se escribe como narración y queda en el historial', async () => {
         const { engine, renderer } = createTestEngine();
 
         await runScript(engine, [
@@ -787,12 +794,12 @@ describe('DRM-133 — texto de acierto o fallo del puzzle', () => {
             'puzzle P01 pass:"Correcto, eran siete." fail:"No era eso."',
         ].join('\n'));
 
-        expect(renderer.modeTransition).toHaveBeenCalledWith(true);
+        expect(renderer.typewriter).toHaveBeenLastCalledWith(null, 'Correcto, eran siete.', expect.any(Function));
         expect(engine.backlog.at(-1)).toEqual({ speaker: null, text: 'Correcto, eran siete.' });
         expect(engine.state.visualState.mode).toBe('narrate');
     });
 
-    it('si ya estaba en narración, no repite la transición', async () => {
+    it('tras una narración, también se escribe como narración', async () => {
         const { engine, renderer } = createTestEngine();
 
         await runScript(engine, [
@@ -800,7 +807,7 @@ describe('DRM-133 — texto de acierto o fallo del puzzle', () => {
             'puzzle P01 pass:"Bien." fail:"Mal."',
         ].join('\n'));
 
-        expect(renderer.modeTransition).not.toHaveBeenCalled();
+        expect(renderer.typewriter).toHaveBeenLastCalledWith(null, 'Bien.', expect.any(Function));
         expect(engine.backlog.map(entry => entry.text)).toEqual(['La sala estaba en silencio.', 'Bien.']);
     });
 });

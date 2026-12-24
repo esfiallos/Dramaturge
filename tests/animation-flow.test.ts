@@ -1,0 +1,122 @@
+// tests/animation-flow.test.ts — el motor y las animaciones: orden, clics y salidas a mitad.
+
+import { describe, expect, it, vi } from 'vitest';
+import { Dramaturge } from '../src/core/Engine.ts';
+import { KParser } from '../src/core/parser/Parser.ts';
+import { GameState } from '../src/core/State.ts';
+
+const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+/** Renderer falso que anota cuándo empieza cada acción y deja decidir cuándo termina. */
+function createStage() {
+    const log: string[] = [];
+    const pending: { name: string; end: () => void }[] = [];
+    const animate = (name: string) => {
+        log.push(name);
+        const finished = new Promise<void>((resolve) => pending.push({ name, end: resolve }));
+        return Promise.resolve({ finished });
+    };
+    const renderer = {
+        isSkipLocked: false,
+        changeBackground: vi.fn((target: string, _effect?: string, _time?: string | number) => animate(`bg ${target}`)),
+        renderSprite: vi.fn((actor: string, _path: string, _at: string, _options?: object) => animate(`show ${actor}`)),
+        hideSprite: vi.fn((actor: string, _options?: object) => animate(`hide ${actor}`)),
+        moveSprite: vi.fn((actor: string, ..._rest: unknown[]) => animate(`move ${actor}`)),
+        moveCamera: vi.fn((..._args: unknown[]) => animate('camera')),
+        fxShake: vi.fn((..._args: unknown[]) => animate('shake')),
+        fxFlash: vi.fn(() => animate('flash')),
+        fxVignette: vi.fn(() => animate('vignette')),
+        updateSprite: vi.fn(() => animate('pose')),
+        pause: vi.fn((ms: number) => animate(`wait ${ms}`).then(({ finished }) => finished)),
+        typewriter: vi.fn(async (_name: string | null, text: string, done: () => void) => { log.push(`“${text}”`); done(); }),
+        hideTextBox: vi.fn(async () => {}),
+        coverScreen: vi.fn(async () => {}),
+        finishAnimations: vi.fn(() => pending.splice(0).forEach(({ end }) => end())),
+        clearScene: vi.fn(() => pending.splice(0).forEach(({ end }) => end())),
+        reorderSprite: vi.fn(), skipTypewriter: vi.fn(), flashTextBox: vi.fn(),
+        applyNarrationMode: vi.fn(), activateInstantMode: vi.fn(), setTextSpeed: vi.fn(),
+    };
+    const character = (id: string) => ({ id, name: id, basePath: '/s/', voicePrefix: '', poses: [{ alias: 'neutral', file: id }] });
+    const db = { characters: { get: async (id: string) => character(id) } };
+    const audio = { playBGM: vi.fn(), playSE: vi.fn(), playVoice: vi.fn(), setVolume: vi.fn() };
+    const engine = new Dramaturge(db as never, renderer as never, audio as never, new GameState());
+    const start = async (script: string) => {
+        await engine.loadScript(new KParser().analyze(script).instructions);
+        void engine.next();
+        await flush();
+    };
+    return { engine, renderer, log, pending, start };
+}
+
+describe('Orden de las animaciones', () => {
+    it('cada acción empieza cuando la anterior terminó', async () => {
+        const { log, pending, start } = createStage();
+        await start('bg.set forest fade 1s\nshow valeria:neutral at left fade\nnarrate "Fin."');
+        expect(log).toEqual(['bg forest']);
+        pending.shift()!.end();
+        await flush();
+        expect(log).toEqual(['bg forest', 'show valeria']);
+        pending.shift()!.end();
+        await flush();
+        expect(log).toEqual(['bg forest', 'show valeria', '“Fin.”']);
+    });
+
+    it('un clic completa la animación en marcha, no la siguiente', async () => {
+        const { engine, log, pending, start } = createStage();
+        await start('bg.set forest\nshow valeria:neutral at left\nnarrate "Fin."');
+        void engine.next();
+        await flush();
+        expect(log).toEqual(['bg forest', 'show valeria']);
+        expect(pending.map(({ name }) => name)).toEqual(['show valeria']);
+    });
+
+    it('un clic también completa un wait', async () => {
+        const { engine, log, start } = createStage();
+        await start('wait 9s\nnarrate "Fin."');
+        void engine.next();
+        await flush();
+        expect(log).toEqual(['wait 9000', '“Fin.”']);
+    });
+
+    it('la viñeta no detiene la historia', async () => {
+        const { log, start } = createStage();
+        await start('fx vignette on\nnarrate "Fin."');
+        expect(log).toEqual(['vignette', '“Fin.”']);
+    });
+
+    it('salir a mitad de una animación no deja correr la escena vieja', async () => {
+        const { engine, log, start } = createStage();
+        await start('bg.set forest\nset flag.viejo = true\nnarrate "Escena vieja."');
+        engine.reset();
+        await start('narrate "Escena nueva."');
+        expect(log).toEqual(['bg forest', '“Escena nueva.”']);
+        expect(engine.state.flags).toEqual({});
+        expect(engine.currentIndex).toBe(1);
+    });
+
+    it('goto sin fundido continúa solo con la escena nueva', async () => {
+        const { engine, log, start } = createStage();
+        engine.sceneLoader = async () => engine.loadScript(new KParser().analyze('narrate "Otra escena."').instructions);
+        await start('goto cap02/scene_01');
+        expect(log).toEqual(['“Otra escena.”']);
+    });
+});
+
+describe('Personajes en escena', () => {
+    it('dos personajes en el mismo sitio se pueden ocultar por separado', async () => {
+        const { engine, renderer, log, start } = createStage();
+        renderer.renderSprite.mockResolvedValue(undefined as never);
+        await start('show valeria:neutral at left\nshow miki:neutral at left\nhide valeria');
+        expect(log).toEqual(['hide valeria']);
+        expect(Object.keys(engine.state.visualState.sprites)).toEqual(['miki']);
+    });
+
+    it('una partida antigua, guardada por sitios, se restaura', async () => {
+        const { engine, renderer } = createStage();
+        await engine.resumeFromState(new GameState({
+            visualState: { sprites: { right: { actorId: 'miki', path: '/s/miki' } } },
+        }));
+        expect(renderer.renderSprite).toHaveBeenCalledWith('miki', '/s/miki', '0.8', { effect: 'none', scale: 1, flip: false });
+        expect(engine.state.visualState.sprites.miki).toMatchObject({ x: 0.8 });
+    });
+});
