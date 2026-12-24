@@ -1,0 +1,13 @@
+{
+  "title": "La Contraseña Olvidada",
+  "text": "En el margen del diario encontraste una pista: «el nombre del primer guardián».",
+  "pieces": [],
+  "answer": {
+    "type": "text",
+    "accept": [
+      "aldric"
+    ]
+  },
+  "score": 20,
+  "attempts": 3
+}

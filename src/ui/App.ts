@@ -131,7 +131,8 @@ export class App {
         document.body.append(this.#modal.root);
     }
 
-    async start(services: AppServices): Promise<void> {
+    /** `scene`: empieza por ahí en vez de por la portada (solo en desarrollo). */
+    async start(services: AppServices, scene: string | null = null): Promise<void> {
         this.#services = services;
         services.engine.renderer.setTextSpeed(loadTextSpeed());
         services.engine.onLineRead = (file, count) => this.#read.set(file, count);
@@ -144,6 +145,7 @@ export class App {
         document.addEventListener('keydown', (event) => this.#onKey(event));
         setInterval(() => this.#updateSceneLabel(), 1000);
         await this.#showTitle();
+        if (scene) await this.#newGame(scene);
     }
 
     // ── Entrada del jugador ────────────────────────────────────────────────
@@ -208,11 +210,6 @@ export class App {
     }
 
     async #openSlots(mode: SlotsMode): Promise<void> {
-        // Tras abrir un puzzle el cursor ya lo pasó: guardar ahí lo saltaría al cargar.
-        if (mode === 'save' && this.puzzles.active) {
-            this.#toast.show('Termina el acertijo antes de guardar');
-            return;
-        }
         this.#stopReading();
         this.#slots.render(mode, await this.#loadSlots());
         this.#screens.open('slots');
@@ -258,7 +255,7 @@ export class App {
         }
     }
 
-    async #newGame(): Promise<void> {
+    async #newGame(scene = this.#novel.startScene): Promise<void> {
         const { engine, audio, saveManager } = this.#services;
         if (await saveManager.load('autosave') && !await this.#modal.ask({
             title: '¿Empezar de nuevo?',
@@ -269,7 +266,7 @@ export class App {
         await this.#exclusive('Preparando la historia…', async () => {
             audio.unlock();
             this.#clearGame();
-            await this.#loadScene(this.#novel.startScene);
+            await this.#loadScene(scene);
             this.#enterGame();
             void engine.next();
         });

@@ -14,6 +14,7 @@ export class VerdictScreen implements Screen {
     readonly #host    = h('img', { class: 'verdict__host', alt: '', hidden: true });
     readonly #heading = h('h1', { class: 'verdict__heading' });
     readonly #detail  = h('p', { class: 'verdict__detail' });
+    readonly #explanation = h('p', { class: 'verdict__explanation' });
     readonly #retry   = h('button', { class: 'ticket ticket--gold', type: 'button', on: { click: () => this.#finish(true) } }, 'Intentar de nuevo');
     readonly #next    = h('button', { class: 'ticket', type: 'button', on: { click: () => this.#finish(false) } });
     #reveal: (() => void) | null = null;
@@ -24,7 +25,7 @@ export class VerdictScreen implements Screen {
         this.root = h('section', { class: 'slate', on: { click: () => this.#reveal?.() } },
             h('div', { class: 'verdict__rays', 'aria-hidden': 'true' }),
             this.#host,
-            h('div', { class: 'verdict__result', 'aria-live': 'polite' }, this.#heading, this.#detail,
+            h('div', { class: 'verdict__result', 'aria-live': 'polite' }, this.#heading, this.#detail, this.#explanation,
                 h('div', { class: 'verdict__actions' }, this.#retry, this.#next)));
     }
 
@@ -33,7 +34,7 @@ export class VerdictScreen implements Screen {
         this.stop();
         this.root.dataset.phase = 'thinking';
         this.#heading.textContent = 'Veamos…';
-        this.#detail.textContent = '';
+        this.#detail.textContent = this.#explanation.textContent = '';
         void setSprite(this.#host, host.thinking);
 
         this.#reveal = () => {
@@ -45,6 +46,7 @@ export class VerdictScreen implements Screen {
             this.#detail.textContent = passed ? (score ? `Ganas ${score} puntos` : 'Todo encaja')
                 : attemptsLeft === 0 ? 'El misterio queda sin resolver'
                 : attemptsLeft === 1 ? 'Te queda un intento' : `Te quedan ${attemptsLeft} intentos`;
+            this.#explanation.textContent = verdict.explanation ?? '';
             this.#retry.hidden = attemptsLeft === 0;
             this.#next.textContent = attemptsLeft === 0 ? 'Continuar' : 'Dejarlo así';
             if (!this.root.inert) (attemptsLeft === 0 ? this.#next : this.#retry).focus({ preventScroll: true });

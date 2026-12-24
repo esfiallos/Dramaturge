@@ -1,0 +1,18 @@
+{
+  "title": "El Código del Bibliotecario",
+  "text": "¿Cuántos sellos tiene el sello mayor de la biblioteca antigua?",
+  "pieces": [],
+  "answer": {
+    "type": "choice",
+    "options": [
+      "Tres sellos",
+      "Siete sellos",
+      "Doce sellos"
+    ],
+    "correct": [
+      1
+    ]
+  },
+  "score": 10,
+  "attempts": 2
+}

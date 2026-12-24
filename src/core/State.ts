@@ -74,6 +74,8 @@ export interface GameStateSnapshot {
     audioSettings: AudioSettings;
     /** Acertijo ya contestado cuyo texto de resultado se estaba leyendo. */
     answeredPuzzle?: string | null;
+    /** Pistas abiertas de cada acertijo. */
+    hintsOpened?: Record<string, number>;
     visualState: VisualState;
     savedAt: number | null;
     playTime: number;
@@ -150,6 +152,9 @@ export class GameState {
     /** Acertijo ya contestado cuyo texto de resultado se está leyendo: al cargar no se repite. */
     answeredPuzzle: string | null;
 
+    /** Pistas abiertas de cada acertijo: volver a entrar no las devuelve gratis. */
+    hintsOpened: Record<string, number>;
+
     // ── Preferencias persistentes ──────────────────────────────────────────
 
     audioSettings: AudioSettings;
@@ -174,6 +179,7 @@ export class GameState {
         this.inventory     = snapshot.inventory     ?? [];
         this.score         = snapshot.score         ?? 0;
         this.answeredPuzzle = snapshot.answeredPuzzle ?? null;
+        this.hintsOpened   = snapshot.hintsOpened   ?? {};
         this.savedAt       = snapshot.savedAt       ?? null;
         this.playTime      = snapshot.playTime      ?? 0;
 
@@ -251,6 +257,7 @@ export class GameState {
             inventory:     [...this.inventory],
             score:         this.score,
             answeredPuzzle: this.answeredPuzzle,
+            hintsOpened:   { ...this.hintsOpened },
             audioSettings: { ...this.audioSettings },
             visualState: {
                 bg:      this.visualState.bg,
@@ -279,6 +286,7 @@ export class GameState {
         this.inventory     = [];
         this.score         = 0;
         this.answeredPuzzle = null;
+        this.hintsOpened   = {};
         this.visualState   = { bg: null, sprites: {}, mode: null, bgm: null };
         this.savedAt       = null;
         this.playTime      = 0;

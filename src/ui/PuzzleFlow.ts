@@ -3,8 +3,8 @@
 // Une las reglas (PuzzleSystem) con sus dos pantallas: el acertijo y la resolución.
 // Las coloca justo encima de `game`, así la pausa y sus submenús quedan por delante.
 
-import type { PuzzleData } from '../core/database/db.ts';
-import type { HostSprites, PuzzleAnswer, PuzzleView, Verdict } from '../modules/PuzzleSystem.ts';
+import type { HostSprites, PuzzleSession, PuzzleView, Verdict } from '../modules/PuzzleSystem.ts';
+import type { PuzzleAnswer, PuzzleData } from '../modules/puzzle/types.ts';
 import { preloadSprites } from './hostSprite.ts';
 import type { ScreenManager } from './ScreenManager.ts';
 import { PuzzleScreen } from './screens/puzzle/PuzzleScreen.ts';
@@ -35,9 +35,9 @@ export class PuzzleFlow implements PuzzleView {
         return this.#screens.has('puzzle') || this.#screens.has('verdict');
     }
 
-    ask(puzzle: PuzzleData, inventory: string[], host: HostSprites): Promise<PuzzleAnswer> {
-        preloadSprites([host.pass, host.fail]);
-        const answer = this.#puzzle.render(puzzle, inventory, host.thinking);
+    ask(puzzle: PuzzleData, session: PuzzleSession): Promise<PuzzleAnswer> {
+        preloadSprites([session.host.pass, session.host.fail]);
+        const answer = this.#puzzle.render(puzzle, session);
         this.#screens.insert('puzzle', 'game');
         this.#screens.remove('verdict');
         if (this.#screens.current === 'puzzle') this.#puzzle.focusAnswer();

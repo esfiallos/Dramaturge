@@ -1,18 +1,18 @@
 // src/modules/PuzzleSystem.ts
 //
-// Reglas de los acertijos: carga los datos, comprueba la respuesta, cuenta los
-// intentos y devuelve el resultado al motor. No dibuja nada: eso es de PuzzleView.
+// Reglas de los acertijos: carga el archivo, comprueba la respuesta, cuenta
+// intentos y pistas, y devuelve el resultado al motor. No dibuja nada: eso es de PuzzleView.
 //
 //   ask (pantalla del acertijo) → verdict (pantalla de resolución) → close
 //        ↑______ si falla y quedan intentos ______|
 
 import { Character } from '../core/models/Character.ts';
-import type { DramaturgeDB, PuzzleData, PuzzleHost } from '../core/database/db.ts';
+import type { DramaturgeDB } from '../core/database/db.ts';
 import type { PuzzleResult } from '../core/EngineHooks.ts';
 import type { GameState } from '../core/State.ts';
-
-/** Índice de opción, texto o itemKey, según el tipo. `null`: el jugador no respondió. */
-export type PuzzleAnswer = number | string | null;
+import { isCorrect } from './puzzle/answers.ts';
+import { loadPuzzle } from './puzzle/load.ts';
+import { type PuzzleAnswer, type PuzzleData, type PuzzleHost, scoreWith } from './puzzle/types.ts';
 
 /** Sprites de quien acompaña el acertijo, sin extensión. `null` si no hay imagen. */
 export type HostSprites = Record<keyof PuzzleHost['poses'], string | null>;
@@ -23,10 +23,22 @@ export interface Verdict {
     score: number;
     /** Intentos que quedan tras un fallo. */
     attemptsLeft: number;
+    /** Por qué era esa la respuesta; solo al acertar. */
+    explanation?: string;
+}
+
+/** Lo que la pantalla necesita de la partida. */
+export interface PuzzleSession {
+    inventory: string[];
+    host: HostSprites;
+    hintsOpened: number;
+    onHint: () => void;
+    /** Vuelve tras un fallo: se conserva lo que había en pantalla. */
+    retry: boolean;
 }
 
 export interface PuzzleView {
-    ask(puzzle: PuzzleData, inventory: string[], host: HostSprites): Promise<PuzzleAnswer>;
+    ask(puzzle: PuzzleData, session: PuzzleSession): Promise<PuzzleAnswer>;
     /** Resuelve true si el jugador quiere volver a intentarlo. */
     showVerdict(verdict: Verdict, host: HostSprites): Promise<boolean>;
     /** Vuelve a la escena; resuelve cuando ya es visible. */
@@ -35,58 +47,62 @@ export interface PuzzleView {
     cancel(): void;
 }
 
-const normalize = (text: unknown) => String(text).trim().toLocaleLowerCase('es')
-    .normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-
-export function isCorrect(puzzle: PuzzleData, answer: PuzzleAnswer): boolean {
-    if (answer === null) return false;
-    switch (puzzle.type) {
-        case 'MULTIPLE_CHOICE': return answer === puzzle.answer;
-        case 'FREE_TEXT':       return normalize(answer) === normalize(puzzle.answer);
-        case 'INVENTORY':       return answer === puzzle.requiredItem;
-    }
-}
-
 export class PuzzleSystem {
     readonly #db: DramaturgeDB;
     readonly #view: PuzzleView;
     readonly #defaultHost: PuzzleHost;
     readonly #getState: () => GameState;
+    readonly #load: (id: string) => Promise<PuzzleData>;
+    /** Cambia al cancelar: lo que estaba cargando ya no se abre. */
+    #run = 0;
 
-    constructor(db: DramaturgeDB, view: PuzzleView, defaultHost: PuzzleHost, getState: () => GameState) {
+    constructor(db: DramaturgeDB, view: PuzzleView, defaultHost: PuzzleHost, getState: () => GameState, load = loadPuzzle) {
         this.#db = db;
         this.#view = view;
         this.#defaultHost = defaultHost;
         this.#getState = getState;
+        this.#load = load;
     }
 
     /** Se inyecta como `engine.puzzleResolver`. */
     async open(puzzleId: string): Promise<PuzzleResult> {
-        const puzzle = await this.#db.puzzles.get(puzzleId);
-        if (!puzzle) {
-            console.error(`[PuzzleSystem] Puzzle "${puzzleId}" no encontrado en DB.`);
+        const run = this.#run;
+        const state = this.#getState();
+        let puzzle: PuzzleData;
+        try {
+            puzzle = await this.#load(puzzleId);
+        } catch (error) {
+            console.error('[PuzzleSystem]', (error as Error).message);
             return { passed: false, score: 0 };
         }
-
         const host = await this.#loadHost(puzzle);
+        if (run !== this.#run) return { passed: false, score: 0 };
+
         let attemptsLeft = Math.max(1, puzzle.attempts ?? 1);
         let passed = false;
-        let retry = true;
+        let score = 0;
+        let retry = false;
 
-        while (retry) {
-            const answer = await this.#view.ask(puzzle, [...this.#getState().inventory], host);
-            passed = isCorrect(puzzle, answer);
+        do {
+            const answer = await this.#view.ask(puzzle, {
+                inventory: [...state.inventory], host, retry,
+                hintsOpened: state.hintsOpened[puzzleId] ?? 0,
+                onHint: () => { state.hintsOpened[puzzleId] = (state.hintsOpened[puzzleId] ?? 0) + 1; },
+            });
+            passed = isCorrect(puzzle.answer, answer);
+            score = passed ? scoreWith(puzzle, state.hintsOpened[puzzleId] ?? 0) : 0;
             // Rendirse cierra el acertijo: no tiene sentido ofrecer otro intento.
-            attemptsLeft = answer === null ? 0 : attemptsLeft - 1;
+            attemptsLeft = passed || answer === null ? 0 : attemptsLeft - 1;
             retry = await this.#view.showVerdict(
-                { passed, score: passed ? Number(puzzle.score) || 0 : 0, attemptsLeft: passed ? 0 : attemptsLeft }, host);
-        }
+                { passed, score, attemptsLeft, ...(passed && puzzle.explanation && { explanation: puzzle.explanation }) }, host);
+        } while (retry);
 
         await this.#view.close();
-        return { passed, score: passed ? Number(puzzle.score) || 0 : 0 };
+        return { passed, score };
     }
 
     cancel(): void {
+        this.#run++;
         this.#view.cancel();
     }
 

@@ -3,12 +3,14 @@
     position: absolute; left: 27rem; top: 24rem; width: 110rem; height: 110rem; margin: -55rem; opacity: 0; transition: opacity .3s;
     background: repeating-conic-gradient(var(--ray) 0 9deg, transparent 9deg 18deg); mask: radial-gradient(circle, #000 12%, transparent 62%);
 }
-.screen--verdict .verdict__host { position: absolute; left: 27rem; bottom: 0; height: 112%; max-width: none; transform: translateX(-50%); transform-origin: 50% 100%; }
+.screen--verdict .verdict__host { position: absolute; left: 27rem; bottom: calc(-1 * max(0%, 17% - var(--headroom, 1) * 112%)); height: 112%; max-width: none; transform: translateX(-50%); transform-origin: 50% 100%; }
 .screen--verdict .verdict__host[hidden] { display: none; }
 
 .screen--verdict .verdict__result { position: absolute; left: 46rem; right: 4rem; top: 50%; display: grid; justify-items: center; gap: .8rem; transform: translateY(-50%); text-align: center; }
 .screen--verdict .verdict__heading { font: 700 5rem/1.05 var(--font-display); color: var(--gold); }
 .screen--verdict .verdict__detail { min-height: 2.4rem; font: 400 1.7rem/1.4 var(--font-body); color: #f6ecd0; }
+.screen--verdict .verdict__explanation { max-width: 28rem; font: 400 1.35rem/1.45 var(--font-body); color: #f6ecd0; text-wrap: pretty; white-space: pre-line; }
+.screen--verdict .verdict__explanation:empty { display: none; }
 .screen--verdict .verdict__actions { display: grid; gap: 1rem; margin-top: 1.6rem; min-width: 20rem; min-height: 8rem; align-content: start; }
 
 /* Suspense: casi a oscuras, el personaje respira. */

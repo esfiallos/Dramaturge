@@ -5,7 +5,7 @@
 // Lo que hay ahora es una historia de prueba: para empezar la de verdad se
 // cambia este archivo y ese contenido, no el motor.
 
-import type { PuzzleHost } from './core/database/db.ts';
+import type { PuzzleHost } from './modules/puzzle/types.ts';
 
 export interface Novel {
     title: string;
