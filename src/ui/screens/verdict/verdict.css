@@ -1,0 +1,36 @@
+.screen--verdict { overflow: hidden; }
+.screen--verdict .verdict__rays {
+    position: absolute; left: 27rem; top: 24rem; width: 110rem; height: 110rem; margin: -55rem; opacity: 0; transition: opacity .3s;
+    background: repeating-conic-gradient(var(--ray) 0 9deg, transparent 9deg 18deg); mask: radial-gradient(circle, #000 12%, transparent 62%);
+}
+.screen--verdict .verdict__host { position: absolute; left: 27rem; bottom: 0; height: 112%; max-width: none; transform: translateX(-50%); transform-origin: 50% 100%; }
+.screen--verdict .verdict__host[hidden] { display: none; }
+
+.screen--verdict .verdict__result { position: absolute; left: 46rem; right: 4rem; top: 50%; display: grid; justify-items: center; gap: .8rem; transform: translateY(-50%); text-align: center; }
+.screen--verdict .verdict__heading { font: 700 5rem/1.05 var(--font-display); color: var(--gold); }
+.screen--verdict .verdict__detail { min-height: 2.4rem; font: 400 1.7rem/1.4 var(--font-body); color: #f6ecd0; }
+.screen--verdict .verdict__actions { display: grid; gap: 1rem; margin-top: 1.6rem; min-width: 20rem; min-height: 8rem; align-content: start; }
+
+/* Suspense: casi a oscuras, el personaje respira. */
+.screen--verdict[data-phase="thinking"] { cursor: pointer; }
+.screen--verdict[data-phase="thinking"] .verdict__host { filter: brightness(.45) saturate(.7); animation: verdict-breathe 1.7s ease-in-out infinite; }
+.screen--verdict[data-phase="thinking"] .verdict__heading { font-size: 3rem; font-style: italic; opacity: .8; }
+.screen--verdict[data-phase="thinking"] .verdict__actions { visibility: hidden; }
+
+.screen--verdict[data-phase="pass"] { --ray: #ffd98059; background-color: #1d6668; }
+.screen--verdict[data-phase="pass"] .verdict__rays { opacity: 1; animation: verdict-spin 60s linear infinite; }
+.screen--verdict[data-phase="pass"] .verdict__heading { color: #ffd980; }
+.screen--verdict[data-phase="pass"] .verdict__host { animation: verdict-hop .55s cubic-bezier(.3, 1.6, .5, 1); }
+
+.screen--verdict[data-phase="fail"] { --ray: #0b161b66; background-color: #2b3350; }
+.screen--verdict[data-phase="fail"] .verdict__rays { opacity: 1; }
+.screen--verdict[data-phase="fail"] .verdict__heading { color: #c9d2ec; }
+.screen--verdict[data-phase="fail"] .verdict__host { filter: saturate(.8) brightness(.9); animation: verdict-sink .7s ease-out; }
+
+.screen--verdict:is([data-phase="pass"], [data-phase="fail"]) .verdict__heading { animation: verdict-stamp .4s ease-out; }
+@keyframes verdict-breathe { 50% { transform: translateX(-50%) scale(1.012); } }
+@keyframes verdict-spin { to { transform: rotate(1turn); } }
+@keyframes verdict-hop { from { transform: translateX(-50%) translateY(3rem) scale(.97); } }
+@keyframes verdict-sink { from { transform: translateX(-50%) translateY(-1rem); } }
+@keyframes verdict-stamp { from { opacity: 0; transform: scale(1.5); } }
+.screen--verdict[inert] * { animation-play-state: paused !important; }

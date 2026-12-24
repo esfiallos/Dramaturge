@@ -10,7 +10,7 @@
 // VERSIÓN: incrementar CACHE_NAME al hacer cambios que requieran invalidar caché.
 // El SW viejo se elimina automáticamente al activarse el nuevo.
 
-const CACHE_NAME = 'dramaturge-v1';
+const CACHE_NAME = 'dramaturge-v2';
 
 // Shell mínimo — se precachea en install para garantizar arranque offline.
 // Rutas relativas al scope del SW (raíz del sitio en producción).

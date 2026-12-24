@@ -128,7 +128,7 @@ export class InstructionExecutor {
 
     // ── API pública ────────────────────────────────────────────────────────
 
-    /** El historial de diálogos. Engine lo expone hacia el exterior (MenuSystem). */
+    /** El historial de diálogos. Engine lo expone hacia el exterior (App). */
     get backlog(): BacklogEntry[] { return this.#backlog; }
 
     /** Personajes cargados en memoria. */

@@ -1,0 +1,37 @@
+.screen--title .title__art, .screen--title .title__art svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+
+/* La pared izquierda del dibujo está vacía: ahí van emblema, título y menú. */
+.screen--title .title__wall { position: absolute; inset: 0 auto 0 0; width: 26rem; display: grid; align-content: center; justify-items: center; gap: 1.3rem; padding-bottom: 1.6rem; }
+.screen--title .title__emblem {
+    position: relative; display: grid; place-items: center; width: 10.5rem; height: 10.5rem; padding: 1.1rem; color: #120b1c;
+    background: #ce9000; border: .55rem solid #6b3b45; outline: .18rem solid #1d1230; box-shadow: inset 0 0 0 .18rem #1d1230, .4rem .6rem 0 rgb(18 11 28 / .55);
+}
+.screen--title .title__emblem::before { content: ''; position: absolute; left: 50%; bottom: calc(100% + .55rem); width: 4.6rem; height: 4.6rem; border: solid #c9a06a; border-width: .14rem 0 0 .14rem; transform: translate(-50%, 50%) rotate(45deg); z-index: -1; }
+.screen--title .title__emblem :is(svg, img) { width: 100%; height: 100%; object-fit: contain; }
+.screen--title .title__name { text-align: center; }
+.screen--title .title__name h1 { font: 700 4.1rem/1 var(--font-display); color: #ffe9c4; text-shadow: 0 .2rem 0 #1d1230; }
+.screen--title .title__name p { margin-top: .5rem; font: italic 400 1.45rem var(--font-body); color: #f3b98c; }
+.screen--title .title__menu { display: grid; gap: .65rem; width: 18.5rem; }
+.screen--title .title__engine { position: absolute; left: 1.6rem; bottom: 1rem; display: flex; align-items: center; gap: .6rem; font-size: 1rem; color: #d8bfd6; }
+.screen--title .title__engine svg { display: block; width: 1.5rem; height: 1.65rem; color: #e0a83a; }
+.screen--title .title__engine a { margin-left: .5rem; color: #ffc98a; }
+
+.screen--title .art-cloud { animation: art-drift 40s ease-in-out infinite alternate; }
+.screen--title .art-cloud--slow { animation-duration: 64s; animation-direction: alternate-reverse; }
+.screen--title .art-island { animation: art-float 9s ease-in-out infinite; }
+.screen--title .art-sun { transform-box: fill-box; transform-origin: center; animation: art-sun 8s ease-in-out infinite; }
+.screen--title .art-glint { animation: art-glint 3.5s ease-in-out infinite; }
+.screen--title .art-bird { animation: art-bird 26s linear infinite; }
+.screen--title .art-leaves { animation: art-sway 6s ease-in-out infinite alternate; }
+.screen--title .art-lamp, .screen--title .art-flicker { animation: art-flicker 2.6s ease-in-out infinite; }
+.screen--title .art-mote { animation: art-mote 9s ease-in-out infinite; }
+@keyframes art-drift { from { transform: translateX(-30px); } to { transform: translateX(50px); } }
+@keyframes art-float { 50% { transform: translateY(-9px); } }
+@keyframes art-sun { 50% { transform: scale(1.035); } }
+@keyframes art-glint { 50% { opacity: .5; } }
+@keyframes art-bird { from { transform: translate(-360px, 40px); } to { transform: translate(720px, -50px); } }
+@keyframes art-sway { from { transform: rotate(-1.5deg); } to { transform: rotate(2deg); } }
+@keyframes art-flicker { 30% { opacity: .82; } 55% { opacity: 1; } 75% { opacity: .88; } }
+@keyframes art-mote { 0%, 100% { opacity: 0; } 50% { opacity: .9; transform: translate(26px, -48px); } }
+/* Fuera de pantalla la portada no gasta CPU. */
+.screen--title[inert] * { animation-play-state: paused; }

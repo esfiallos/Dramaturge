@@ -92,20 +92,20 @@ Convención: carpeta con el ID del personaje en minúsculas, archivos en snake_c
 
 Abrir `/dev/characters.html`.
 
-Al escribir el ID (`aldric`), los campos **basePath** y **voicePrefix** se derivan automáticamente:
+Pulsar **Nuevo personaje**. Al escribir el nombre (`Aldric`) se rellenan solos el ID, la **carpeta de imágenes** y el **prefijo de voces**:
 
-- basePath → `/assets/sprites/aldric/`  
-- voicePrefix → `ALD_`
+- Carpeta de imágenes → `/assets/sprites/aldric/`  
+- Prefijo de voces → `ALD_`
 
 Si los nombres no son los correctos, se editan directamente. Son campos de texto normales.
 
-Para las poses, cada fila es un par **alias → archivo**. El alias es lo que se escribe en el script; el archivo es el nombre real en la carpeta. Al salir del campo de alias, el campo de archivo se completa automáticamente como `alias.webp` — editar si el nombre real es distinto.
+Para las poses, cada fila es un par **alias → archivo**. El alias es lo que se escribe en el script; el archivo es el nombre real en la carpeta. Al salir del campo de alias, el campo de archivo se completa con el mismo nombre, sin extensión — editar si el nombre real es distinto.
 
 Guardar. El personaje queda disponible inmediatamente en `pawn aldric`.
 
 ### Paso 3 — Sincronizar con seed.js (cuando corresponda)
 
-El botón **Exportar seed.js** en `/dev/characters.html` genera el bloque de código para pegar en `src/core/database/seed.js`. Esto es el backup del estado de la DB — sirve para que alguien que clone el repo o borre IndexedDB pueda restaurar los personajes sin pasar por la UI.
+El botón **Exportar para seed.js** en `/dev/characters.html` genera el bloque de código para pegar en `src/core/database/seed.js`. Esto es el backup del estado de la DB — sirve para que alguien que clone el repo o borre IndexedDB pueda restaurar los personajes sin pasar por la UI.
 
 No es necesario hacerlo en cada cambio. Hacerlo como checkpoint cuando el elenco está estable o antes de un despliegue.
 

@@ -1,0 +1,33 @@
+/* Paleta y fuentes. Única fuente de color del juego y de /dev. */
+@import url('https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@400;500;700&family=Alegreya:ital,wght@0,400;0,500;0,700;1,400;1,500&family=Almendra:wght@400;700&display=swap');
+
+:root {
+    --paper:       #fdf5e4;
+    --paper-light: #fffbf2;
+    --paper-deep:  #f0dfc6;
+    --line:        #d9bfa5;
+    --ink:         #3a2436;
+    --ink-soft:    #76566a;
+
+    --wood:        #7a4b59;
+    --wood-dark:   #4a2c3d;
+    --night:       #2c2140;
+
+    /* Acertijos */
+    --slate:       #1b3640;
+    --slate-deep:  #11222a;
+    --gold:        #e3d5a5;
+
+    --teal:        #2f8a88;
+    --teal-ink:    #1d6668;
+    --teal-wash:   #dff0ea;
+    --amber:       #f2b04c;
+    --amber-light: #f8c878;
+    --danger:      #a8323e;
+    --danger-wash: #f8dedb;
+    --shadow:      rgb(58 36 54 / .55);
+
+    --font-display: 'Almendra', 'Palatino Linotype', Georgia, serif;
+    --font-body:    'Alegreya', 'Palatino Linotype', Georgia, serif;
+    --font-ui:      'Alegreya Sans', 'Segoe UI', sans-serif;
+}

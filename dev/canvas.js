@@ -1,112 +1,95 @@
-// dev/canvas.js
-// Sandbox del engine para el canvas de desarrollo.
-// Lee el script de localStorage['dan_script'] y lo ejecuta.
-// Emite estado al debug vía BroadcastChannel('dan-debug').
+// dev/canvas.js — vista previa: ejecuta el borrador con el motor y las piezas reales del juego.
+// Entrada: localStorage['dan_script']. Salida: BroadcastChannel('dan-debug') hacia el editor y Depurar.
 
-import { db }           from '../src/core/database/db.ts';
-import { Dramaturge }  from '../src/core/Engine.ts';
-import { KParser }      from '../src/core/parser/Parser.ts';
-import { Renderer }   from '../src/modules/Renderer.js';
-import { AudioManager }      from '../src/modules/Audio.js';
-import { GameState }    from '../src/core/State.ts';
-import { PuzzleSystem } from '../src/modules/PuzzleSystem.js';
+import '../src/ui/styles/tokens.css';
+import '../src/ui/styles/base.css';
+import '../src/ui/styles/components.css';
+import './canvas.css';
 
-// ─── Canal de debug ────────────────────────────────────────────────────────
-const debugChannel = new BroadcastChannel('dan-debug');
+import { db }               from '../src/core/database/db.ts';
+import { seedProductionDB } from '../src/core/database/seed.js';
+import { Dramaturge }       from '../src/core/Engine.ts';
+import { KParser }          from '../src/core/parser/Parser.ts';
+import { SceneManager }     from '../src/core/SceneManager.js';
+import { GameState }        from '../src/core/State.ts';
+import { AudioManager }     from '../src/modules/Audio.js';
+import { PuzzleSystem }     from '../src/modules/PuzzleSystem.ts';
+import { Renderer }         from '../src/modules/Renderer.js';
+import { NOVEL }            from '../src/novel.ts';
+import { PuzzleFlow }       from '../src/ui/PuzzleFlow.ts';
+import { ScreenManager }    from '../src/ui/ScreenManager.ts';
+import { createStageView }  from '../src/ui/screens/game/GameScreen.ts';
 
-function emitDebug(type, payload) {
-    debugChannel.postMessage({ type, payload, ts: Date.now() });
+const channel = new BroadcastChannel('dan-debug');
+const emit = (type, payload) => channel.postMessage({ type, payload, ts: Date.now() });
+
+const messageEl = document.getElementById('preview-message');
+function fail(error) {
+    console.error('[Vista previa]', error);
+    messageEl.textContent = error.message ?? String(error);
+    messageEl.hidden = false;
+    emit('error', { message: messageEl.textContent });
 }
 
-// ─── Leer script ──────────────────────────────────────────────────────────
-const script   = localStorage.getItem('dan_script') ?? '';
-const filename = localStorage.getItem('dan_filename') ?? 'script';
+document.documentElement.classList.toggle('embed', new URLSearchParams(location.search).has('embed'));
+document.getElementById('btn-reset').addEventListener('click', () => location.reload());
 
-document.getElementById('hud-filename').textContent = `${filename}.dan`;
+const script = localStorage.getItem('dan_script') ?? '';
+if (script.trim()) boot().catch(fail);
+else fail(new Error('No hay guion que mostrar. Escribe una escena en el editor.'));
 
-if (!script.trim()) {
-    document.getElementById('no-script').style.display = 'flex';
-    document.getElementById('viewport').style.display = 'none';
-    emitDebug('error', { message: 'No hay script en localStorage.' });
-} else {
-    boot();
-}
-
-// ─── Bootstrap ────────────────────────────────────────────────────────────
 async function boot() {
-    const renderer    = new Renderer();
-    const audio       = new AudioManager();
-    const parser      = new KParser();
-    const state       = new GameState();
-    const engine      = new Dramaturge(db, renderer, audio, state);
-    const puzzleSystem = new PuzzleSystem(db, state);
+    let engine;
+    const game = document.createElement('section');
+    game.append(createStageView(() => engine?.next()));
+    const screens = new ScreenManager(document.getElementById('stage'));
+    screens.register({ name: 'game', root: game });
+    screens.replace('game');
+    const puzzles = new PuzzleFlow(screens, { confirmGiveUp: async () => true });
 
+    const renderer = new Renderer();
+    const parser   = new KParser();
+    engine = new Dramaturge(db, renderer, new AudioManager(), new GameState());
+
+    const puzzleSystem = new PuzzleSystem(db, puzzles, NOVEL.puzzleHost, () => engine.state);
+    const sceneManager = new SceneManager(engine, parser);
     engine.puzzleResolver = (id) => puzzleSystem.open(id);
+    engine.sceneLoader    = (target, fade) => sceneManager.goto(target, fade);
 
-    // Click-zone avanza el engine
-    document.getElementById('click-zone')
-        ?.addEventListener('click', (e) => {
-            if (e.target.closest('#puzzle-overlay, #canvas-hud')) return;
-            engine.next();
-        });
+    const emitScript = () => emit('parsed', { instructions: engine.instructions });
+    const emitStep = () => emit('step', {
+        index:       engine.currentIndex,
+        total:       engine.instructions.length,
+        instruction: engine.instructions[engine.currentIndex - 1] ?? null,
+        flags:       { ...engine.state.flags },
+        inventory:   [...engine.state.inventory],
+        score:       engine.state.score,
+        isBlocked:   engine.isBlocked,
+    });
 
-    // Space también avanza en el canvas
-    document.addEventListener('keydown', (e) => {
-        if (e.code !== 'Space') return;
-        const tag = document.activeElement?.tagName;
-        if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'BUTTON') return;
-        e.preventDefault();
+    // Se envuelven los métodos públicos para informar de cada paso.
+    const loadScript = engine.loadScript.bind(engine);
+    engine.loadScript = async (instructions) => { await loadScript(instructions); emitScript(); };
+    const next = engine.next.bind(engine);
+    engine.next = async () => {
+        try { await next(); } catch (error) { fail(error); }
+        emitStep();
+    };
+
+    // Depurar puede abrirse después: pide el estado y se le reenvía.
+    channel.addEventListener('message', ({ data }) => {
+        if (data.type === 'hello') { emitScript(); emitStep(); }
+    });
+
+    document.addEventListener('keydown', (event) => {
+        if (puzzles.active || (event.code !== 'Space' && event.code !== 'Enter')) return;
+        if (/** @type {Element} */ (event.target).closest('input, button, a')) return;
+        event.preventDefault();
         engine.next();
     });
 
-    // Reset
-    document.getElementById('btn-reset-canvas')
-        ?.addEventListener('click', () => window.location.reload());
-
-    // Cerrar
-    document.getElementById('btn-close')
-        ?.addEventListener('click', () => window.close());
-
-    // HUD step counter — sobrescribir next() para emitir estado
-    const _origNext = engine.next.bind(engine);
-    engine.next = async function() {
-        await _origNext();
-        updateHUDStep();
-        emitDebugState();
-    };
-
-    function updateHUDStep() {
-        const total = engine.instructions.length;
-        const cur   = engine.currentIndex;
-        document.getElementById('hud-step').textContent = `${cur} / ${total}`;
-    }
-
-    function emitDebugState() {
-        const inst = engine.instructions[engine.currentIndex - 1];
-        emitDebug('step', {
-            index:        engine.currentIndex,
-            total:        engine.instructions.length,
-            instruction:  inst ?? null,
-            flags:        { ...engine.state.flags },
-            inventory:    [...engine.state.inventory],
-            isBlocked:    engine.isBlocked,
-        });
-    }
-
-    // Inicializar renderer
     await renderer.init();
-
-    // Parsear y ejecutar
-    try {
-        const instructions = parser.parse(script);
-        emitDebug('parsed', { instructions, filename });
-        await engine.loadScript(instructions);
-        audio.unlock?.();
-        await engine.next();
-        emitDebugState();
-    } catch (err) {
-        console.error('[Canvas] Error:', err);
-        emitDebug('error', { message: err.message });
-        document.getElementById('char-text').textContent = `Error: ${err.message}`;
-    }
+    await seedProductionDB(db);
+    await engine.loadScript(parser.parse(script));
+    await engine.next();
 }

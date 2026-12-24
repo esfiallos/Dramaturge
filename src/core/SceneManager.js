@@ -192,6 +192,10 @@ export class SceneManager {
             const HOLD_MS     = 300;
             const FADE_OUT_MS = 800;
 
+            // Renderer.modeTransition() deja animaciones WAAPI con fill: 'forwards' en este
+            // mismo overlay, y mandan sobre style.opacity: sin esto el fundido no se ve.
+            transitionOverlay.getAnimations().forEach((animation) => animation.cancel());
+
             this.#engine.isBlocked                = true;
             transitionOverlay.style.background    = color === 'white' ? '#ffffff' : '#000000';
             transitionOverlay.style.transition    = `opacity ${FADE_IN_MS}ms ease`;
@@ -216,6 +220,7 @@ export class SceneManager {
 
                     setTimeout(() => {
                         transitionOverlay.style.pointerEvents = 'none';
+                        transitionOverlay.style.background    = '';
                         this.#engine.isBlocked = false;
                         this.#engine.next();
                     }, FADE_OUT_MS);

@@ -78,6 +78,18 @@ Historial de versiones completadas. **Lo pendiente vive en [`BACKLOG.md`](BACKLO
 
 ---
 
+## Sin versión asignada — interfaz por pantallas
+
+- [x] `MenuSystem` y sus paneles sustituidos por `src/ui/` en TypeScript (DRM-017)
+- [x] Nuevo estilo visual de misterio y fantasía, con tokens en `src/ui/styles/`
+- [x] Herramientas de `/dev` rediseñadas, con vista previa integrada en el editor
+- [x] Aviso al llegar al final del guion
+- [x] Pantallas propias de acertijo y resolución, con pose según el resultado (parte de DRM-072)
+- [x] Intentos por puzzle con `attempts` (parte de DRM-073)
+- [x] Datos de la novela separados del motor en `src/novel.ts`
+
+---
+
 ## Pendiente
 
 Todo el trabajo pendiente (prioridades, deuda técnica y milestones) se

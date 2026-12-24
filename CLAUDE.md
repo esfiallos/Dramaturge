@@ -1,0 +1,39 @@
+# Dramaturge
+
+Motor propio de novela visual (misterio, aventura, mundo fantástico). **Dramaturge es solo el motor**: la historia de Valeria y Miki es contenido de prueba y la novela real se hará con él. No meter en `src/core`, `src/modules` ni `src/ui` nada propio de una historia; eso va en `src/novel.ts`, `public/` y `seed.js`. TypeScript/JS sin frameworks, Vite, PixiJS, Dexie, Howler. Textos de UI, docs y commits en español.
+
+## Comandos
+
+- `npm run dev` (editor en `/dev/editor.html`, juego en `/`) · `npm test` · `npm run typecheck` · `npm run build` (tarda más de 1 min)
+- Un solo test: `npx vitest run tests/parser.test.js`
+
+## Dónde está cada cosa
+
+| Quiero tocar… | Ir a |
+|---|---|
+| Una pantalla del juego | `src/ui/screens/<nombre>/` (su `.ts` y su `.css`, nada más) |
+| Título, primera escena y personaje de los acertijos | `src/novel.ts` |
+| Acertijos: reglas / pantallas | `src/modules/PuzzleSystem.ts` / `src/ui/PuzzleFlow.ts`, `screens/puzzle`, `screens/verdict` |
+| Logo del motor | `src/ui/styles/art/logo.svg`, `public/assets/icons/` |
+| Flujo entre pantallas, teclado, guardar/cargar | `src/ui/App.ts` |
+| Colores, fuentes / marcos y botones | `src/ui/styles/tokens.css` / `components.css` |
+| Avance del guion / ejecutar una instrucción | `src/core/Engine.ts` / `src/core/InstructionExecutor.ts` |
+| Lenguaje `.dan` (Koedan) | `src/core/parser/` |
+| Sprites, fondos, texto, efectos | `src/modules/Renderer.js` |
+| Herramientas de desarrollo | `dev/` (piezas comunes en `dev/shared/`) |
+
+## Reglas que rompen cosas si se ignoran
+
+1. **Pantallas aisladas.** Solo una visible a la vez, la gestiona `ScreenManager`. Una pantalla no importa ni busca en el DOM a otra: avisa a `App` con callbacks. Su CSS empieza siempre por `.screen--<nombre>`.
+2. **Executor:** cada handler termina con `hooks.advance()`, con `hooks.setBlocked(true)` o con `return { jump }`. Nunca `engine.next()`: el juego se cuelga sin error.
+3. **`engine.isBlocked` es del motor.** La UI no lo escribe; el input se filtra en `App`.
+4. **Instrucción nueva:** `Instruction.ts` → `Grammar.ts` → `Parser.ts` → `InstructionExecutor.ts` → `docs/KOEDAN.md`.
+5. **Dexie:** nunca editar una `version(N)` publicada; añadir `version(N+1)`.
+6. **Animaciones:** objeto Pixi → ticker/`tweens.ts`; DOM → `element.animate()`; texto → `requestAnimationFrame`.
+7. Módulos nuevos en `.ts`. Sin dependencias nuevas ni cambios de sintaxis Koedan sin confirmarlo antes.
+
+## Para gastar menos tokens
+
+- No leer `dist/`, `node_modules/`, `package-lock.json`, `public/assets/` ni `docs/SINTAXIS.md` (obsoleto).
+- Los docs son largos: buscar la sección con grep y leer solo esa. `ARQUITECTURA.md` (motor), `KOEDAN.md` (lenguaje), `BACKLOG.md` (historias `DRM-xxx`), `PRD.md` (producto), `rfc/KOEDAN-2.0.md`.
+- `Renderer.js`, `Engine.ts` y `tests/integration.test.js` son grandes: leer por rangos.

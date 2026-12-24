@@ -17,11 +17,14 @@ main.js
 │   └── engine.sceneLoader    = callback → SceneManager
 ├── InstructionExecutor → gestiona CÓMO ejecutar cada instrucción
 │   └── #evaluateCondition() privado para if/else
-├── PuzzleSystem      → 3 tipos, Promise-based, DOM overlay
+├── NOVEL (novel.ts)  → datos de la novela: título, primera escena, acompañante de acertijos
+├── PuzzleSystem      → reglas: respuesta, intentos, puntos. Dibuja a través de PuzzleView
 ├── SceneManager      → fetch .dan + caché de instrucciones parseadas
-└── MenuSystem        → menú principal · pausa · slots · backlog · galería
-    ├── deps: engine, saveManager, sceneManager, audio
-    └── paneles: SlotPanel, AudioPanel, BacklogPanel, GalleryPanel, ModalPanel
+└── App               → flujo entre pantallas · teclado · guardar y cargar
+    ├── ScreenManager → pila de pantallas, solo la superior visible
+    ├── PuzzleFlow    → implementa PuzzleView con las pantallas puzzle y verdict
+    ├── pantallas: title, game, puzzle, verdict, pause, slots, settings, backlog, gallery
+    └── componentes: Modal, Toast, Loading
 ```
 
 ---
@@ -76,8 +79,8 @@ si falta en uno de los dos, no compila.
 ## Flujo de ejecución normal
 
 ```
-MenuSystem.init()
-  └─ carga slots desde Dexie en paralelo
+App.start()
+  └─ muestra la portada; «Continuar» solo aparece si hay partidas
 
 [Usuario clic "Nueva Partida"]
   └─ engine.reset()             ← limpia state, executor, backlog
@@ -310,63 +313,65 @@ Continuar desde save
 
 ---
 
-## MenuSystem — State machine
+## App y pantallas
 
 ```
-MAIN_MENU
-  ├─ Nueva Partida   → engine.reset() → SceneManager.start() → IN_GAME
-  ├─ Cargar          → SlotPanel(load) → IN_GAME
-  └─ Galería         → GalleryPanel → MAIN_MENU
+title
+  ├─ Continuar       → última partida guardada → game
+  ├─ Nueva partida   → game (pide confirmación si hay autoguardado)
+  ├─ Cargar partida  → slots(load) → game
+  └─ Galería · Ajustes → se apilan encima; Volver o Escape regresan
 
-IN_GAME
-  ├─ ESC / btn-pause → engine.stopAllReadingModes() → PAUSED
-  ├─ btn-save        → SlotPanel(save) → IN_GAME
-  ├─ btn-auto        → engine.toggleAutoMode()
-  ├─ btn-skip        → engine.triggerSkipMode() → para en highWaterMark
-  ├─ btn-backlog     → BacklogPanel → IN_GAME
-  └─ btn-exit        → autosave → MAIN_MENU
+game
+  ├─ Pausa / Escape  → pause
+  ├─ Guardar         → slots(save)
+  ├─ Historial / L   → backlog
+  ├─ Auto · Saltar   → modos de lectura del Engine
+  ├─ puzzle P01      → puzzle ⇄ verdict (reintentos) → game
+  └─ fin del guion   → engine.onScriptEnd → pregunta si volver a la portada
 
-PAUSED
-  ├─ Continuar       → audio.pauseUnduck() → IN_GAME
-  ├─ Guardar         → SlotPanel(save) → PAUSED
-  ├─ Cargar          → SlotPanel(load) → IN_GAME
-  ├─ Audio           → AudioPanel → PAUSED
-  └─ Menú principal  → ModalPanel confirmación → MAIN_MENU
+pause
+  ├─ Continuar       → game
+  ├─ Guardar · Cargar · Historial · Ajustes → se apilan encima
+  └─ Volver al inicio → autoguardado → title
 ```
 
-Los paneles (`SlotPanel`, `AudioPanel`, `BacklogPanel`, `GalleryPanel`,
-`ModalPanel`) son autónomos: tienen `open()`, `hide()` y `get isOpen()`.
-`MenuSystem` los orquesta sin query al DOM.
+`ScreenManager` mantiene una pila: solo la pantalla superior es visible y las
+demás quedan `inert`. Las pantallas no se conocen entre sí; reciben callbacks y
+`App` decide a dónde ir. El CSS de cada una empieza por `.screen--<nombre>`.
 
-Cambios de volumen van a través de `engine.updateAudioVolume(channel, vol)`,
-no por mutación directa de `state.audioSettings`.
+`puzzle` y `verdict` se insertan justo encima de `game` (`ScreenManager.insert`),
+nunca encima de la pausa: si el jugador la tiene abierta, sigue delante.
+
+`ReadProgress` guarda en `localStorage` hasta dónde se leyó cada escena, para que
+Saltar funcione en partidas nuevas. Es provisional hasta DRM-091.
 
 ---
 
 ## Configuración de slots
 
 `src/config/slots.js` es la fuente única de verdad para los IDs y
-nombres de los slots de guardado. `SlotPanel` y `MenuSystem` importan
+nombres de los slots de guardado. `App` y `SlotsScreen` importan
 `SLOT_CONFIG` desde ahí. Añadir un slot nuevo es una sola edición.
 
 ---
 
 ## Capas z-index
 
+Dentro de la pantalla de juego. Las demás pantallas no compiten por z-index:
+`ScreenManager` oculta las que no están arriba de la pila.
+
 | z-index | Elemento | Descripción |
 |---|---|---|
-| 5 | PixiJS canvas | bg layer + sprite layer |
+| 5 | PixiJS canvas | Fondo y sprites |
 | 15 | `#fx-vignette-overlay` | Viñeta de bordes |
-| 20 | `#fx-flash-overlay` | Flash de color |
-| 25 | `#scene-transition` | Fundido entre escenas |
-| 30 | `#click-zone` | Textbox + área de avance |
-| 40 | `#puzzle-overlay` | UI de puzzles |
-| 50 | `#hud` | Botones en juego |
-| 60 | `#pause-menu` | Menú de pausa |
-| 100 | `#main-menu` | Menú principal / splash |
-| 150 | `.dm-backlog` | Historial de diálogos |
-| 200 | `#dm-gallery` | Panel de galería |
-| 210 | `.dm-gallery__lightbox` | Lightbox de CG |
+| 20 | `#fx-flash-overlay` | Destello de color |
+| 30 | `#click-zone` | Cuadro de texto + área de avance |
+| 35 | `#scene-transition` | Fundido entre escenas |
+| 50 | `.hud` | Botones en juego |
+
+Por encima de todas las pantallas: carga (90), avisos (100) y el `<dialog>` de
+confirmación, que usa la capa superior del navegador.
 
 ---
 

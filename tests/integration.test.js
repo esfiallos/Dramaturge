@@ -438,6 +438,21 @@ describe('Integración — goto y escenas', () => {
     });
 });
 
+describe('Integración — fin del guion', () => {
+
+    it('avisa al agotar las instrucciones, no antes', async () => {
+        const { engine } = createTestEngine();
+        engine.onScriptEnd = vi.fn();
+        await engine.loadScript(parser.parse('narrate "Última línea."'));
+
+        await engine.next();
+        expect(engine.onScriptEnd).not.toHaveBeenCalled();
+
+        await engine.next();
+        expect(engine.onScriptEnd).toHaveBeenCalledTimes(1);
+    });
+});
+
 // ─────────────────────────────────────────────────────────────────────────────
 
 describe('Integración — script completo con múltiples mecánicas', () => {

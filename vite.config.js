@@ -1,6 +1,7 @@
 // vite.config.js
 import { defineConfig } from 'vite';
 import { resolve }      from 'path';
+import pkg              from './package.json' with { type: 'json' };
 
 
 // En GitHub Pages el juego se sirve desde /Dramaturge/ (nombre del repo).
@@ -12,6 +13,9 @@ const base = process.env.VITE_BASE ?? '/Dramaturge/';
 export default defineConfig({
 
     appType: 'mpa',
+
+    // Versión visible en la portada; se cambia solo en package.json.
+    define: { __APP_VERSION__: JSON.stringify(pkg.version) },
 
     // En producción (build) se aplica el base para GitHub Pages.
     // En desarrollo (dev) siempre usa '/' para que las rutas locales funcionen.

@@ -169,7 +169,24 @@ Abre el puzzle con ese ID (debe existir en la base de datos). El texto de `pass`
 
 Si el puzzle tiene un campo `score` en su definición, resolverlo suma esos puntos al **puntaje acumulado** de la partida. Fallarlo no suma nada. El puntaje se guarda en el save y se consulta con `if score` (ver Condicionales).
 
-Tipos de puzzle soportados: `MULTIPLE_CHOICE`, `FREE_TEXT`, `INVENTORY`.
+Tipos de puzzle soportados:
+
+| Tipo | Cómo se responde |
+|---|---|
+| `MULTIPLE_CHOICE` | Elegir una opción |
+| `FREE_TEXT` | Escribir la respuesta (no importan mayúsculas, tildes ni espacios) |
+| `INVENTORY` | Elegir el objeto correcto entre los que se llevan |
+
+El puzzle ocupa su propia pantalla. Al responder se pasa a la pantalla de resolución, donde un personaje piensa y reacciona según el resultado; después la escena sigue con el texto de `pass` o `fail`. Dejarlo sin resolver cuenta como fallo.
+
+Campos opcionales de la definición (en `seed.js`):
+
+- `attempts` — intentos antes de darlo por fallado. 1 por defecto.
+- `host` — quién aparece y con qué pose en cada momento. Por defecto, `puzzleHost` de `src/novel.ts`.
+
+```js
+host: { character: 'miki', poses: { thinking: 'neutral', pass: 'feliz', fail: 'neutral' } }
+```
 
 ---
 

@@ -42,7 +42,7 @@ const BGM_STOP_FADE_MS    = 1000;
  * Gestor de audio del motor. Tres canales independientes: BGM, voz y efectos.
  *
  * Internamente usa Howler.js (Web Audio API con fallback a HTML5 Audio).
- * La API pública es idéntica hacia el Engine y el MenuSystem — ningún módulo
+ * La API pública es idéntica hacia el Engine y la interfaz (App) — ningún módulo
  * externo necesita saber que existe Howler.
  *
  * Canales:

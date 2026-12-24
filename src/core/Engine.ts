@@ -68,6 +68,10 @@ export class Dramaturge {
 
     puzzleResolver: PuzzleResolver | null = null;
     sceneLoader: SceneLoader | null = null;
+    /** Avisa de cada línea leída, para recordar el progreso de lectura por escena. */
+    onLineRead: ((file: string, readCount: number) => void) | null = null;
+    /** Avisa al agotar el guion sin un goto pendiente: fin de la historia disponible. */
+    onScriptEnd: (() => void) | null = null;
 
     // ── Estado de ejecución ────────────────────────────────────────────────
 
@@ -136,7 +140,7 @@ export class Dramaturge {
 
     /**
      * Milisegundos transcurridos desde el inicio de la sesión actual.
-     * Usado por MenuSystem para actualizar el HUD de tiempo en vivo.
+     * Usado por la pantalla de pausa para mostrar el tiempo jugado.
      */
     get sessionElapsedMs(): number {
         return Date.now() - this.#sessionStartTimestamp;
@@ -144,7 +148,7 @@ export class Dramaturge {
 
     /**
      * Historial de diálogos y narraciones (máx 80 entradas).
-     * Expuesto para que MenuSystem lo pase al BacklogPanel.
+     * Lo muestra la pantalla de historial.
      */
     get backlog(): BacklogEntry[] {
         return this.#executor.backlog;
@@ -318,6 +322,7 @@ export class Dramaturge {
     async #advance(): Promise<void> {
         if (this.currentIndex >= this.instructions.length) {
             console.log('[Engine] Fin del script.');
+            this.onScriptEnd?.();
             return;
         }
 
@@ -390,6 +395,7 @@ export class Dramaturge {
         if (readCount > this.highWaterMark) {
             this.highWaterMark = readCount;
         }
+        this.onLineRead?.(this.state.currentFile, this.highWaterMark);
         this.#syncStateSnapshot();
         this.#scheduleAutosave();
         this.#scheduleNextAdvanceIfReadingMode();

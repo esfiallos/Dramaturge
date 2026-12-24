@@ -165,23 +165,17 @@ Si el renderer gana un método nuevo, añadirlo a `createMockRenderer()`.
 
 ---
 
-## Añadir un panel nuevo al MenuSystem
+## Añadir una pantalla
 
-Los paneles (`SlotPanel`, `AudioPanel`, etc.) siguen un contrato común:
-- `mount(parentElement)` — insertar en el DOM, llamar una sola vez
-- `open(...)` — mostrar con datos frescos
-- `hide()` — ocultar sin destruir
-- `get isOpen()` — estado actual
+Cada pantalla vive en `src/ui/screens/<nombre>/` con su `.ts` y su `.css`, e
+implementa la interfaz `Screen` de `ScreenManager.ts` (`name` y `root`).
 
-Para añadir un panel nuevo:
+1. Crear la carpeta y la clase. El constructor recibe callbacks (`onBack`, …)
+2. Empezar todas las reglas CSS por `.screen--<nombre>`
+3. Crearla y registrarla en el constructor de `App` (`this.#screens.register(...)`)
+4. Abrirla desde `App` con `this.#screens.open('<nombre>')`
 
-1. Crear `src/modules/panels/MiPanel.js` siguiendo ese contrato
-2. Instanciarlo en `MenuSystem.#mountPanels()`
-3. Añadirlo a `MenuSystem.#handleEscapeKey()` con su `isOpen`
-4. Bindearlo en los eventos correspondientes con `this.#bindClick()`
-
-`#handleEscapeKey()` cierra paneles en orden de prioridad visual —
-el más encima primero. El nuevo panel va en el lugar correcto de esa cadena.
+Una pantalla no importa ni busca en el DOM a otra: avisa a `App` con sus callbacks.
 
 ---
 
@@ -228,7 +222,7 @@ de `Renderer.js`. Usar esas curvas — no definir nuevas inline.
 | Constantes de módulo | `UPPER_SNAKE` | `FADE_MS`, `EASING`, `SLOT_X` |
 | Tipos de instrucción Koedan | `UPPER_SNAKE` | `SPRITE_SHOW`, `BG_CHANGE` |
 
-Sin frameworks. Sin TypeScript por ahora. DOM puro en motor y herramientas dev.
+Sin frameworks. Los módulos nuevos de `src/` se escriben en TypeScript. DOM puro en motor y herramientas dev.
 
 ---
 

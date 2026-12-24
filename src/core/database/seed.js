@@ -1,7 +1,7 @@
 // src/core/database/seed.js
 //
 // Seed de producción.
-// Se ejecuta UNA SOLA VEZ cuando la DB está vacía (primera ejecución del juego).
+// Los personajes se insertan UNA SOLA VEZ, cuando la DB está vacía. Los puzzles, en cada arranque.
 //
 // PARA AUDITAR / EDITAR PERSONAJES EN DEV → usar /dev/characters.html
 //
@@ -66,10 +66,13 @@ const CHARACTERS = [
 // Tipos soportados:
 //   MULTIPLE_CHOICE  { options: string[], answer: number (índice) }
 //   FREE_TEXT        { answer: string (comparación case-insensitive) }
-//   INVENTORY        { requiredItem: string (itemKey del inventario) }
+//   INVENTORY        { requiredItem: string (itemKey que hay que elegir) }
 //
-// Campo común opcional:
+// Campos comunes opcionales:
 //   score            puntos que suma al resolverlo (puntaje acumulado, DRM-079)
+//   attempts         intentos antes de darlo por fallado (1 por defecto)
+//   host             quién aparece y con qué poses; por defecto el de src/novel.ts
+//                    { character: 'miki', poses: { thinking: 'neutral', pass: 'feliz', fail: 'neutral' } }
 
 /** @type {import('./db.ts').PuzzleData[]} */
 const PUZZLES = [
@@ -81,6 +84,7 @@ const PUZZLES = [
         options:     ['Tres sellos', 'Siete sellos', 'Doce sellos'],
         answer:      1,
         score:       10,
+        attempts:    2,
     },
     {
         puzzleId:    'P02',
@@ -89,12 +93,13 @@ const PUZZLES = [
         description: 'En el margen del diario encontraste una pista: «el nombre del primer guardián».',
         answer:      'aldric',
         score:       20,
+        attempts:    3,
     },
     {
         puzzleId:    'P03',
         type:        'INVENTORY',
         title:       'La Puerta Sellada',
-        description: 'La puerta responde a la llave maestra.',
+        description: 'El reloj tiene una ranura. ¿Qué objeto usarás?',
         requiredItem: 'llave_maestra',
     },
 
@@ -104,21 +109,23 @@ const PUZZLES = [
 // ─── Función principal ────────────────────────────────────────────────────────
 
 /**
- * Inserta los datos iniciales si la DB está vacía.
- * Idempotente: si ya hay personajes, no hace nada.
+ * Los personajes se insertan solo si la DB está vacía: después se editan en
+ * /dev/characters.html. Los puzzles se definen en este archivo, así que se
+ * actualizan en cada arranque.
  *
  * @param {import('../database/db.ts').DramaturgeDB} db
- * @returns {Promise<boolean>} true si se ejecutó el seed, false si ya había datos
+ * @returns {Promise<boolean>} true si se insertaron personajes, false si ya había
  */
 export async function seedProductionDB(db) {
+    await db.puzzles.bulkPut(PUZZLES);
+
     const count = await db.characters.count();
     if (count > 0) return false;
 
     console.log('[Seed] DB vacía — insertando datos iniciales...');
 
     await db.characters.bulkPut(CHARACTERS);
-    await db.puzzles.bulkPut(PUZZLES);
 
-    console.log(`[Seed] ✓ ${CHARACTERS.length} personaje(s) y ${PUZZLES.length} puzzle(s) insertados.`);
+    console.log(`[Seed] ✓ ${CHARACTERS.length} personaje(s) insertados.`);
     return true;
 }

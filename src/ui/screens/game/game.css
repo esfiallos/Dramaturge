@@ -1,0 +1,44 @@
+/* Escenario. Sin prefijo .screen--game porque también lo usa la vista previa de /dev;
+   son ids únicos que solo crea createStageView(). */
+#viewport { position: absolute; inset: 0; overflow: hidden; background: var(--night); }
+#click-zone { position: absolute; inset: 0; z-index: 30; cursor: pointer; }
+/* Por encima del cuadro de texto: el cambio diálogo ↔ narración ocurre tapado. */
+#scene-transition { position: absolute; inset: 0; z-index: 35; pointer-events: none; opacity: 0; background: var(--night); }
+
+/* Diálogo */
+#text-box {
+    position: absolute; left: 7%; right: 7%; bottom: 1.6rem; min-height: 11.5rem;
+    padding: 2.6rem 4.2rem 1.8rem; color: var(--ink); transition: opacity .2s;
+}
+/* Sin nada que decir (inicio de escena) el cuadro se retira. */
+#text-box:has(#char-name:empty):has(#char-text:empty) { opacity: 0; transition-delay: .35s; }
+#char-name { position: absolute; top: -1.5rem; left: 2.8rem; min-width: 13rem; font-size: 1.45rem; padding-block: .6rem; }
+#char-name:empty { display: none; }
+#char-text { font: 400 1.6rem/1.5 var(--font-body); text-wrap: pretty; }
+#advance-indicator { position: absolute; right: 3.4rem; bottom: 1.3rem; color: var(--teal); opacity: 0; }
+#advance-indicator.visible { opacity: 1; animation: advance 1s ease-in-out infinite; }
+@keyframes advance { 50% { transform: translateY(.35rem); } }
+#text-box.click-flash::before { animation: text-flash .15s ease-out; }
+@keyframes text-flash { 40% { filter: brightness(1.06) saturate(1.3); } }
+
+/* Narración: una página al centro */
+#text-box.narration-mode {
+    inset: 50% 15% auto; min-height: 17rem; padding: 3.6rem 5.5rem;
+    display: grid; place-items: center; text-align: center; transform: translateY(-50%);
+}
+#text-box.narration-mode #char-name { display: none; }
+#text-box.narration-mode #char-text { font-size: 1.8rem; font-style: italic; }
+#text-box.narration-mode #advance-indicator { right: 50%; margin-right: -.5rem; }
+
+/* Barra de acciones */
+.screen--game .hud { position: absolute; inset: 1rem 1.2rem auto; z-index: 50; display: flex; justify-content: space-between; align-items: start; pointer-events: none; }
+.screen--game .hud__scene { padding: .45rem 1.1rem; font-weight: 500; color: var(--ink); background: var(--paper); border: 2px solid var(--wood); border-radius: 2rem; }
+.screen--game .hud__scene:empty { visibility: hidden; }
+.screen--game .hud__bar { display: flex; gap: .15rem; padding: .3rem; background: var(--paper); border: 2px solid var(--wood); border-radius: 1.2rem; pointer-events: auto; }
+.screen--game .hud__btn {
+    display: grid; justify-items: center; gap: .1rem; min-width: 4.5rem; padding: .4rem .5rem .3rem;
+    font: 500 .9rem var(--font-ui); color: var(--ink); background: none; border: 0; border-radius: .9rem; cursor: pointer;
+}
+.screen--game .hud__btn .icon { width: 1.5rem; height: 1.5rem; }
+.screen--game .hud__btn:hover { background: var(--paper-deep); }
+.screen--game .hud__btn[aria-pressed="true"] { color: var(--paper-light); background: var(--teal-ink); }

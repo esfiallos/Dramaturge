@@ -8,6 +8,12 @@ import type { SaveData, SaveSlotId } from '../State.ts';
 
 export type PuzzleType = 'MULTIPLE_CHOICE' | 'FREE_TEXT' | 'INVENTORY';
 
+/** Personaje que acompaña un puzzle y la pose que muestra en cada momento. */
+export interface PuzzleHost {
+    character: string;
+    poses: { thinking: string; pass: string; fail: string };
+}
+
 /** Definición de un puzzle (tabla `puzzles`). Pasa a archivos de contenido en E2. */
 export interface PuzzleData {
     puzzleId: string;
@@ -22,8 +28,12 @@ export interface PuzzleData {
     options?: string[];
     /** MULTIPLE_CHOICE: índice correcto · FREE_TEXT: respuesta (sin distinguir mayúsculas). */
     answer?: number | string;
-    /** INVENTORY: ítem que debe estar en el inventario. */
+    /** INVENTORY: ítem que el jugador debe elegir de su inventario. */
     requiredItem?: string;
+    /** Intentos antes de darlo por fallado. 1 por defecto. */
+    attempts?: number;
+    /** Quién aparece en la resolución. Por defecto, `puzzleHost` de `src/novel.ts`. */
+    host?: PuzzleHost;
 }
 
 /** CG desbloqueado (tabla `gallery`). Meta-progreso: sobrevive a nuevas partidas. */

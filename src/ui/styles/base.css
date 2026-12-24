@@ -1,0 +1,19 @@
+/* Escenario 16:9 y reglas globales del juego. 1rem = 1/80 del ancho del escenario. */
+*, *::before, *::after { box-sizing: border-box; margin: 0; }
+html { font-size: clamp(8px, min(100vw, 100dvh * 16 / 9) / 80, 32px); }
+body {
+    display: grid; place-items: center; height: 100dvh; overflow: hidden; background: var(--night);
+    font: 400 1.1rem/1.4 var(--font-ui); color: var(--ink); -webkit-font-smoothing: antialiased;
+}
+#stage { position: relative; width: min(100vw, 100dvh * 16 / 9); height: min(100dvh, 100vw * 9 / 16); overflow: hidden; background: var(--night); }
+
+/* Única regla de visibilidad de pantallas (ver ScreenManager). */
+.screen { position: absolute; inset: 0; outline: none; transition: opacity .25s, visibility .25s; }
+.screen[inert] { opacity: 0; visibility: hidden; }
+
+#rotate-hint { display: none; position: fixed; inset: 0; z-index: 999; place-content: center; padding: 2rem; text-align: center; font-size: 20px; color: var(--paper); background: var(--night); }
+@media (orientation: portrait) and (pointer: coarse) { #rotate-hint { display: grid; } }
+
+@media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation: none !important; transition: none !important; }
+}

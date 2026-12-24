@@ -1,22 +1,27 @@
-// dev/editor.js
-// Lógica del editor de scripts .dan
-// Comunicación con canvas: localStorage['dan_script'] + localStorage['dan_filename']
+// dev/editor.js — editor de guiones .dan
+// El borrador vive en localStorage ('dan_script', 'dan_filename'); la vista previa lo lee de ahí.
 
+import './editor.css';
 import { KParser } from '../src/core/parser/Parser.ts';
+import { sceneLabel } from '../src/ui/sceneLabel.ts';
+import { download, escapeHtml, mountShell, toast } from './shared/shell.js';
+import { SNIPPETS } from './snippets.js';
 
-const parser   = new KParser();
+mountShell('editor');
 
-const editorEl   = document.getElementById('ems-editor');
-const highlightEl= document.getElementById('ems-highlight');
-const lineNumEl  = document.getElementById('line-numbers');
-const filenameEl = document.getElementById('filename');
-const statusPos  = document.getElementById('status-pos');
-const statusCount= document.getElementById('status-count');
-const savedBadge = document.getElementById('saved-badge');
-const statusErrors    = document.getElementById('status-errors');
-const diagnosticsList = document.getElementById('diagnostics-list');
+const byId = (id) => document.getElementById(id);
+const parser          = new KParser();
+const editorEl        = /** @type {HTMLTextAreaElement} */ (byId('script'));
+const highlightEl     = byId('highlight');
+const lineNumEl       = byId('line-numbers');
+const filenameEl      = /** @type {HTMLInputElement} */ (byId('filename'));
+const statusErrors    = byId('status-errors');
+const diagnosticsList = byId('diagnostics-list');
+const preview         = /** @type {HTMLIFrameElement} */ (byId('preview'));
 
-// ─── Constantes de sintaxis ────────────────────────────────────────────────
+const currentName = () => (filenameEl.value.trim() || 'escena').replace(/\.dan$/, '');
+
+// ─── Resaltado ────────────────────────────────────────────────────────────
 
 const RULES = [
     // Comentarios — primero, tapan todo
@@ -56,7 +61,7 @@ const RULES = [
         (_, v) => `[<span class="syn-vo">${v}</span>]`],
 
     // Keywords principales
-    [/\b(pawn|show|hide|at|fade|slide|narrate|wait|goto|bg\.set|audio\.bgm|audio\.se)\b/g,
+    [/\b(pawn|show|hide|at|fade|slide|narrate|wait|goto|unlock|fx|bg\.set|audio\.bgm|audio\.se)\b/g,
         (_, k) => `<span class="syn-keyword">${k}</span>`],
 
     // Slots
@@ -72,12 +77,8 @@ const RULES = [
         (_, b) => `<span class="syn-bool">${b}</span>`],
 ];
 
-function escape(str) {
-    return str
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;');
-}
+// Solo &, < y >: las reglas necesitan ver las comillas del guion.
+const escape = (text) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
 function highlightLine(raw) {
     if (!raw.trim()) return ' ';
@@ -95,180 +96,197 @@ function highlightLine(raw) {
     return s.replace(/\x00(\d+)\x00/g, (_, i) => segs[Number(i)]);
 }
 
-// ─── Render ───────────────────────────────────────────────────────────────
+// ─── Render y revisión ────────────────────────────────────────────────────
 
-let _parseTimeout = null;
+let parseTimer;
 
 function render() {
-    const text  = editorEl.value;
-    const lines = text.split('\n');
-
-    // Highlight
-    highlightEl.innerHTML = lines
-        .map(l => `<span class="hl-line">${highlightLine(l)}</span>`)
-        .join('');
-
-    // Line numbers
-    lineNumEl.innerHTML = lines
-        .map((_, i) => `<div>${i + 1}</div>`)
-        .join('');
-
-    // Sync scroll
-    highlightEl.scrollTop  = editorEl.scrollTop;
-    highlightEl.scrollLeft = editorEl.scrollLeft;
-
-    // Debounced parse + diagnósticos (DRM-030)
-    clearTimeout(_parseTimeout);
-    _parseTimeout = setTimeout(() => {
-        try {
-            const { instructions, diagnostics } = parser.analyze(text);
-            const real = instructions.filter(i => i.type !== 'UNKNOWN').length;
-            statusCount.textContent = `${real} instrucciones`;
-            renderDiagnostics(diagnostics);
-        } catch (err) {
-            statusCount.textContent = 'Error de parseo';
-            console.error('[Editor] Error inesperado del parser:', err);
-        }
-    }, 400);
-
-    // Persist to localStorage for canvas
-    localStorage.setItem('dan_script', text);
-    localStorage.setItem('dan_filename', filenameEl.value || 'script');
+    const lines = editorEl.value.split('\n');
+    highlightEl.innerHTML = lines.map((line) => `<span class="line">${highlightLine(line)}</span>`).join('');
+    lineNumEl.innerHTML   = lines.map((_, index) => `<div>${index + 1}</div>`).join('');
+    syncScroll();
+    updateCursor();
+    saveDraft();
+    clearTimeout(parseTimer);
+    parseTimer = setTimeout(review, 300);
 }
 
-// ─── Diagnósticos (DRM-030) ───────────────────────────────────────────────
-
-/** Convierte `código` en <code> tras escapar el HTML. */
-function formatMessage(text) {
-    return escape(text).replace(/`([^`]+)`/g, '<code>$1</code>');
+function saveDraft() {
+    localStorage.setItem('dan_script', editorEl.value);
+    localStorage.setItem('dan_filename', currentName());
 }
 
-/** @param {import('../src/core/parser/Parser.ts').Diagnostic[]} diagnostics */
-function renderDiagnostics(diagnostics) {
-    const errorCount = diagnostics.filter(d => d.severity === 'error').length;
-    statusErrors.textContent = errorCount === 0 ? 'Sin errores'
-        : errorCount === 1 ? '1 error' : `${errorCount} errores`;
-    statusErrors.classList.toggle('has-errors', errorCount > 0);
+function review() {
+    const { instructions, diagnostics } = parser.analyze(editorEl.value);
+    const known = instructions.filter(({ type }) => type !== 'UNKNOWN').length;
+    byId('status-count').textContent = `${known} instrucciones`;
 
-    const errorLines = new Set(diagnostics.map(d => d.line));
-    [...lineNumEl.children].forEach((el, i) => el.classList.toggle('has-error', errorLines.has(i + 1)));
-    [...highlightEl.children].forEach((el, i) => el.classList.toggle('has-error', errorLines.has(i + 1)));
+    const count = diagnostics.length;
+    statusErrors.textContent = count === 0 ? 'Todo en orden' : count === 1 ? '1 aviso' : `${count} avisos`;
+    statusErrors.classList.toggle('has-errors', count > 0);
 
-    if (diagnostics.length === 0) {
-        diagnosticsList.innerHTML = '<p class="diag-empty">✓ No se encontraron errores.</p>';
-        return;
+    const marked = new Set(diagnostics.map(({ line }) => line));
+    for (const column of [lineNumEl, highlightEl]) {
+        [...column.children].forEach((element, index) => element.classList.toggle('has-error', marked.has(index + 1)));
     }
 
-    diagnosticsList.innerHTML = diagnostics.map((d, index) => `
-        <button class="diag-item ${d.severity}" data-index="${index}">
-            <div class="diag-where">Línea ${d.line}, columna ${d.column}</div>
-            <div>${formatMessage(d.message)}</div>
-            ${d.suggestion ? `<div class="diag-hint">${formatMessage(d.suggestion)}</div>` : ''}
-        </button>`).join('');
-
-    diagnosticsList.querySelectorAll('.diag-item').forEach(button => {
-        button.addEventListener('click', () => {
-            const d = diagnostics[Number(/** @type {HTMLElement} */ (button).dataset.index)];
-            goToPosition(d.line, d.column);
-        });
-    });
+    const format = (text) => escapeHtml(text).replace(/`([^`]+)`/g, '<code>$1</code>');
+    diagnosticsList.innerHTML = diagnostics.map((item, index) => `
+        <button type="button" class="diag diag--${item.severity}" data-index="${index}">
+            <strong>Línea ${item.line}</strong> ${format(item.message)}
+            ${item.suggestion ? `<div class="muted">${format(item.suggestion)}</div>` : ''}
+        </button>`).join('') || '<p class="blank">No hay errores en el guion.</p>';
+    diagnosticsList.querySelectorAll('.diag').forEach((button) => button.addEventListener('click', () => {
+        const { line, column } = diagnostics[Number(/** @type {HTMLElement} */ (button).dataset.index)];
+        goTo(line, column);
+    }));
 }
 
-/** Lleva el cursor a una línea y columna (1-based) y la hace visible. */
-function goToPosition(line, column) {
-    const lines  = editorEl.value.split('\n');
-    const offset = lines.slice(0, line - 1).reduce((sum, l) => sum + l.length + 1, 0) + column - 1;
+function goTo(line, column) {
+    const before = editorEl.value.split('\n').slice(0, line - 1);
+    const offset = before.reduce((sum, text) => sum + text.length + 1, 0) + column - 1;
     editorEl.focus();
     editorEl.setSelectionRange(offset, offset);
-    const lineHeight = parseFloat(getComputedStyle(editorEl).lineHeight);
-    editorEl.scrollTop = Math.max(0, (line - 4) * lineHeight);
+    editorEl.scrollTop = Math.max(0, (line - 4) * parseFloat(getComputedStyle(editorEl).lineHeight));
     updateCursor();
 }
 
-// ─── Cursor position ──────────────────────────────────────────────────────
-
 function updateCursor() {
-    const pos   = editorEl.selectionStart;
-    const text  = editorEl.value.slice(0, pos);
-    const lines = text.split('\n');
-    statusPos.textContent = `Ln ${lines.length}, Col ${lines[lines.length - 1].length + 1}`;
+    const lines = editorEl.value.slice(0, editorEl.selectionStart).split('\n');
+    byId('status-pos').textContent = `Línea ${lines.length}, columna ${lines.at(-1).length + 1}`;
 }
 
-// ─── Tab key support ──────────────────────────────────────────────────────
-
-editorEl.addEventListener('keydown', (e) => {
-    if (e.key === 'Tab') {
-        e.preventDefault();
-        const start = editorEl.selectionStart;
-        const end   = editorEl.selectionEnd;
-        editorEl.value = editorEl.value.slice(0, start) + '    ' + editorEl.value.slice(end);
-        editorEl.selectionStart = editorEl.selectionEnd = start + 4;
-        render();
-    }
-});
-
-// ─── Events ───────────────────────────────────────────────────────────────
-
-editorEl.addEventListener('input',   render);
-editorEl.addEventListener('scroll',  () => {
+function syncScroll() {
     highlightEl.scrollTop  = editorEl.scrollTop;
     highlightEl.scrollLeft = editorEl.scrollLeft;
     lineNumEl.scrollTop    = editorEl.scrollTop;
-});
-editorEl.addEventListener('keyup',   updateCursor);
-editorEl.addEventListener('click',   updateCursor);
-
-// ─── Save to file ─────────────────────────────────────────────────────────
-
-document.getElementById('btn-save').addEventListener('click', () => {
-    const name    = (filenameEl.value || 'script').replace(/\.dan$/, '');
-    const blob    = new Blob([editorEl.value], { type: 'text/plain' });
-    const url     = URL.createObjectURL(blob);
-    const a       = document.createElement('a');
-    a.href        = url;
-    a.download    = `${name}.dan`;
-    a.click();
-    URL.revokeObjectURL(url);
-
-    savedBadge.classList.add('show');
-    setTimeout(() => savedBadge.classList.remove('show'), 1800);
-});
-
-// ─── Load from file ───────────────────────────────────────────────────────
-
-document.getElementById('load-file').addEventListener('change', (e) => {
-    const file = e.target.files[0];
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = (ev) => {
-        editorEl.value = ev.target.result;
-        // Update filename from loaded file
-        filenameEl.value = file.name.replace(/\.dan$/, '');
-        render();
-    };
-    reader.readAsText(file);
-    // Reset so the same file can be re-loaded
-    e.target.value = '';
-});
-
-// ─── Run → open canvas in new tab ─────────────────────────────────────────
-
-document.getElementById('btn-run').addEventListener('click', () => {
-    // Persist latest state before opening
-    localStorage.setItem('dan_script', editorEl.value);
-    localStorage.setItem('dan_filename', filenameEl.value || 'script');
-    window.open('/dev/canvas.html', 'dan-canvas');
-});
-
-// ─── Restore from localStorage ────────────────────────────────────────────
-
-const saved = localStorage.getItem('dan_script');
-if (saved) {
-    editorEl.value = saved;
-    filenameEl.value = localStorage.getItem('dan_filename') || 'script';
 }
 
-render();
+// ─── Escritura ────────────────────────────────────────────────────────────
+
+/** Reemplaza la selección conservando el historial de Ctrl+Z. */
+function insertText(text) {
+    editorEl.focus();
+    if (!document.execCommand('insertText', false, text)) {
+        editorEl.setRangeText(text, editorEl.selectionStart, editorEl.selectionEnd, 'end');
+        render();
+    }
+}
+
+/** Inserta un bloque en su propia línea, debajo de la actual, con su sangría. */
+function insertSnippet(code) {
+    const { value, selectionEnd } = editorEl;
+    const lineStart = value.lastIndexOf('\n', selectionEnd - 1) + 1;
+    const nextBreak = value.indexOf('\n', selectionEnd);
+    const lineEnd   = nextBreak === -1 ? value.length : nextBreak;
+    const line      = value.slice(lineStart, lineEnd);
+    const indent    = line.match(/^\s*/)[0];
+    const block     = code.split('\n').map((text) => indent + text).join('\n');
+    editorEl.setSelectionRange(line.trim() ? lineEnd : lineStart, lineEnd);
+    insertText(line.trim() ? `\n${block}` : block);
+
+    // Deja seleccionado el primer texto entre comillas, listo para reescribirlo.
+    const end = editorEl.selectionEnd;
+    const quoted = block.match(/"([^"]*)"/);
+    if (quoted) {
+        const start = end - block.length + quoted.index + 1;
+        editorEl.setSelectionRange(start, start + quoted[1].length);
+    }
+    updateCursor();
+}
+
+for (const { label, code } of SNIPPETS) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.textContent = label;
+    button.title = code;
+    button.addEventListener('click', () => insertSnippet(code));
+    document.querySelector('.insert').append(button);
+}
+
+editorEl.addEventListener('input', render);
+editorEl.addEventListener('scroll', syncScroll);
+editorEl.addEventListener('keyup', updateCursor);
+editorEl.addEventListener('click', updateCursor);
+editorEl.addEventListener('keydown', (event) => {
+    if (event.key !== 'Tab' || event.shiftKey) return;
+    event.preventDefault();
+    insertText('    ');
+});
+filenameEl.addEventListener('input', saveDraft);
+
+// ─── Archivos ─────────────────────────────────────────────────────────────
+
+/** Texto tal como se abrió: si no ha cambiado, abrir otro guion no pierde nada. */
+let openedText = localStorage.getItem('dan_opened') ?? '';
+
+function openScript(name, text) {
+    if (editorEl.value.trim() && editorEl.value !== openedText
+        && !confirm('El borrador actual tiene cambios sin descargar. ¿Reemplazarlo?')) return;
+    editorEl.value = text.replace(/\r\n/g, '\n');
+    markSaved();
+    filenameEl.value = name;
+    editorEl.setSelectionRange(0, 0);
+    editorEl.scrollTop = 0;
+    render();
+    toast(`Abierto: ${name}.dan`);
+}
+
+function markSaved() {
+    openedText = editorEl.value;
+    localStorage.setItem('dan_opened', openedText);
+}
+
+function saveFile() {
+    download(`${currentName()}.dan`, editorEl.value);
+    markSaved();
+    toast(`${currentName()}.dan descargado. Cópialo a public/scripts/`);
+}
+
+// Solo se usan las rutas; el contenido se pide al elegir una escena.
+const scenes = Object.keys(import.meta.glob('../public/scripts/**/*.dan', { query: '?raw' }))
+    .map((path) => path.replace(/^.*\/public\/scripts\//, ''));
+const sceneSelect = /** @type {HTMLSelectElement} */ (byId('project-scenes'));
+sceneSelect.append(...scenes.map((path) => new Option(`${sceneLabel(path)} (${path})`, path)));
+sceneSelect.addEventListener('change', async () => {
+    const path = sceneSelect.value;
+    sceneSelect.value = '';
+    if (!path) return;
+    const response = await fetch(`/scripts/${path}`);
+    if (!response.ok) return toast(`No se pudo abrir ${path}`, true);
+    openScript(path.split('/').at(-1).replace(/\.dan$/, ''), await response.text());
+});
+
+const fileInput = /** @type {HTMLInputElement} */ (byId('load-file'));
+byId('btn-open').addEventListener('click', () => fileInput.click());
+fileInput.addEventListener('change', async () => {
+    const file = fileInput.files[0];
+    fileInput.value = ''; // permite volver a abrir el mismo archivo
+    if (file) openScript(file.name.replace(/\.\w+$/, ''), await file.text());
+});
+byId('btn-save').addEventListener('click', saveFile);
+
+// ─── Vista previa ─────────────────────────────────────────────────────────
+
+function run() {
+    if (!editorEl.value.trim()) return toast('Escribe algo antes de probar la escena', true);
+    saveDraft();
+    byId('preview-empty').hidden = true;
+    byId('preview-step').textContent = '';
+    preview.hidden = false;
+    preview.src = `/dev/canvas.html?embed&t=${Date.now()}`;
+}
+
+byId('btn-run').addEventListener('click', run);
+document.addEventListener('keydown', (event) => {
+    if (!event.ctrlKey && !event.metaKey) return;
+    if (event.key === 'Enter') { event.preventDefault(); run(); }
+    if (event.key.toLowerCase() === 's') { event.preventDefault(); saveFile(); }
+});
+new BroadcastChannel('dan-debug').addEventListener('message', ({ data }) => {
+    if (data.type === 'step') byId('preview-step').textContent = `${data.payload.index} de ${data.payload.total}`;
+});
+
 // ─── Export VO — genera CSV de guión para doblaje ─────────────────────────
 //
 // Formato de salida:
@@ -286,8 +304,7 @@ render();
 //   dialogue valeria:triste "Otra vez..." [val_001]
 
 document.getElementById('btn-export-vo').addEventListener('click', () => {
-    const text     = editorEl.value;
-    const filename = filenameEl.value || 'script';
+    const text = editorEl.value;
 
     const lines = text.split('\n');
 
@@ -339,7 +356,7 @@ document.getElementById('btn-export-vo').addEventListener('click', () => {
     }
 
     if (rows.length <= 1) {
-        alert('No se encontraron líneas de diálogo o narración en el script.');
+        toast('No hay diálogos ni narraciones que exportar', true);
         return;
     }
 
@@ -348,13 +365,12 @@ document.getElementById('btn-export-vo').addEventListener('click', () => {
         .map(cols => cols.map(v => `"${String(v).replace(/"/g, '""')}"`).join(','))
         .join('\n');
 
-    // Añadir BOM UTF-8 para que Excel lo abra directamente con tildes
-    const bom  = '\uFEFF';
-    const blob = new Blob([bom + csv], { type: 'text/csv;charset=utf-8;' });
-    const url  = URL.createObjectURL(blob);
-    const a    = document.createElement('a');
-    a.href     = url;
-    a.download = `${filename}_vo_script.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
+    // BOM UTF-8 para que Excel lo abra con tildes.
+    download(`${currentName()}_voces.csv`, `\uFEFF${csv}`, 'text/csv');
 });
+
+// ─── Inicio ───────────────────────────────────────────────────────────────
+
+editorEl.value   = localStorage.getItem('dan_script') ?? '';
+filenameEl.value = localStorage.getItem('dan_filename') || 'scene_01';
+render();
