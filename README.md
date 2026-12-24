@@ -49,7 +49,7 @@ npm run preview
 
 Node.js 20.19+ o 22.12+ (requisito de Vite 7). Sin otras dependencias de sistema.
 
-`npm run dev` abre el editor de scripts en `/dev/editor.html`, no el juego. Para ver el juego en desarrollo ir a `localhost:5173/` manualmente.
+`npm run dev` abre el editor de scripts en `/dev/editor.html`, no el juego. Para ver el juego en desarrollo ir a `localhost:5173/` manualmente. Direcciones, recorrido de prueba y problemas frecuentes: [`docs/PRUEBAS.md`](docs/PRUEBAS.md).
 
 **Dependencias principales** — no requieren configuración adicional más allá de `npm install`:
 - `pixi.js ^8` — importado directamente como ESM, Vite lo bundlea sin plugins
@@ -66,6 +66,8 @@ Node.js 20.19+ o 22.12+ (requisito de Vite 7). Sin otras dependencias de sistema
 |---|---|
 | [`README.md`](README.md) | Este archivo — setup, índice, contribución |
 | [`CONTRIBUTING.md`](CONTRIBUTING.md) | Guía de contribución — Issues, PRs, convenciones, reglas del engine |
+| [`docs/PRUEBAS.md`](docs/PRUEBAS.md) | Levantar el proyecto, direcciones y recorrido de prueba |
+| [`docs/ACERTIJOS.md`](docs/ACERTIJOS.md) | Crear acertijos en el editor y añadir tipos nuevos |
 | [`docs/KOEDAN.md`](docs/KOEDAN.md) | Referencia completa del lenguaje de scripting `.dan` |
 | [`docs/rfc/KOEDAN-2.0.md`](docs/rfc/KOEDAN-2.0.md) | Especificación aprobada de Koedan 2.0 (se implementa en E3/E4) |
 | [`docs/WORKFLOW.md`](docs/WORKFLOW.md) | Incorporación de assets, personajes, seed.js, PWA |
