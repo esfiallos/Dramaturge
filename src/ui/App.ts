@@ -328,12 +328,11 @@ export class App {
         message: 'Tu avance queda en el autoguardado. Podrás seguir con «Continuar».',
         confirmLabel: 'Volver al inicio',
     }): Promise<void> {
-        const { engine, audio, saveManager } = this.#services;
+        const { engine, audio } = this.#services;
         if (this.#modal.isOpen || !await this.#modal.ask(question)) return;
         await this.#exclusive('Guardando…', async () => {
             this.#stopReading();
-            // El estado corresponde a la última línea leída, nunca a un puzzle a medias.
-            await saveManager.save(engine.state, 'autosave');
+            await engine.saveToSlot('autosave');
             audio.stopBGM(250);
             this.#clearGame();
             await this.#showTitle();

@@ -103,6 +103,7 @@ gestiona en [`BACKLOG.md`](BACKLOG.md).
 - [x] `move`: sitio libre, tamaño, espejo y orden (DRM-053)
 - [x] Cámara: `zoom`, `pan`, `roll`, `shake`, `reset` (DRM-056)
 - [x] Renderer en TypeScript y dividido: Director, Stage, Typewriter (DRM-016)
+- [x] Cargar vuelve a la frase o al acertijo en que se guardó
 - [x] Velocidad del texto en Ajustes; modo automático según la longitud
 - [ ] Ajustar tiempos por defecto tras probarlos en un navegador a 60 fps
 

@@ -64,6 +64,7 @@ export interface VisualState {
 /** Snapshot plano de una partida: lo que se serializa a Dexie o a JSON. */
 export interface GameStateSnapshot {
     currentFile: string;
+    /** Instrucción por la que se sigue al cargar. */
     currentIndex: number;
     highWaterMark: number;
     flags: Record<string, FlagValue>;
@@ -71,6 +72,8 @@ export interface GameStateSnapshot {
     /** Puntaje acumulado de puzzles (DRM-079). Ausente en saves anteriores. */
     score: number;
     audioSettings: AudioSettings;
+    /** Acertijo ya contestado cuyo texto de resultado se estaba leyendo. */
+    answeredPuzzle?: string | null;
     visualState: VisualState;
     savedAt: number | null;
     playTime: number;
@@ -144,6 +147,9 @@ export class GameState {
      */
     score: number;
 
+    /** Acertijo ya contestado cuyo texto de resultado se está leyendo: al cargar no se repite. */
+    answeredPuzzle: string | null;
+
     // ── Preferencias persistentes ──────────────────────────────────────────
 
     audioSettings: AudioSettings;
@@ -167,6 +173,7 @@ export class GameState {
         this.flags         = snapshot.flags         ?? {};
         this.inventory     = snapshot.inventory     ?? [];
         this.score         = snapshot.score         ?? 0;
+        this.answeredPuzzle = snapshot.answeredPuzzle ?? null;
         this.savedAt       = snapshot.savedAt       ?? null;
         this.playTime      = snapshot.playTime      ?? 0;
 
@@ -243,6 +250,7 @@ export class GameState {
             flags:         { ...this.flags },
             inventory:     [...this.inventory],
             score:         this.score,
+            answeredPuzzle: this.answeredPuzzle,
             audioSettings: { ...this.audioSettings },
             visualState: {
                 bg:      this.visualState.bg,
@@ -270,6 +278,7 @@ export class GameState {
         this.flags         = {};
         this.inventory     = [];
         this.score         = 0;
+        this.answeredPuzzle = null;
         this.visualState   = { bg: null, sprites: {}, mode: null, bgm: null };
         this.savedAt       = null;
         this.playTime      = 0;

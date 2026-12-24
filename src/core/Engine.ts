@@ -31,6 +31,9 @@ export type { PuzzleResolver, SceneLoader };
 
 // ─── Constantes ───────────────────────────────────────────────────────────────
 
+/** Si se guarda durante una de estas, al cargar se empieza por ella. */
+const REPEATED_ON_LOAD: ReadonlySet<Instruction['type']> = new Set(['DIALOGUE', 'NARRATE', 'PUZZLE', 'GOTO']);
+
 const AUTOSAVE_DEBOUNCE_MS     = 2500;
 const SKIP_ADVANCE_INTERVAL_MS = 30;
 /** Modo automático: pausa mínima tras una línea y tiempo de lectura por carácter. */
@@ -109,6 +112,15 @@ export class Dramaturge {
      */
     #run = 0;
 
+    /**
+     * Por dónde seguir al cargar una partida guardada ahora. No es `currentIndex`:
+     * la frase en pantalla se vuelve a mostrar, y un acertijo o cambio de escena a medias se repite.
+     */
+    #resumeIndex = 0;
+
+    /** true entre cargar una partida y ejecutar su primera instrucción. */
+    #isResuming = false;
+
     #readingModeTimer: ReturnType<typeof setTimeout> | null = null;
     #autosaveTimer: ReturnType<typeof setTimeout> | null = null;
 
@@ -163,6 +175,7 @@ export class Dramaturge {
     async loadScript(parsedInstructions: Instruction[]): Promise<void> {
         this.instructions  = parsedInstructions;
         this.currentIndex  = 0;
+        this.#resumeIndex  = 0;
         // El progreso leído es por escena: un índice de otra escena no aplica aquí.
         // Al reanudar un save, resumeFromState() lo restaura después de esta llamada.
         this.highWaterMark = 0;
@@ -206,6 +219,8 @@ export class Dramaturge {
     async resumeFromState(savedState: GameState): Promise<void> {
         this.state         = savedState;
         this.currentIndex  = savedState.currentIndex;
+        this.#resumeIndex  = savedState.currentIndex;
+        this.#isResuming   = true;
         this.highWaterMark = savedState.highWaterMark ?? 0;
 
         this.#restoreAudioVolumes(savedState.audioSettings);
@@ -223,6 +238,8 @@ export class Dramaturge {
         this.state.reset();
         this.instructions  = [];
         this.currentIndex  = 0;
+        this.#resumeIndex  = 0;
+        this.#isResuming   = false;
         this.highWaterMark = 0;
         this.isBlocked     = false;
         this.#isAdvancing  = false;
@@ -231,6 +248,7 @@ export class Dramaturge {
         this.#onSkipStop   = null;
 
         clearTimeout(this.#readingModeTimer ?? undefined);
+        clearTimeout(this.#autosaveTimer ?? undefined); // si no, guardaría la partida vacía
         this.#executor.reset();
         this.renderer.clearScene();
 
@@ -330,15 +348,19 @@ export class Dramaturge {
     async #advance(): Promise<void> {
         const run = this.#run;
         this.#isAdvancing = true;
+        // El resultado del acertijo ya se leyó, salvo que se acabe de cargar en él.
+        if (!this.#isResuming) this.state.answeredPuzzle = null;
+        this.#isResuming = false;
         try {
             while (this.currentIndex < this.instructions.length) {
                 const instruction = this.instructions[this.currentIndex];
+                this.#resumeIndex = REPEATED_ON_LOAD.has(instruction.type) ? this.currentIndex : this.currentIndex + 1;
                 this.currentIndex++;
                 this.#activateInstantModeIfSkipping(instruction);
 
                 const result = await this.#executor.dispatch(instruction);
                 if (run !== this.#run || result === 'wait') return;
-                if (typeof result === 'object') this.currentIndex = result.jump;
+                if (typeof result === 'object') this.currentIndex = this.#resumeIndex = result.jump;
             }
             console.log('[Engine] Fin del script.');
             this.onScriptEnd?.();
@@ -418,7 +440,7 @@ export class Dramaturge {
     // ── Autosave y scheduling ──────────────────────────────────────────────
 
     #syncStateSnapshot(): void {
-        this.state.currentIndex  = this.currentIndex;
+        this.state.currentIndex  = this.#resumeIndex;
         this.state.highWaterMark = this.highWaterMark;
         this.state.playTime     += Math.floor(this.sessionElapsedMs / 1000);
         this.#sessionStartTimestamp = Date.now();
@@ -429,6 +451,8 @@ export class Dramaturge {
         if (!saveManager) return;
         clearTimeout(this.#autosaveTimer ?? undefined);
         this.#autosaveTimer = setTimeout(() => {
+            // La escena pudo avanzar durante la espera.
+            this.#syncStateSnapshot();
             saveManager.save(this.state, 'autosave')
                 .catch(err => console.error('[Engine] Autosave falló:', err));
         }, AUTOSAVE_DEBOUNCE_MS);

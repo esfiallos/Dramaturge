@@ -500,6 +500,11 @@ export class InstructionExecutor {
 
     async #openAndResolvePuzzle(instruction: InstructionOf<'PUZZLE'>): Promise<DispatchResult> {
         const epoch = this.#epoch;
+        const { answeredPuzzle, flags } = this.#hooks.getState();
+        if (answeredPuzzle === instruction.puzzleId) {
+            // Partida guardada leyendo el resultado: se vuelve a él, no al acertijo.
+            return this.#showPuzzleResult(instruction, flags[`${instruction.puzzleId}_result`] === true);
+        }
         this.#hooks.setBlocked(true);
 
         const puzzleResolver = this.#hooks.getPuzzleResolver();
@@ -522,8 +527,13 @@ export class InstructionExecutor {
         this.#incrementPuzzleCounter(puzzlePassed);
         console.log(`[Executor] Puzzle "${instruction.puzzleId}" → ${puzzlePassed ? 'PASS' : 'FAIL'} (+${puzzlePassed ? result.score : 0} pts, total ${state.score})`);
 
-        // El texto de acierto o fallo es narración normal (DRM-133).
-        return this.#typeLine('narrate', null, puzzlePassed ? instruction.passText : instruction.failText);
+        state.answeredPuzzle = instruction.puzzleId;
+        return this.#showPuzzleResult(instruction, puzzlePassed);
+    }
+
+    /** El texto de acierto o fallo es narración normal (DRM-133). */
+    #showPuzzleResult({ passText, failText }: InstructionOf<'PUZZLE'>, passed: boolean): Promise<DispatchResult> {
+        return this.#typeLine('narrate', null, passed ? passText : failText);
     }
 
     async #navigateToScene(instruction: InstructionOf<'GOTO'>): Promise<DispatchResult> {

@@ -8,7 +8,7 @@ import { GameState } from '../src/core/State.ts';
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 /** Renderer falso que anota cuándo empieza cada acción y deja decidir cuándo termina. */
-function createStage() {
+function createStage(saveManager: object | null = null) {
     const log: string[] = [];
     const pending: { name: string; end: () => void }[] = [];
     const animate = (name: string) => {
@@ -39,7 +39,7 @@ function createStage() {
     const character = (id: string) => ({ id, name: id, basePath: '/s/', voicePrefix: '', poses: [{ alias: 'neutral', file: id }] });
     const db = { characters: { get: async (id: string) => character(id) } };
     const audio = { playBGM: vi.fn(), playSE: vi.fn(), playVoice: vi.fn(), setVolume: vi.fn() };
-    const engine = new Dramaturge(db as never, renderer as never, audio as never, new GameState());
+    const engine = new Dramaturge(db as never, renderer as never, audio as never, new GameState(), saveManager as never);
     const start = async (script: string) => {
         await engine.loadScript(new KParser().analyze(script).instructions);
         void engine.next();
@@ -173,5 +173,67 @@ describe('parallel, nowait, cámara y move', () => {
         expect(log).toEqual(['“Fin.”']);
         expect(warn).toHaveBeenCalled();
         warn.mockRestore();
+    });
+});
+
+describe('Guardar y cargar vuelve a donde se estaba', () => {
+    /** Juega `script` con `clicks` clics, guarda, y carga en un motor nuevo. */
+    async function saveAndLoad(script: string, clicks: number, solve?: () => Promise<{ passed: boolean; score: number }>) {
+        const saved: string[] = [];
+        const saveManager = { save: async (state: GameState) => { saved.push(JSON.stringify(state.toJSON())); } };
+        const before = createStage(saveManager);
+        before.engine.puzzleResolver = solve ?? null;
+        await before.start(script);
+        for (let i = 0; i < clicks; i++) { void before.engine.next(); await flush(); }
+        await before.engine.saveToSlot('slot_1');
+
+        const after = createStage();
+        const reopened = vi.fn(async () => ({ passed: true, score: 10 }));
+        after.engine.puzzleResolver = reopened;
+        await after.engine.loadScript(new KParser().analyze(script).instructions);
+        await after.engine.resumeFromState(GameState.fromJSON(JSON.parse(saved[0])));
+        after.log.length = 0;
+        void after.engine.next();
+        await flush();
+        return { ...after, reopened };
+    }
+
+    it('repite la frase en pantalla y sigue con la próxima', async () => {
+        const { engine, log } = await saveAndLoad('narrate "Uno."\nnarrate "Dos."\nnarrate "Tres."', 1);
+        expect(log).toEqual(['“Dos.”']);
+        void engine.next();
+        await flush();
+        expect(log).toEqual(['“Dos.”', '“Tres.”']);
+    });
+
+    it('en la última frase también', async () => {
+        expect((await saveAndLoad('narrate "Uno."\nnarrate "Dos."', 1)).log).toEqual(['“Dos.”']);
+    });
+
+    it('en el resultado de un acertijo no lo reabre ni suma puntos otra vez', async () => {
+        const { engine, log, reopened } = await saveAndLoad('puzzle P01 pass:"Bien." fail:"Mal."\nnarrate "Fin."', 0,
+            async () => ({ passed: true, score: 10 }));
+        expect(log).toEqual(['“Bien.”']);
+        expect(reopened).not.toHaveBeenCalled();
+        expect(engine.state.score).toBe(10);
+    });
+
+    it('con el acertijo abierto, vuelve a abrirlo', async () => {
+        const { log, reopened } = await saveAndLoad('narrate "Uno."\npuzzle P01 pass:"Bien." fail:"Mal."', 1, () => new Promise(() => {}));
+        expect(reopened).toHaveBeenCalledOnce();
+        expect(log).toEqual(['“Bien.”']);
+    });
+
+    it('un acertijo repetido más adelante se abre de nuevo', async () => {
+        const { engine, reopened } = await saveAndLoad('puzzle P01 pass:"Bien." fail:"Mal."\npuzzle P01 pass:"Bien." fail:"Mal."', 0,
+            async () => ({ passed: true, score: 10 }));
+        void engine.next();
+        await flush();
+        expect(reopened).toHaveBeenCalledOnce();
+    });
+
+    it('en la rama no elegida no hay nada que repetir', async () => {
+        const { log } = await saveAndLoad('narrate "Uno."\nif flag.a == true\nnarrate "Nunca."\nendif', 1);
+        expect(log).toEqual([]);
     });
 });

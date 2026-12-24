@@ -246,7 +246,7 @@ dentro de la escena: un clic no podría completarlas ni salir de ella detenerlas
     slotId:        'autosave',
     savedAt:       1234567890,
     currentFile:   'cap01/scene_01',     // sin extensión .dan
-    currentIndex:  4,
+    currentIndex:  4,                    // la frase en pantalla al guardar: se vuelve a mostrar
     highWaterMark: 12,                   // controla hasta dónde llega el skip
     flags:         { conoce_aldric: true },
     inventory:     ['llave_maestra'],
