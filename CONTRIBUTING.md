@@ -58,17 +58,20 @@ La DB se puebla automáticamente en el primer arranque desde `seed.js`.
 
 ## Añadir una instrucción al lenguaje Koedan
 
-Siempre son exactamente **cuatro archivos**, en este orden:
+Siempre son estos archivos, en este orden:
 
 ```
 src/core/parser/Instruction.ts    ← interfaz de la instrucción + añadirla a la unión
 src/core/parser/Grammar.ts        ← regex con named groups (?<nombre>)
 src/core/parser/Parser.ts         ← regla en PARSE_RULES
 src/core/InstructionExecutor.ts   ← handler en #handlers + método privado
+src/core/lang/format.ts           ← cómo se escribe a partir de sus campos
+src/core/lang/commands.ts         ← nombre, campos y ayuda: con esto aparece en el editor
 ```
 
-Si falta el handler, `npm run typecheck` falla: `#handlers` está tipado con
-`InstructionHandlers`, que exige uno por cada tipo de la unión.
+Si falta el handler o el formato, `npm run typecheck` falla: ambos exigen uno por
+cada tipo de la unión. `tests/lang.test.ts` comprueba que lo que inserta el
+catálogo sea Koedan válido.
 
 Ejemplo completo para una instrucción hipotética `fx rain`:
 
@@ -97,8 +100,9 @@ rule('FX_RAIN', KDN_GRAMMAR.FX_RAIN, g => ({
 **InstructionExecutor.ts — en `#handlers`:**
 ```js
 FX_RAIN: async (instruction) => {
-    await this.#renderer.fxRain(instruction.intensity, instruction.duration);
-    await this.#hooks.advance();
+    const { finished } = await this.#renderer.fxRain(instruction.intensity, instruction.duration);
+    await finished;
+    return 'next';
 },
 ```
 
@@ -108,34 +112,19 @@ Si la instrucción cambia el lenguaje → actualizar `docs/KOEDAN.md` en el mism
 
 ## La regla más importante del executor
 
-Cada handler de `InstructionExecutor` (el mapa `#handlers`) debe terminar de
-**exactamente una** de estas formas:
+Cada handler de `InstructionExecutor` (el mapa `#handlers`) devuelve qué hacer después:
 
 ```js
-await this.#hooks.advance();        // ejecutar la instrucción siguiente
-this.#hooks.setBlocked(true);       // bloqueante: el avance llega con el clic
-return { jump: index };             // salto condicional: Engine lo aplica
+return 'next';            // ejecutar la instrucción siguiente
+return 'wait';            // esperar al jugador, tras this.#hooks.setBlocked(true)
+return { jump: index };   // salto condicional: Engine lo aplica
 ```
 
-**Nunca llamar `engine.next()`** desde el executor — el re-entrancy guard
-lo descartará silenciosamente y el juego se quedará colgado en esa instrucción
-sin ningún error visible en consola. Es el bug más difícil de diagnosticar.
+**Nunca llamar `engine.next()`** desde el executor: mientras se ejecuta una
+instrucción, `next()` significa «el jugador hizo clic» y solo completa las animaciones.
 
-Para instrucciones bloqueantes (diálogo, narración, puzzle), el handler
-llama `hooks.setBlocked(true)` y NO llama `advance()` — la reanudación
-ocurre cuando el jugador hace clic y `engine.next()` se llama desde fuera.
-
-```js
-// Patrón correcto para instrucción bloqueante:
-async #handleDialogue(instruction) {
-    this.#hooks.setBlocked(true);
-    await this.#renderer.typewriter(name, text, () => {
-        this.#hooks.setBlocked(false);
-        this.#hooks.onTextComplete();  // ← esto programa el siguiente avance
-    });
-    // No hay hooks.advance() aquí — el avance viene del clic del jugador
-}
-```
+**Después de un `await`**, comprobar que `#epoch` no cambió antes de tocar el estado:
+el jugador pudo salir o cargar otra partida mientras tanto.
 
 ---
 
@@ -197,18 +186,14 @@ db.version(4).stores({
 
 ---
 
-## Sistema de animaciones en Renderer
+## Animaciones de la escena
 
-Hay tres casos. Cada efecto nuevo va en el que le corresponde:
+Todas pasan por `Director` (`src/modules/stage/`), también las del DOM; el texto, por
+`Typewriter`. Sin transiciones CSS, `element.animate()` ni `setTimeout`: un clic no
+podría completarlas ni salir de la escena detenerlas.
 
-```
-¿Objeto PixiJS? (Sprite, Container, stage)   → app.ticker.add(tick)
-¿Elemento DOM con transición?                 → element.animate().finished
-¿Texto carácter a carácter?                  → requestAnimationFrame
-```
-
-Las curvas de easing están centralizadas en el objeto `EASING` al inicio
-de `Renderer.js`. Usar esas curvas — no definir nuevas inline.
+Las duraciones y curvas por defecto están en `src/modules/stage/presets.ts`. Usar esas,
+no definir otras en cada efecto.
 
 ---
 

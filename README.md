@@ -99,10 +99,13 @@ Node.js 20.19+ o 22.12+ (requisito de Vite 7). Sin otras dependencias de sistema
 | `src/core/models/Character.ts` | `Character` | Modelo de actor cargado en memoria |
 | `src/core/parser/Instruction.ts` | — | Tipos de las instrucciones: unión discriminada `Instruction` + `InstructionHandlers` |
 | `src/core/parser/Grammar.ts` | — | Regex nombrados por tipo de instrucción Koedan |
-| `src/core/parser/Parser.ts` | `KParser` | Table-Driven · 2 pases: match + `resolveBlocks` (if/else/endif → COND_JUMP/JUMP) |
+| `src/core/parser/Parser.ts` | `KParser` | Table-Driven · 3 pases: match, `parallel`, if/else/endif → COND_JUMP/JUMP · `outline()` para el editor |
+| `src/core/lang/` | — | Catálogo de comandos · formato canónico · avisos de contenido inexistente · «Probar desde aquí» |
 | `src/core/database/db.ts` | `db` | Schema Dexie v3 tipado (`PuzzleData`, `CgEntry`…) · tablas: characters · puzzles · saves · gallery |
 | `src/core/database/seed.js` | — | Bootstrap de DB vacía · corre una vez · generado desde `/dev/characters.html` |
-| `src/modules/Renderer.js` | `Renderer` | PixiJS v8 · sprites · fondos · typewriter · letterbox 16:9 · resize |
+| `src/modules/Renderer.ts` | `Renderer` | Lo que se ve en la escena: cuadro de texto, fundidos, efectos · letterbox 16:9 |
+| `src/modules/stage/` | `Director` · `Stage` | Reproducción de animaciones · fondo, personajes y cámara (PixiJS v8) · tiempos por defecto |
+| `src/modules/Typewriter.ts` | `Typewriter` | Texto carácter a carácter con pausas en la puntuación |
 | `src/modules/Audio.js` | `AudioManager` | 3 canales con Howler.js · ducking de voz y pausa · fades |
 | `src/modules/PuzzleSystem.ts` | `PuzzleSystem` | Reglas de MULTIPLE_CHOICE · FREE_TEXT · INVENTORY · intentos · puntos |
 | `src/core/ReadProgress.ts` | `ReadProgress` | Hasta dónde se leyó cada escena, para el modo saltar |
@@ -112,7 +115,7 @@ Node.js 20.19+ o 22.12+ (requisito de Vite 7). Sin otras dependencias de sistema
 
 | Archivos | URL | Función |
 |---|---|---|
-| `editor.html` / `editor.js` | `/dev/editor.html` | Editor de scripts `.dan` · bloques insertables · revisión · vista previa integrada · guion de voces (CSV) |
+| `editor.html` / `editor.ts`, `editor/` | `/dev/editor.html` | Editor de guiones: escritura visual o código · fichas · menú `/` · guarda en `public/scripts/` · revisión · vista previa · guion de voces (CSV) |
 | `characters.html` / `characters.js` | `/dev/characters.html` | Gestión de personajes con retratos · derivación auto de paths · exportar para `seed.js` |
 | `canvas.html` / `canvas.js` | `/dev/canvas.html` | Vista previa de una escena; la usa el editor y se puede abrir aparte |
 | `debug.html` / `debug.js` | `/dev/debug.html` | Consola de estado del engine en tiempo real |
@@ -167,16 +170,19 @@ Node.js 20.19+ o 22.12+ (requisito de Vite 7). Sin otras dependencias de sistema
 │   │   ├── SaveManager.ts · SceneManager.js
 │   │   ├── models/Character.ts
 │   │   ├── parser/Instruction.ts · Grammar.ts · Parser.ts
+│   │   ├── lang/commands.ts · format.ts · content.ts · startAt.ts
 │   │   └── database/db.ts · seed.js
 │   ├── modules/
-│   │   └── Renderer.js · Audio.js · PuzzleSystem.ts
+│   │   ├── Renderer.ts · Typewriter.ts · Audio.js · PuzzleSystem.ts
+│   │   └── stage/       ← Director · Stage · camera · effects · presets
 │   └── ui/
 │       ├── App.ts · ScreenManager.ts
 │       ├── components/  ← Modal · Toast · Loading · sheet
 │       ├── screens/     ← title · game · puzzle · verdict · pause · slots · settings · backlog · gallery
 │       └── styles/      ← tokens.css · base.css · components.css · art/
 └── dev/
-    ├── editor.html · editor.js
+    ├── editor.html · editor.ts · editor/ · project.ts
+    ├── server/projectFiles.js   ← guardar escenas; solo en npm run dev
     ├── characters.html · characters.js
     ├── canvas.html · canvas.js
     └── debug.html · debug.js

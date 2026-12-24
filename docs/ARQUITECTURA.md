@@ -64,7 +64,6 @@ usan Engine e InstructionExecutor.
     getSkipMode:       () => this.skipMode,
     getPuzzleResolver: () => this.puzzleResolver,
     getSceneLoader:    () => this.sceneLoader,
-    advance:           () => this.#advance(),      // ejecutar instrucción siguiente
     setBlocked:        (b) => { this.isBlocked = b; },
     onTextComplete:    (text) => this.#onTextLineComplete(text),
 }
@@ -174,18 +173,31 @@ El parser hace tres pases:
 
 El resultado final es `Instruction[]`: una unión discriminada por `type`.
 
-Para añadir una instrucción nueva al lenguaje siempre son exactamente cuatro archivos
-(ejemplo completo en `CONTRIBUTING.md`):
+Los pasos para añadir una instrucción están en `CONTRIBUTING.md`.
 
-```
-Instruction.ts         ← interfaz + añadirla a la unión
-Grammar.ts             ← regex con named groups (?<nombre>)
-Parser.ts              ← rule('NUEVA', KDN_GRAMMAR.NUEVA, g => ({ … }))
-InstructionExecutor.ts ← handler en #handlers (si falta, no compila)
-```
+`outline(source)` devuelve lo mismo sin compilar: cada instrucción y nota con su lugar
+exacto en el archivo y el de cada campo. Es lo que edita el editor.
 
 El orden en `PARSE_RULES` importa. `INVENTORY_ADD` y `INVENTORY_REMOVE`
 van antes que `SET_FLAG` porque ambas empiezan con `set`.
+
+---
+
+## Editor — el `.dan` es la única fuente
+
+```
+teclado, botones, ficha
+  └─ dev/editor/editing.ts      funciones puras: (texto, instrucciones, cursor) → cambio
+       └─ src/core/lang/        commands.ts (qué hay) · format.ts (cómo se escribe)
+  └─ dev/editor/document.ts     CodeMirror: aplica el cambio y dibuja etiquetas encima
+  └─ dev/editor/files.ts        → /__taller (dev/server/projectFiles.js) → public/scripts/
+```
+
+- El documento de CodeMirror es siempre el texto del `.dan`. El modo Escritura solo oculta
+  y decora; cambiar de modo no convierte nada, y las líneas no tocadas quedan intactas.
+- Todo cambio pasa por `adaptEdit`, que impide romper la sintaxis oculta (comillas, unir líneas).
+- `/__taller` existe solo en `npm run dev`. Acepta `.dan` dentro de `public/scripts/`, rechaza
+  otros orígenes y no pisa un archivo que cambió desde que se abrió.
 
 ---
 

@@ -2,9 +2,11 @@
 
 Koedan es el lenguaje de scripting de Dramaturge. Los archivos tienen extensión `.dan` y viven en `public/scripts/`. Una instrucción por línea. Las líneas vacías y las que empiezan con `#` son comentarios ignorados por el parser.
 
+**No hace falta aprenderlo para escribir.** El editor (`/dev/editor.html`) muestra el guion como un documento y escribe Koedan por debajo; esta referencia describe lo que guarda y lo que se ve en su modo *Código*.
+
 Los nombres de actores, poses, flags e ítems van en `snake_case` sin espacios. Las rutas de escenas usan `/` como separador.
 
-**Errores.** Si una línea no se entiende, el editor (`/dev/editor.html`) la marca en rojo y explica el problema en el panel *Revisión del script*: línea, columna y una sugerencia (por ejemplo, "¿Quisiste decir `narrate`?"). Al hacer clic en un error, el cursor salta a esa posición. Una línea con error se salta al jugar.
+**Errores.** Si una línea no se entiende, el editor (`/dev/editor.html`) la marca en rojo y explica el problema en el panel *Revisión*: línea, columna y una sugerencia (por ejemplo, "¿Quisiste decir `narrate`?"). Al hacer clic en un error, el cursor salta a esa posición. Una línea con error se salta al jugar. También avisa si un personaje, pose, fondo, sonido, acertijo o escena no existe en el proyecto.
 
 ---
 

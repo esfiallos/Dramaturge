@@ -105,3 +105,13 @@ gestiona en [`BACKLOG.md`](BACKLOG.md).
 - [x] Renderer en TypeScript y dividido: Director, Stage, Typewriter (DRM-016)
 - [x] Velocidad del texto en Ajustes; modo automático según la longitud
 - [ ] Ajustar tiempos por defecto tras probarlos en un navegador a 60 fps
+
+## Editor de escritura
+
+- [x] Escritura visual sobre el `.dan`, con modo Código (CodeMirror 6)
+- [x] Catálogo de comandos, formateador y posición de cada campo (DRM-109)
+- [x] Fichas, botones y menú `/`
+- [x] Guardar, abrir y crear escenas en `public/scripts/`
+- [x] Avisos de contenido inexistente (parte de DRM-031; falta actor sin `pawn`)
+- [x] «Probar desde aquí»
+- [ ] Buscar dentro del guion: necesita `@codemirror/search`

@@ -68,7 +68,7 @@ public/assets/audio/voice/
 
 En el script el número va entre corchetes: `valeria:neutral "Texto." [001]`
 
-El prefijo (`VAL_`, `MIK_`) viene del personaje en la base de datos. El exportador de voces en el editor genera el CSV con todos los IDs y textos listos para grabar.
+El prefijo (`VAL_`, `MIK_`) viene del personaje en la base de datos. En el editor, *Más → Guion de voces* genera el CSV con el número, el texto y el nombre de archivo de cada línea.
 
 ---
 
@@ -128,7 +128,15 @@ public/scripts/
 
 El goto usa la ruta relativa sin extensión: `goto cap01/scene_02_pass`
 
-Para escribir y probar scripts sin ejecutar el juego completo: `/dev/editor.html`
+Para escribir y probar escenas sin ejecutar el juego completo: `/dev/editor.html`
+
+- **Escribir:** en una línea vacía, lo que se teclea es narración. Enter tras un diálogo sigue con el mismo personaje; Enter en uno vacío sale de él.
+- **Insertar:** con los botones, o con `/` en una línea vacía (`/zoom`, `/entra`…).
+- **Cambiar datos:** clic en una etiqueta o en un diálogo abre su ficha, con lo que hay en el proyecto.
+- **Automático:** el reparto (`pawn`), las comillas y el cierre de los bloques.
+- **Guardar** (Ctrl+S) escribe en `public/scripts/`. Si el archivo cambió fuera, pregunta antes.
+- **Probar escena** (Ctrl+Enter) o **desde aquí** (Ctrl+Mayús+Enter), que monta el fondo y los personajes de ese punto. Supone que las condiciones anteriores se cumplieron.
+- **Código** muestra el `.dan` tal cual.
 
 ---
 
