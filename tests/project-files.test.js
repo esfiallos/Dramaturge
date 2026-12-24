@@ -27,7 +27,7 @@ const save = (path, body, headers) =>
 
 it('lista el contenido del proyecto', async () => {
     expect(await (await fetch(`${base}/content`)).json())
-        .toEqual({ scenes: ['cap01/a'], backgrounds: ['forest'], music: [], sounds: [] });
+        .toEqual({ scenes: ['cap01/a'], backgrounds: ['forest'], music: [], sounds: [], images: ['bg/forest.jpg'], puzzles: [] });
 });
 
 it('guarda conservando los saltos de línea del archivo', async () => {
@@ -63,4 +63,38 @@ it('rechaza otros orígenes', async () => {
 
 it('deja pasar lo que no es suyo', async () => {
     expect((await fetch(base.replace('/__taller', '/otra'))).status).toBe(418);
+});
+
+const puzzle = (id, method, body) => fetch(`${base}/puzzle?path=${encodeURIComponent(id)}`, { method, body: JSON.stringify(body) });
+
+it('guarda, lista, encuentra y borra acertijos', async () => {
+    const { version } = await (await puzzle('P01', 'PUT', { text: '{"title":"Uno"}', version: null })).json();
+    expect((await puzzle('P01', 'PUT', { text: '{}', version: null })).status).toBe(409);
+    expect((await (await fetch(`${base}/content`)).json()).puzzles).toEqual([{ id: 'P01', title: 'Uno' }]);
+
+    await writeFile(join(folder, 'scripts/cap01/usa.dan'), 'if flag.a == true\n  puzzle P01 pass:"a" fail:"b"\nendif');
+    await writeFile(join(folder, 'scripts/cap01/otra.dan'), 'puzzle P011 pass:"a" fail:"b"');
+    expect(await (await fetch(`${base}/puzzle-uses?path=P01`)).json()).toEqual({ scenes: ['cap01/usa'] });
+
+    expect((await puzzle('P01', 'DELETE', { version: 'otra' })).status).toBe(409);
+    expect((await puzzle('P01', 'DELETE', { version })).status).toBe(200);
+    expect((await puzzle('P01', 'DELETE', { version: null })).status).toBe(404);
+});
+
+it('no guarda acertijos rotos ni fuera de su carpeta', async () => {
+    expect((await puzzle('P02', 'PUT', { text: '{roto', version: null })).status).toBe(400);
+    for (const id of ['../P02', 'a/b', 'a.json', '', 'a-b']) {
+        expect((await puzzle(id, 'PUT', { text: '{}', version: null })).status).toBe(400);
+        expect((await puzzle(id, 'DELETE', { version: null })).status).toBe(400);
+    }
+});
+
+it('solo sube imágenes de verdad, y no pisa las que hay', async () => {
+    const upload = (name, body) => fetch(`${base}/image?path=${encodeURIComponent(name)}`, { method: 'PUT', body });
+    const png = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0]);
+    expect(await (await upload('mapa.png', png)).json()).toEqual({ src: 'puzzles/mapa.png' });
+    expect((await upload('mapa.png', png)).status).toBe(409);
+    expect((await upload('falsa.png', '<script>')).status).toBe(400);
+    expect((await upload('mapa.jpg', png)).status).toBe(400);
+    for (const name of ['../a.png', 'a.svg', 'a.html', 'a b.png', 'a.png.exe']) expect((await upload(name, png)).status).toBe(400);
 });

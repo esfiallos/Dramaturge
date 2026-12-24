@@ -91,6 +91,14 @@ export function createInspector(container: HTMLElement, { onChange, onRemove }: 
             : select;
     }
 
+    /** Se abren en otra pestaña; al volver, la lista de acertijos se pone al día. */
+    function puzzleLinks(id: string | undefined): string {
+        const exists = project.puzzles.some((puzzle) => puzzle.id === id);
+        return `<div class="links">
+            ${exists ? `<a class="btn" target="dan-puzzles" href="/dev/puzzles.html?id=${encodeURIComponent(id!)}">${icon('pen')}Editar ${escapeHtml(id)}</a>` : ''}
+            <a class="btn" target="dan-puzzles" href="/dev/puzzles.html?new">${icon('plus')}Crear acertijo</a></div>`;
+    }
+
     function visibleFields(statement: Statement, values: Values): Field[] {
         return commandFor(statement.instruction)!.fields.filter(({ when }) => !when || when(values));
     }
@@ -108,7 +116,7 @@ export function createInspector(container: HTMLElement, { onChange, onRemove }: 
         const values = valuesOf(statement!.instruction);
         const fields = visibleFields(statement!, values);
         const custom = fields.map((field) => isFraction(values[field.key]));
-        const nextShape = [command.id, statement!.line, values.actor, ...fields.map(({ key }) => key), ...custom].join('/');
+        const nextShape = [command.id, statement!.line, values.actor, values.puzzleId, ...fields.map(({ key }) => key), ...custom].join('/');
         const focused = container.contains(document.activeElement) ? (document.activeElement as HTMLElement).dataset.key : undefined;
         if (nextShape === shape && focused && !force) return;
         shape = nextShape;
@@ -124,6 +132,7 @@ export function createInspector(container: HTMLElement, { onChange, onRemove }: 
                         <div>${control(field, values)}
                         ${field.help ? `<small id="campo-${field.key}-ayuda">${escapeHtml(field.help)}</small>` : ''}</div>
                     </div>`).join('')}
+                ${command.id === 'puzzle' ? puzzleLinks(values.puzzleId) : ''}
             </div>`;
         container.querySelector('[data-remove]')!.addEventListener('click', () => current && onRemove(current));
         if (focused) container.querySelector<HTMLElement>(`[data-key="${focused}"]`)?.focus();

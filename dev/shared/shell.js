@@ -7,11 +7,12 @@ import { icon } from '../../src/ui/icons.ts';
 
 const PAGES = [
     { id: 'editor',     label: 'Guion',      icon: 'pen',    href: '/dev/editor.html' },
+    { id: 'puzzles',    label: 'Acertijos',  icon: 'puzzle', href: '/dev/puzzles.html' },
     { id: 'characters', label: 'Personajes', icon: 'people', href: '/dev/characters.html' },
     { id: 'debug',      label: 'Depurar',    icon: 'bug',    href: '/dev/debug.html' },
 ];
 
-/** @param {'editor'|'characters'|'debug'} current */
+/** @param {'editor'|'puzzles'|'characters'|'debug'} current */
 export function mountShell(current) {
     const header = document.createElement('header');
     header.className = 'shell';

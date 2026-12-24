@@ -25,5 +25,5 @@
   },
   // Del resto de dev/ falta migrar Depurar, Personajes y la vista previa (DRM-018).
   // vite.config.js corre en Node y no comparte entorno con el navegador.
-  "include": ["src", "tests", "dev/editor", "dev/editor.ts", "dev/project.ts"]
+  "include": ["src", "tests", "dev/editor", "dev/editor.ts", "dev/puzzles", "dev/puzzles.ts", "dev/project.ts"]
 }

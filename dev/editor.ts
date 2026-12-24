@@ -179,6 +179,12 @@ function run(line = 0) {
     preview.src = `/dev/canvas.html?embed&t=${Date.now()}${line > 0 ? `&from=${line + 1}` : ''}`;
 }
 byId('btn-run').addEventListener('click', () => { settle(); run(); });
+// El juego lee el archivo, no el borrador: hay que guardar antes.
+byId('btn-play').addEventListener('click', async () => {
+    settle();
+    if ((!files.path() || files.isDirty()) && !await files.save()) return;
+    window.open(`/?escena=${encodeURIComponent(files.path())}`, 'dan-game');
+});
 byId('btn-run-here').addEventListener('click', () => { settle(); run(editor.cursorLine()); });
 
 document.addEventListener('keydown', (event) => {
