@@ -101,13 +101,14 @@ Node.js 20.19+ o 22.12+ (requisito de Vite 7). Sin otras dependencias de sistema
 | `src/core/parser/Grammar.ts` | — | Regex nombrados por tipo de instrucción Koedan |
 | `src/core/parser/Parser.ts` | `KParser` | Table-Driven · 3 pases: match, `parallel`, if/else/endif → COND_JUMP/JUMP · `outline()` para el editor |
 | `src/core/lang/` | — | Catálogo de comandos · formato canónico · avisos de contenido inexistente · «Probar desde aquí» |
-| `src/core/database/db.ts` | `db` | Schema Dexie v3 tipado (`PuzzleData`, `CgEntry`…) · tablas: characters · puzzles · saves · gallery |
+| `src/core/database/db.ts` | `db` | Schema Dexie v3 tipado (`CgEntry`…) · tablas: characters · saves · gallery |
 | `src/core/database/seed.js` | — | Bootstrap de DB vacía · corre una vez · generado desde `/dev/characters.html` |
 | `src/modules/Renderer.ts` | `Renderer` | Lo que se ve en la escena: cuadro de texto, fundidos, efectos · letterbox 16:9 |
 | `src/modules/stage/` | `Director` · `Stage` | Reproducción de animaciones · fondo, personajes y cámara (PixiJS v8) · tiempos por defecto |
 | `src/modules/Typewriter.ts` | `Typewriter` | Texto carácter a carácter con pausas en la puntuación |
 | `src/modules/Audio.js` | `AudioManager` | 3 canales con Howler.js · ducking de voz y pausa · fades |
-| `src/modules/PuzzleSystem.ts` | `PuzzleSystem` | Reglas de MULTIPLE_CHOICE · FREE_TEXT · INVENTORY · intentos · puntos |
+| `src/modules/PuzzleSystem.ts` | `PuzzleSystem` | Ciclo de un acertijo: pregunta, resolución, intentos, pistas y puntos |
+| `src/modules/puzzle/` | — | Tipos, catálogo, cifrados, comprobación y validación de acertijos |
 | `src/core/ReadProgress.ts` | `ReadProgress` | Hasta dónde se leyó cada escena, para el modo saltar |
 | `src/config/slots.js` | `SLOT_CONFIG` | Fuente única de verdad de los slots de guardado |
 
@@ -250,7 +251,7 @@ Ver [`docs/WORKFLOW.md`](docs/WORKFLOW.md) para el proceso completo de incorpora
 | Tabla | PK | Notas |
 |---|---|---|
 | `characters` | `id` | Actores y poses — gestionado desde `/dev/characters.html` |
-| `puzzles` | `puzzleId` | Puzzles del juego |
+| `puzzles` | `puzzleId` | Sin uso: los acertijos son archivos en `public/puzzles/` |
 | `saves` | `slotId` | 3 slots + autosave |
 | `gallery` | `id` | CGs desbloqueados — **meta-progreso, sobrevive a todo** |
 

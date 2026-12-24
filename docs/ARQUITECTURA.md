@@ -201,6 +201,26 @@ teclado, botones, ficha
 
 ---
 
+## Acertijos — un archivo por acertijo
+
+```
+public/puzzles/<ID>.json
+  └─ src/modules/puzzle/load.ts       lee y valida al abrirlo
+       └─ PuzzleSystem                pregunta → resolución → reintento; pistas y puntos
+            └─ PuzzleFlow             pantallas puzzle (pieces.ts, answers.ts) y verdict
+```
+
+- `src/modules/puzzle/` es puro: `types`, `catalog` (qué piezas y respuestas hay y sus campos),
+  `ciphers`, `answers` (si es correcta) y `validate`. Lo usan el juego, el editor y los tests.
+- El editor (`dev/puzzles.ts`, `dev/puzzles/`) dibuja sus fichas a partir de `catalog.ts`. Su vista
+  previa es un iframe con las pantallas reales; recibe el acertijo por `postMessage`.
+- Las pistas abiertas van en el save (`hintsOpened`). Un acertijo que falta o está mal avisa y no
+  bloquea la historia.
+
+Cómo crear uno y cómo añadir un tipo: [`ACERTIJOS.md`](ACERTIJOS.md).
+
+---
+
 ## SaveManager — encapsulamiento de Dexie
 
 SaveManager es la única clase que sabe que existe Dexie e IndexedDB.
@@ -354,3 +374,5 @@ Regla: nunca modificar una versión ya publicada. Siempre añadir `version(N+1)`
 
 Solo se declaran como índices los campos usados en `.where()` o `.get()`.
 El resto se guarda automáticamente sin declararlos.
+
+La tabla `puzzles` ya no se usa: los acertijos son archivos. Se retirará con DRM-022.

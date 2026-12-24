@@ -1,0 +1,78 @@
+# Acertijos
+
+Se crean en el editor (`npm run dev` → `/dev/puzzles.html`), sin escribir código. Cada uno es
+un archivo `public/puzzles/<ID>.json`. En el guion se abren con su ID:
+
+```
+puzzle E01 pass:"La puerta cede." fail:"La puerta sigue cerrada."
+```
+
+## Crear uno
+
+1. **Nuevo** → elige una plantilla → pon un ID (letras sin tilde, números y `_`).
+2. Escribe el enunciado y añade **piezas**: lo que el jugador ve. Se ordenan arrastrando el
+   rótulo o con las flechas.
+3. Elige **cómo se responde** y rellena la solución.
+4. Añade pistas, puntos y explicación.
+5. Mira la **Revisión**: en rojo, lo que impide jugarlo; en ámbar, consejos.
+6. **Probar en grande** lo juega entero. **Guardar** (Ctrl+S) lo escribe en el proyecto.
+7. En el editor de guion, botón de acertijo → elígelo en la lista. La ficha también tiene
+   **Editar** y **Crear acertijo**.
+
+Lo que se deja a medias se recupera al volver a abrir el editor.
+
+## Piezas
+
+| Pieza | Para qué |
+|---|---|
+| Texto · Nota | Datos, cartas, páginas de un diario |
+| Imagen | Se amplía al pulsarla |
+| Tabla | Horarios, listas, medidas |
+| Mensaje cifrado | Se escribe normal; el juego lo muestra cifrado |
+| Tabla de claves | Qué signo es cada letra |
+| Disco giratorio | Ayuda para César |
+| Recuento de letras | Cuántas veces sale cada signo |
+| Cuaderno de pruebas | El jugador prueba qué letra es cada signo |
+
+**Cifrados:** César, Atbash, Polibio, al revés, por columnas, alfabeto con palabra clave y
+símbolos. Alfabeto de 27 letras con Ñ; las tildes se quitan al cifrar.
+
+## Respuestas
+
+| Respuesta | `type` | Buena para |
+|---|---|---|
+| Elegir opciones | `choice` | Quién miente, cuál sobra. Una o varias correctas |
+| Escribir | `text` | Adivinanzas. Varias respuestas válidas; no importan mayúsculas ni tildes |
+| Teclado numérico | `number` | Cálculo, edades, series |
+| Casillas de letras | `letters` | Mensajes cifrados, contraseñas |
+| Candado de ruedas | `lock` | Combinaciones de números, letras o símbolos |
+| Ordenar | `order` | Secuencias, pasos de un plan |
+| Emparejar | `match` | Quién llevaba qué. Admite elementos que sobran |
+| Cuadrícula | `grid` | Cuadros mágicos, crucigramas numéricos |
+| Señalar en una imagen | `point` | Buscar un detalle. Las zonas se dibujan sobre la imagen |
+| Usar un objeto | `item` | Algo del inventario |
+
+## Pistas, puntos e intentos
+
+- Hasta tres pistas, de la más vaga a la más clara. Cada una resta «Resta por pista» del premio,
+  que nunca baja de 0. Quedan abiertas en la partida: salir y volver no las devuelve.
+- Los puntos se suman a `score` solo al acertar. El resultado queda en `flag.<ID>_result`.
+- Al agotar los intentos, o al dejarlo, la historia sigue con el texto de `fail`.
+
+## Quién acompaña
+
+Un personaje piensa, y reacciona al resultado. Si no se elige, es `puzzleHost` de `src/novel.ts`.
+
+## Añadir un tipo nuevo
+
+1. `src/modules/puzzle/types.ts`: su forma.
+2. `catalog.ts`: nombre, ayuda y campos. Con eso ya aparece en el editor.
+3. `validate.ts`: qué puede estar mal. Si es una respuesta, también `answers.ts`: cuándo es correcta.
+4. `src/ui/screens/puzzle/pieces.ts` o `answers.ts`: cómo se dibuja. Debe funcionar con ratón,
+   toque y teclado.
+5. Un caso en `tests/puzzle-content.test.ts`.
+
+## Ejemplos
+
+`public/scripts/pruebas/acertijos.dan` pasa por E01 a E05. En el editor de guion, **Jugar escena**
+la abre en el juego completo.

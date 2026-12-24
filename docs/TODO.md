@@ -11,7 +11,7 @@ Historial de versiones completadas. **Lo pendiente vive en [`BACKLOG.md`](BACKLO
 - [x] Renderer PixiJS v8 — sprites, fondos, fade, slide, typewriter
 - [x] Audio con 3 canales (bgm · voice · se) + ducking de voz y pausa
 - [x] GameState + SaveManager — Dexie v4 + export/import JSON
-- [x] PuzzleSystem — MULTIPLE_CHOICE · FREE_TEXT · INVENTORY
+- [x] PuzzleSystem
 - [x] SceneManager — fetch `.dan` + caché de instrucciones
 - [x] MenuSystem — splash · pausa · slots · audio · state machine
 - [x] Herramientas dev — editor · characters · canvas · debug
@@ -116,3 +116,15 @@ gestiona en [`BACKLOG.md`](BACKLOG.md).
 - [x] Avisos de contenido inexistente (parte de DRM-031; falta actor sin `pawn`)
 - [x] «Probar desde aquí»
 - [ ] Buscar dentro del guion: necesita `@codemirror/search`
+
+## Acertijos
+
+- [x] Un archivo por acertijo en `public/puzzles/`, con validador en español (DRM-020 y DRM-021, solo acertijos)
+- [x] Ocho piezas, siete cifrados y diez formas de responder (DRM-071, 075, 076, 077)
+- [x] Hasta tres pistas que restan puntos, guardadas en la partida (parte de DRM-073 y DRM-074)
+- [x] Editor con plantillas, vista previa real y «Probar en grande» (DRM-106, sin finales)
+- [x] Editar y crear desde el guion; «Jugar escena» abre el juego completo
+- [x] Capítulo de prueba `pruebas/acertijos.dan` con cinco acertijos
+- [ ] Monedas de pista (DRM-074)
+- [ ] Simulaciones: jarras, cruzar el río, cerillas, piezas deslizantes
+- [ ] Poner nombre definitivo al personaje «Detective»

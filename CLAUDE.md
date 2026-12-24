@@ -13,7 +13,8 @@ Motor propio de novela visual (misterio, aventura, mundo fantástico). **Dramatu
 |---|---|
 | Una pantalla del juego | `src/ui/screens/<nombre>/` (su `.ts` y su `.css`, nada más) |
 | Título, primera escena y personaje de los acertijos | `src/novel.ts` |
-| Acertijos: reglas / pantallas | `src/modules/PuzzleSystem.ts` / `src/ui/PuzzleFlow.ts`, `screens/puzzle`, `screens/verdict` |
+| Acertijos: contenido / tipos, cifrados y revisión / ciclo / pantallas | `public/puzzles/<ID>.json` / `src/modules/puzzle/` / `PuzzleSystem.ts` / `src/ui/PuzzleFlow.ts`, `screens/puzzle`, `screens/verdict` |
+| Editor de acertijos (`/dev/puzzles.html`) | `dev/puzzles.ts`, `dev/puzzles/` (fichas a partir de `catalog.ts`) |
 | Logo del motor | `src/ui/styles/art/logo.svg`, `public/assets/icons/` |
 | Flujo entre pantallas, teclado, guardar/cargar | `src/ui/App.ts` |
 | Colores, fuentes / marcos y botones | `src/ui/styles/tokens.css` / `components.css` |
@@ -38,5 +39,5 @@ Motor propio de novela visual (misterio, aventura, mundo fantástico). **Dramatu
 ## Para gastar menos tokens
 
 - No leer `dist/`, `node_modules/`, `package-lock.json`, `public/assets/` ni `docs/SINTAXIS.md` (obsoleto).
-- Los docs son largos: buscar la sección con grep y leer solo esa. `ARQUITECTURA.md` (motor), `KOEDAN.md` (lenguaje), `BACKLOG.md` (historias `DRM-xxx`), `PRD.md` (producto), `rfc/KOEDAN-2.0.md`.
+- Los docs son largos: buscar la sección con grep y leer solo esa. `ARQUITECTURA.md` (motor), `KOEDAN.md` (lenguaje), `ACERTIJOS.md` (crear acertijos y añadir tipos), `BACKLOG.md` (historias `DRM-xxx`), `PRD.md` (producto), `rfc/KOEDAN-2.0.md`.
 - `InstructionExecutor.ts`, `Engine.ts` y `tests/integration.test.js` son grandes: leer por rangos.
