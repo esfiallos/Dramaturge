@@ -25,7 +25,7 @@ export interface LegacyInventoryRow {
  * Base de datos local del motor. Usa Dexie v4 sobre IndexedDB.
  *
  * Tablas:
- * - `characters` — actores y sus poses. Gestionado desde `/dev/characters.html`.
+ * - `characters` — sin uso: los personajes son `public/characters.json`. El panel la lee para rescatar los antiguos.
  * - `puzzles`    — sin uso: cada acertijo es un archivo de `public/puzzles/`. Se retira en DRM-022.
  * - `saves`      — partidas guardadas (autosave + 3 slots manuales).
  * - `gallery`    — CGs desbloqueados. Meta-progreso: sobrevive a nuevas partidas.

@@ -15,7 +15,7 @@
 
 import { GameState, type AudioSettings, type SaveSlotId, type VisualState } from './State.ts';
 import { InstructionExecutor } from './InstructionExecutor.ts';
-import type { DramaturgeDB } from './database/db.ts';
+import type { GameContent } from './content.ts';
 import type { SaveManager } from './SaveManager.ts';
 import type { Instruction } from './parser/Instruction.ts';
 import type {
@@ -39,6 +39,10 @@ const SKIP_ADVANCE_INTERVAL_MS = 30;
 /** Modo automático: pausa mínima tras una línea y tiempo de lectura por carácter. */
 const AUTO_ADVANCE_BASE_MS     = 1000;
 const AUTO_ADVANCE_CHAR_MS     = 25;
+/** Instrucciones que se miran por delante para descargar la próxima voz. */
+const VOICE_LOOKAHEAD = 12;
+/** Respiro entre el final de una voz y la línea siguiente, en modo Auto. */
+const AFTER_VOICE_MS = 600;
 
 // ─── Engine ───────────────────────────────────────────────────────────────────
 
@@ -53,7 +57,7 @@ const AUTO_ADVANCE_CHAR_MS     = 25;
  * - `sceneLoader`    — carga y ejecuta otra escena .dan
  *
  * @example
- * const engine = new Dramaturge(db, renderer, audio, state, saveManager);
+ * const engine = new Dramaturge(createContent(), renderer, audio, state, saveManager);
  * engine.puzzleResolver = (id) => puzzleSystem.open(id);
  * engine.sceneLoader    = (target, fade) => sceneManager.goto(target, fade);
  * await engine.loadScript(parsedInstructions);
@@ -127,6 +131,9 @@ export class Dramaturge {
     /** Callback cuando el skip para automáticamente. */
     #onSkipStop: (() => void) | null = null;
 
+    /** Fin de la voz del bloque actual; null si no tiene. */
+    #voiceEnded: Promise<void> | null = null;
+
     /**
      * Timestamp de inicio de la sesión actual.
      * Se resetea cada vez que #syncStateSnapshot() acumula el tiempo.
@@ -134,7 +141,7 @@ export class Dramaturge {
     #sessionStartTimestamp = Date.now();
 
     constructor(
-        db: DramaturgeDB,
+        content: GameContent,
         renderer: EngineRenderer,
         audio: EngineAudio,
         state: GameState | null = null,
@@ -146,7 +153,7 @@ export class Dramaturge {
         this.#saveManager = saveManager;
 
         this.#executor = new InstructionExecutor(
-            { db, renderer, audio },
+            { content, renderer, audio },
             this.#buildEngineHooks(),
         );
     }
@@ -217,6 +224,7 @@ export class Dramaturge {
 
     /** Restaura el engine desde un GameState guardado. */
     async resumeFromState(savedState: GameState): Promise<void> {
+        this.#stopVoice();
         this.state         = savedState;
         this.currentIndex  = savedState.currentIndex;
         this.#resumeIndex  = savedState.currentIndex;
@@ -249,6 +257,7 @@ export class Dramaturge {
 
         clearTimeout(this.#readingModeTimer ?? undefined);
         clearTimeout(this.#autosaveTimer ?? undefined); // si no, guardaría la partida vacía
+        this.#stopVoice();
         this.#executor.reset();
         this.renderer.clearScene();
 
@@ -348,6 +357,7 @@ export class Dramaturge {
     async #advance(): Promise<void> {
         const run = this.#run;
         this.#isAdvancing = true;
+        this.#stopVoice();
         // El resultado del acertijo ya se leyó, salvo que se acabe de cargar en él.
         if (!this.#isResuming) this.state.answeredPuzzle = null;
         this.#isResuming = false;
@@ -402,6 +412,7 @@ export class Dramaturge {
             getPuzzleResolver: () => this.puzzleResolver,
             getSceneLoader:    () => this.sceneLoader,
             setBlocked:        (blocked) => { this.isBlocked = blocked; },
+            onVoice:           (ended) => { this.#voiceEnded = ended; },
             onTextComplete:    (text) => this.#onTextLineComplete(text),
         };
     }
@@ -426,6 +437,22 @@ export class Dramaturge {
         this.#syncStateSnapshot();
         this.#scheduleAutosave();
         this.#scheduleNextAdvanceIfReadingMode(text);
+        this.#preloadNextVoice();
+    }
+
+    // ── Voz del bloque ─────────────────────────────────────────────────────
+
+    /** La voz pertenece a su bloque: se corta al dejarlo. */
+    #stopVoice(): void {
+        this.#voiceEnded = null;
+        this.audio.stopVoice();
+    }
+
+    #preloadNextVoice(): void {
+        if (this.skipMode) return;
+        const next = this.instructions.slice(this.currentIndex, this.currentIndex + VOICE_LOOKAHEAD)
+            .find((instruction) => instruction.type === 'DIALOGUE');
+        if (next?.type === 'DIALOGUE' && next.vo) void this.#executor.preloadVoice(next);
     }
 
     // ── Modo skip ──────────────────────────────────────────────────────────
@@ -461,9 +488,19 @@ export class Dramaturge {
     #scheduleNextAdvanceIfReadingMode(text: string): void {
         if (this.autoMode) {
             clearTimeout(this.#readingModeTimer ?? undefined);
-            this.#readingModeTimer = setTimeout(() => {
-                if (this.autoMode && !this.isBlocked) void this.next();
-            }, AUTO_ADVANCE_BASE_MS + text.length * AUTO_ADVANCE_CHAR_MS);
+            const advanceIn = (ms: number) => {
+                this.#readingModeTimer = setTimeout(() => {
+                    if (this.autoMode && !this.isBlocked) void this.next();
+                }, ms);
+            };
+            const voice = this.#voiceEnded;
+            const readingMs = AUTO_ADVANCE_BASE_MS + text.length * AUTO_ADVANCE_CHAR_MS;
+            if (!voice) return advanceIn(readingMs);
+            // Con voz se espera también a que termine de hablar.
+            const readBy = Date.now() + readingMs;
+            void voice.then(() => {
+                if (voice === this.#voiceEnded) advanceIn(Math.max(readBy - Date.now(), AFTER_VOICE_MS));
+            });
 
         } else if (this.skipMode) {
             const stillHasSeenContent = this.currentIndex < this.highWaterMark;

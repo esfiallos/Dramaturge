@@ -1,7 +1,6 @@
 // dev/shared/shell.js — cabecera común de las herramientas y utilidades compartidas.
+// Cada página lo carga en <head> con blocking="render": la cabecera está desde el primer fotograma.
 
-import '../../src/ui/styles/tokens.css';
-import './dev.css';
 import logo from '../../src/ui/styles/art/logo.svg?raw';
 import { icon } from '../../src/ui/icons.ts';
 
@@ -12,8 +11,8 @@ const PAGES = [
     { id: 'debug',      label: 'Depurar',    icon: 'bug',    href: '/dev/debug.html' },
 ];
 
-/** @param {'editor'|'puzzles'|'characters'|'debug'} current */
-export function mountShell(current) {
+/** @param {string} current La página, en `<body data-page>`. */
+function mountShell(current) {
     const header = document.createElement('header');
     header.className = 'shell';
     header.innerHTML = `
@@ -45,16 +44,21 @@ export function download(filename, content, type = 'text/plain') {
     URL.revokeObjectURL(url);
 }
 
+if (document.body.dataset.page) mountShell(document.body.dataset.page);
+
 let toastTimer;
 export function toast(message, isError = false) {
-    let element = document.querySelector('.dev-toast');
+    let element = /** @type {HTMLElement} */ (document.querySelector('.dev-toast'));
     if (!element) {
-        element = Object.assign(document.createElement('div'), { className: 'dev-toast' });
+        element = Object.assign(document.createElement('div'), { className: 'dev-toast', popover: 'manual' });
         element.setAttribute('role', 'status');
         document.body.append(element);
     }
     element.textContent = message;
     element.classList.toggle('dev-toast--error', isError);
+    // Se vuelve a poner encima: un diálogo abierto después lo taparía.
+    if (element.matches(':popover-open')) element.hidePopover();
+    element.showPopover();
     element.classList.add('dev-toast--visible');
     clearTimeout(toastTimer);
     toastTimer = setTimeout(() => element.classList.remove('dev-toast--visible'), 2800);

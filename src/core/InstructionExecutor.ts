@@ -20,7 +20,7 @@
 import { Character } from './models/Character.ts';
 import { parseDuration } from './duration.ts';
 import { positionToX } from './stagePosition.ts';
-import type { DramaturgeDB } from './database/db.ts';
+import type { GameContent } from './content.ts';
 import type { CameraSnapshot, SpriteSlotState } from './State.ts';
 import { CAMERA_HOME } from '../modules/stage/camera.ts';
 import type {
@@ -87,7 +87,7 @@ const USUAL_FACE_HEIGHT = 0.6;
 const FACE_ABOVE_CENTER = 0.16;
 
 export interface ExecutorDependencies {
-    db: DramaturgeDB;
+    content: GameContent;
     renderer: EngineRenderer;
     audio: EngineAudio;
 }
@@ -104,14 +104,14 @@ type Started = { finished: Promise<unknown> } | void;
  * los personajes en memoria y el historial de diálogos (backlog).
  *
  * @example
- * const executor = new InstructionExecutor({ db, renderer, audio }, engineHooks);
+ * const executor = new InstructionExecutor({ content, renderer, audio }, engineHooks);
  * await executor.dispatch(instruction);
  */
 export class InstructionExecutor {
 
     // ── Dependencias externas ──────────────────────────────────────────────
 
-    readonly #db: DramaturgeDB;
+    readonly #content: GameContent;
     readonly #renderer: EngineRenderer;
     readonly #audio: EngineAudio;
     readonly #hooks: EngineHooks;
@@ -128,8 +128,8 @@ export class InstructionExecutor {
 
     #backlog: BacklogEntry[] = [];
 
-    constructor({ db, renderer, audio }: ExecutorDependencies, hooks: EngineHooks) {
-        this.#db       = db;
+    constructor({ content, renderer, audio }: ExecutorDependencies, hooks: EngineHooks) {
+        this.#content  = content;
         this.#renderer = renderer;
         this.#audio    = audio;
         this.#hooks    = hooks;
@@ -425,21 +425,21 @@ export class InstructionExecutor {
     // ─────────────────────────────────────────────────────────────────────────
 
     /**
-     * Devuelve el personaje, cargándolo de la DB si todavía no está en memoria.
+     * Devuelve el personaje, cargándolo si todavía no está en memoria.
      *
      * Los personajes cargados con `pawn` no se guardan en el save: al cargar
      * una partida solo se restauran los que estaban en pantalla. Por eso
      * `show` y los diálogos cargan bajo demanda a cualquier otro personaje.
      *
-     * @returns null si no existe en la DB
+     * @returns null si no existe
      */
     async #getOrLoadCharacter(characterId: string): Promise<Character | null> {
         const loaded = this.#loadedCharacters.get(characterId);
         if (loaded) return loaded;
 
-        const characterData = await this.#db.characters.get(characterId);
+        const characterData = await this.#content.characters.get(characterId);
         if (!characterData) {
-            console.error(`[Executor] Personaje "${characterId}" no encontrado en DB.`);
+            console.error(`[Executor] Personaje "${characterId}" no encontrado en public/characters.json.`);
             return null;
         }
         const character = new Character(characterData);
@@ -474,10 +474,20 @@ export class InstructionExecutor {
             void this.#renderer.updateSprite(instruction.actor, onStage.path, this.#ms(undefined));
         }
 
-        if (instruction.vo && character) {
-            this.#audio.playVoice(`${character.voicePrefix}${instruction.vo}.mp3`);
+        // Al saltar texto leído, las voces solo estorban.
+        if (instruction.vo && character && !this.#hooks.getSkipMode()) {
+            const { ended } = await this.#audio.playVoice(`${character.voicePrefix}${instruction.vo}`);
+            if (epoch !== this.#epoch) return 'wait';
+            this.#hooks.onVoice(ended);
         }
         return this.#typeLine('dialogue', character ? character.name : instruction.actor, instruction.text);
+    }
+
+    /** Descarga la voz del próximo diálogo mientras se lee el actual. */
+    async preloadVoice({ actor, vo }: InstructionOf<'DIALOGUE'>): Promise<void> {
+        const epoch = this.#epoch;
+        const character = await this.#getOrLoadCharacter(actor);
+        if (character && epoch === this.#epoch) this.#audio.preloadVoice(`${character.voicePrefix}${vo}`);
     }
 
     /** Escribe una línea y queda a la espera del jugador. */
@@ -548,11 +558,11 @@ export class InstructionExecutor {
     }
 
     async #unlockGalleryCg(instruction: InstructionOf<'UNLOCK'>): Promise<void> {
-        const alreadyUnlocked = await this.#db.gallery?.get(instruction.cgId);
+        const alreadyUnlocked = await this.#content.gallery?.get(instruction.cgId);
         if (alreadyUnlocked) return;
 
         const cgPath = `${DEPLOYMENT_BASE_URL}assets/cg/${instruction.cgId}`;
-        await this.#db.gallery?.put({
+        await this.#content.gallery?.put({
             id:         instruction.cgId,
             title:      instruction.title ?? instruction.cgId,
             path:       cgPath,

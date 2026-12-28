@@ -7,6 +7,7 @@ import { SLOT_X } from '../../src/core/stagePosition.ts';
 import { icon } from '../../src/ui/icons.ts';
 import { sceneLabel } from '../../src/ui/sceneLabel.ts';
 import type { Project } from '../project.ts';
+import { toName } from '../shared/drop.ts';
 import { escapeHtml } from '../shared/shell.js';
 import { groupIcon } from './toolbar.ts';
 
@@ -15,6 +16,8 @@ type Option = { value: string; label: string };
 interface Callbacks {
     onChange: (statement: Statement, values: Values) => void;
     onRemove: (statement: Statement) => void;
+    /** Estado y botones de la voz de un diálogo. */
+    voiceControls: (statement: Statement) => HTMLElement | null;
 }
 
 const CUSTOM = '*';
@@ -23,11 +26,7 @@ const PLACES: Option[] = [
 ];
 const isFraction = (value: string | undefined) => Boolean(value) && !Number.isNaN(Number(value));
 
-/** `Llave Maestra` → `llave_maestra`: nombres que Koedan acepta. */
-const toName = (value: string, allowed = /[^\w]/g) =>
-    value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().replace(/\s+/g, '_').replace(allowed, '');
-
-export function createInspector(container: HTMLElement, { onChange, onRemove }: Callbacks) {
+export function createInspector(container: HTMLElement, { onChange, onRemove, voiceControls }: Callbacks) {
     let project: Project;
     let current: Statement | null = null;
     let shape = '';
@@ -72,6 +71,8 @@ export function createInspector(container: HTMLElement, { onChange, onRemove }: 
                 return `<input type="number" value="${escapeHtml(value)}" min="${field.min ?? ''}" max="${field.max ?? ''}" step="${field.step ?? 'any'}" ${placeholder} ${attributes}>`;
             case 'text':
                 return `<textarea rows="2" ${attributes}>${escapeHtml(value)}</textarea>`;
+            case 'voice':
+                return `<input type="text" value="${escapeHtml(value)}" ${placeholder} spellcheck="false" autocomplete="off" ${attributes}><div class="voice" data-voice></div>`;
             case 'name':
             case 'line':
                 return `<input type="text" value="${escapeHtml(value)}" ${placeholder} spellcheck="${field.kind === 'line'}" autocomplete="off" ${attributes}>`;
@@ -134,8 +135,15 @@ export function createInspector(container: HTMLElement, { onChange, onRemove }: 
                     </div>`).join('')}
                 ${command.id === 'puzzle' ? puzzleLinks(values.puzzleId) : ''}
             </div>`;
+        showVoice();
         container.querySelector('[data-remove]')!.addEventListener('click', () => current && onRemove(current));
         if (focused) container.querySelector<HTMLElement>(`[data-key="${focused}"]`)?.focus();
+    }
+
+    /** Solo la parte de la voz: no toca los campos que se están rellenando. */
+    function showVoice(): void {
+        const voice = current && voiceControls(current);
+        container.querySelector('[data-voice]')?.replaceChildren(...(voice ? [voice] : []));
     }
 
     /** Lee un control. Undefined: aún no es un valor válido y no se aplica. */
@@ -150,7 +158,7 @@ export function createInspector(container: HTMLElement, { onChange, onRemove }: 
             const inRange = Number.isFinite(number) && number >= (field.min ?? (field.kind === 'duration' ? 0 : -Infinity)) && number <= (field.max ?? Infinity);
             return inRange ? `${number}${field.kind === 'duration' ? 's' : ''}` : undefined;
         }
-        if (field.kind === 'name') return toName(value, field.key === 'value' ? /[^\w.-]/g : undefined) || undefined;
+        if (field.kind === 'name' || field.kind === 'voice') return toName(value, field.key === 'value' ? /[^\w.-]/g : undefined) || undefined;
         return element.value.replace(/\s*\n\s*/g, ' ');
     }
 
@@ -169,12 +177,14 @@ export function createInspector(container: HTMLElement, { onChange, onRemove }: 
             if ('pose' in values && !poses.includes(values.pose!)) values.pose = poses[0] ?? values.pose;
         }
         onChange(current, values);
+        if (field.kind === 'voice') showVoice();
     });
     // Al salir del campo se muestra lo que quedó escrito en el guion.
     container.addEventListener('change', () => show(current, true));
 
     return {
         show,
+        showVoice,
         setProject(next: Project) { project = next; show(current, true); },
     };
 }

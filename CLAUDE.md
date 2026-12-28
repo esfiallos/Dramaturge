@@ -1,6 +1,6 @@
 # Dramaturge
 
-Motor propio de novela visual (misterio, aventura, mundo fantástico). **Dramaturge es solo el motor**: la historia de Valeria y Miki es contenido de prueba y la novela real se hará con él. No meter en `src/core`, `src/modules` ni `src/ui` nada propio de una historia; eso va en `src/novel.ts`, `public/` y `seed.js`. TypeScript/JS sin frameworks, Vite, PixiJS, Dexie, Howler. Textos de UI, docs y commits en español.
+Motor propio de novela visual (misterio, aventura, mundo fantástico). **Dramaturge es solo el motor**: la historia de Valeria y Miki es contenido de prueba y la novela real se hará con él. No meter en `src/core`, `src/modules` ni `src/ui` nada propio de una historia; eso va en `src/novel.ts`, `public/`. TypeScript/JS sin frameworks, Vite, PixiJS, Dexie, Howler. Textos de UI, docs y commits en español.
 
 ## Comandos
 
@@ -15,6 +15,8 @@ Motor propio de novela visual (misterio, aventura, mundo fantástico). **Dramatu
 | Título, primera escena y personaje de los acertijos | `src/novel.ts` |
 | Acertijos: contenido / tipos, cifrados y revisión / ciclo / pantallas | `public/puzzles/<ID>.json` / `src/modules/puzzle/` / `PuzzleSystem.ts` / `src/ui/PuzzleFlow.ts`, `screens/puzzle`, `screens/verdict` |
 | Editor de acertijos (`/dev/puzzles.html`) | `dev/puzzles.ts`, `dev/puzzles/` (fichas a partir de `catalog.ts`) |
+| Personajes: datos / panel y sus reglas (`/dev/characters.html`) | `public/characters.json` / `dev/characters.ts`, `dev/characters/rules.ts` |
+| Doblaje: reglas / panel, ficha y grabadora | `dev/voices/lines.ts` / `dubbing.ts`, `recorder.ts` |
 | Logo del motor | `src/ui/styles/art/logo.svg`, `public/assets/icons/` |
 | Flujo entre pantallas, teclado, guardar/cargar | `src/ui/App.ts` |
 | Colores, fuentes / marcos y botones | `src/ui/styles/tokens.css` / `components.css` |
@@ -34,7 +36,9 @@ Motor propio de novela visual (misterio, aventura, mundo fantástico). **Dramatu
 4. **Instrucción nueva:** `Instruction.ts` → `Grammar.ts` → `Parser.ts` → `InstructionExecutor.ts` → `src/core/lang/format.ts` y `commands.ts` → `docs/KOEDAN.md`.
 5. **Dexie:** nunca editar una `version(N)` publicada; añadir `version(N+1)`.
 6. **Animaciones de la escena:** siempre con `Director` (Pixi y DOM); el texto, con `Typewriter`. Sin transiciones CSS, `element.animate()` ni `setTimeout`: un clic no podría completarlas.
-7. Módulos nuevos en `.ts`. Sin dependencias nuevas ni cambios de sintaxis Koedan sin confirmarlo antes.
+7. **La voz pertenece a su bloque:** la corta `Engine` al avanzar. `playVoice` recibe el nombre sin extensión.
+8. **Páginas de `dev/`:** su CSS va con `<link>` en el HTML, no con `import`; si no, se ven un instante sin estilos.
+9. Módulos nuevos en `.ts`. Sin dependencias nuevas ni cambios de sintaxis Koedan sin confirmarlo antes.
 
 ## Para gastar menos tokens
 

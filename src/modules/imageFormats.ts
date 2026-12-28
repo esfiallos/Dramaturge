@@ -14,10 +14,11 @@ export const IMAGE_FORMATS = ['webp', 'png', 'jpg', 'jpeg'] as const;
  * Envuelve una función de carga para que recuerde el formato real de cada imagen.
  *
  * @param load - Carga una URL completa; debe rechazar si no existe.
+ * @param formats - Extensiones que se prueban, en orden.
  * @returns Una función que recibe la ruta con o sin extensión y devuelve
  *          lo cargado, o null si no existe en ningún formato.
  */
-export function createFormatResolver<T>(load: (url: string) => Promise<T>) {
+export function createFormatResolver<T>(load: (url: string) => Promise<T>, formats: readonly string[] = IMAGE_FORMATS) {
     /** ruta sin extensión → URL que funcionó (o null si ninguna existe) */
     const resolvedUrls = new Map<string, string | null>();
     /** Cargas en curso, para que dos peticiones simultáneas no prueben dos veces. */
@@ -39,7 +40,7 @@ export function createFormatResolver<T>(load: (url: string) => Promise<T>) {
     }
 
     return async function loadImage(path: string): Promise<T | null> {
-        const existingFormat = IMAGE_FORMATS.find(format => path.toLowerCase().endsWith(`.${format}`));
+        const existingFormat = formats.find(format => path.toLowerCase().endsWith(`.${format}`));
         const base = existingFormat ? path.slice(0, -(existingFormat.length + 1)) : path;
 
         if (resolvedUrls.has(base)) {
@@ -51,8 +52,8 @@ export function createFormatResolver<T>(load: (url: string) => Promise<T>) {
         if (inFlight) return inFlight;
 
         const order = existingFormat
-            ? [existingFormat, ...IMAGE_FORMATS.filter(format => format !== existingFormat)]
-            : IMAGE_FORMATS;
+            ? [existingFormat, ...formats.filter(format => format !== existingFormat)]
+            : formats;
 
         const promise = probe(base, order).finally(() => pending.delete(base));
         pending.set(base, promise);

@@ -27,7 +27,7 @@ const save = (path, body, headers) =>
 
 it('lista el contenido del proyecto', async () => {
     expect(await (await fetch(`${base}/content`)).json())
-        .toEqual({ scenes: ['cap01/a'], backgrounds: ['forest'], music: [], sounds: [], images: ['bg/forest.jpg'], puzzles: [] });
+        .toEqual({ scenes: ['cap01/a'], backgrounds: ['forest'], music: [], sounds: [], images: ['bg/forest.jpg'], puzzles: [], sprites: [], voices: [], voiceUses: [] });
 });
 
 it('guarda conservando los saltos de línea del archivo', async () => {
@@ -97,4 +97,54 @@ it('solo sube imágenes de verdad, y no pisa las que hay', async () => {
     expect((await upload('falsa.png', '<script>')).status).toBe(400);
     expect((await upload('mapa.jpg', png)).status).toBe(400);
     for (const name of ['../a.png', 'a.svg', 'a.html', 'a b.png', 'a.png.exe']) expect((await upload(name, png)).status).toBe(400);
+});
+
+const at = (kind, path, options) => fetch(`${base}/${kind}?path=${encodeURIComponent(path)}`, options);
+const content = async () => (await fetch(`${base}/content`)).json();
+
+it('guarda los personajes en characters.json y rechaza listas rotas', async () => {
+    const put = (list, version) => fetch(`${base}/characters`, { method: 'PUT', body: JSON.stringify({ text: JSON.stringify(list), version }) });
+    expect(await (await fetch(`${base}/characters`)).json()).toEqual({ text: '[]', version: null });
+    const ana = { id: 'ana', name: 'Ana', poses: [] };
+    expect((await put([ana], null)).status).toBe(200);
+    expect(JSON.parse(await readFile(join(folder, 'characters.json'), 'utf8'))).toEqual([ana]);
+    expect((await put([], null)).status).toBe(409);
+    const { version } = await (await fetch(`${base}/characters`)).json();
+    for (const bad of [{}, [{ id: 'a b', poses: [] }], [{ id: 'a' }], [ana, ana]]) expect((await put(bad, version)).status).toBe(400);
+});
+
+it('dice dónde se usa un personaje, sin contar notas ni textos', async () => {
+    await writeFile(join(folder, 'scripts/cap01/eva.dan'), '# eva sale\npawn eva\neva:seria "Hola."\nshow eva:feliz at left');
+    await writeFile(join(folder, 'scripts/cap01/no.dan'), '# eva\nnarrate "eva:triste se fue"\npawn evaristo');
+    await writeFile(join(folder, 'puzzles/H01.json'), '{"title":"x","host":{"character":"eva"}}');
+    expect(await (await at('character-uses', 'eva')).json())
+        .toEqual({ scenes: [{ scene: 'cap01/eva', poses: ['seria', 'feliz'] }], puzzles: ['H01'] });
+});
+
+it('sube sprites a la carpeta del personaje sin repetir nombre en otro formato', async () => {
+    const png = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0]);
+    expect((await at('sprite', 'ana/feliz.png', { method: 'PUT', body: png })).status).toBe(200);
+    expect((await content()).sprites).toEqual(['ana/feliz']);
+    expect((await at('sprite', 'ana/feliz.webp', { method: 'PUT', body: png })).status).toBe(409);
+    for (const name of ['../a.png', 'a.png', 'a/b/c.png', 'ana/../../x.png']) expect((await at('sprite', name, { method: 'PUT', body: png })).status).toBe(400);
+});
+
+it('guarda, sustituye y borra voces, y sabe qué líneas las usan', async () => {
+    const put = (name, body, headers) => at('voice', name, { method: 'PUT', body, headers });
+    const mp3 = Buffer.from('ID3 toma uno'), webm = Buffer.from([0x1a, 0x45, 0xdf, 0xa3, 1]);
+    expect((await put('ANA_001.mp3', mp3)).status).toBe(200);
+    expect((await put('ANA_001.webm', webm)).status).toBe(409);
+    expect((await put('ANA_001.webm', mp3, { 'X-Replace': '1' })).status).toBe(400); // la buena sigue ahí
+    expect((await content()).voices).toEqual(['ANA_001.mp3']);
+    expect((await put('ANA_001.webm', webm, { 'X-Replace': '1' })).status).toBe(200);
+    await writeFile(join(folder, 'scripts/cap01/voz.dan'), '# ana:x "no" [009]\nana:seria "Dos\nlíneas \\"así\\"." [001]\nana:seria "Sin voz."');
+    const { voices, voiceUses } = await content();
+    expect(voices).toEqual(['ANA_001.webm']);
+    expect(voiceUses).toEqual([{ scene: 'cap01/voz', actor: 'ana', vo: '001' }]);
+    for (const name of ['../x.mp3', 'a b.mp3', 'a.exe', '']) {
+        expect((await put(name, mp3)).status).toBe(400);
+        expect((await at('voice', name, { method: 'DELETE' })).status).toBe(400);
+    }
+    expect((await at('voice', 'ANA_001.webm', { method: 'DELETE' })).status).toBe(200);
+    expect((await at('voice', 'ANA_001.webm', { method: 'DELETE' })).status).toBe(404);
 });

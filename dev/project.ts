@@ -1,14 +1,20 @@
 // dev/project.ts — lo que hay en el proyecto: personajes, acertijos, escenas y recursos.
 
-import { db } from '../src/core/database/db.ts';
-import { seedProductionDB } from '../src/core/database/seed.js';
 import type { ProjectContent } from '../src/core/lang/content.ts';
+import type { CharacterData } from '../src/core/models/Character.ts';
 
 const API = '/__taller';
 
 export interface Project extends ProjectContent {
     /** Prefijo de los archivos de voz de cada personaje. */
     voicePrefixes: Record<string, string>;
+    characters: CharacterData[];
+    /** Archivos de voz, con extensión. */
+    voices: string[];
+    /** Qué voz nombra cada diálogo de las escenas guardadas. */
+    voiceUses: { scene: string; actor: string; vo: string }[];
+    /** Imágenes de personaje, sin extensión: `valeria/feliz`. */
+    sprites: string[];
     /** Imágenes que puede usar un acertijo, desde `public/assets/`. */
     images: string[];
 }
@@ -27,11 +33,13 @@ async function request<T>(path: string, options?: RequestInit): Promise<T> {
 }
 
 export async function loadProject(): Promise<Project> {
-    const files = request<Omit<Project, 'actors' | 'voicePrefixes'>>('/content');
-    await seedProductionDB(db);
-    const characters = await db.characters.toArray();
+    const [files, { characters }] = await Promise.all([
+        request<Omit<Project, 'actors' | 'voicePrefixes' | 'characters'>>('/content'),
+        openCharacters(),
+    ]);
     return {
-        ...await files,
+        ...files,
+        characters,
         actors: characters.map(({ id, name, poses }) => ({
             id, name, poses: (poses ?? []).filter((pose) => pose?.alias && pose.file).map(({ alias }) => alias),
         })),
@@ -57,6 +65,26 @@ export const savePuzzle = (id: string, text: string, version: string | null) =>
 export const deletePuzzle = (id: string, version: string) => request(at('puzzle', id), json('DELETE', { version }));
 /** Escenas que usan el acertijo. */
 export const puzzleUses = async (id: string) => (await request<{ scenes: string[] }>(at('puzzle-uses', id))).scenes;
+
+export interface CharacterFile { characters: CharacterData[]; version: string | null }
+
+/** `public/characters.json`. */
+export async function openCharacters(): Promise<CharacterFile> {
+    const { text, version } = await request<{ text: string; version: string | null }>('/characters');
+    return { characters: JSON.parse(text), version };
+}
+export const saveCharacters = (characters: CharacterData[], version: string | null) =>
+    request<{ version: string }>('/characters', json('PUT', { text: `${JSON.stringify(characters, null, 4)}\n`, version }));
+/** Dónde se nombra a un personaje. */
+export const characterUses = (id: string) =>
+    request<{ scenes: { scene: string; poses: string[] }[]; puzzles: string[] }>(at('character-uses', id));
+/** Sube una imagen a `public/assets/sprites/<carpeta>/`. */
+export const uploadSprite = (path: string, file: Blob) => request(at('sprite', path), { method: 'PUT', body: file });
+
+/** Guarda una grabación en `public/assets/audio/voice/`. */
+export const uploadVoice = (name: string, file: Blob, replace = false) =>
+    request(at('voice', name), { method: 'PUT', body: file, headers: replace ? { 'X-Replace': '1' } : {} });
+export const deleteVoice = (name: string) => request(at('voice', name), { method: 'DELETE' });
 
 /** Sube una imagen a `public/assets/puzzles/` y devuelve su ruta desde `public/assets/`. */
 export const uploadImage = async (name: string, file: File) =>

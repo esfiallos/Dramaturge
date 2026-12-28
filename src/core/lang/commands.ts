@@ -14,7 +14,7 @@ export type Group = 'text' | 'actor' | 'scene' | 'camera' | 'audio' | 'puzzle' |
 /** De dónde salen los valores posibles de un campo. */
 export type FieldKind =
     | 'actor' | 'pose' | 'background' | 'music' | 'sound' | 'puzzle' | 'scene'
-    | 'position' | 'target' | 'choice' | 'toggle' | 'duration' | 'number' | 'line' | 'text' | 'name';
+    | 'position' | 'target' | 'choice' | 'toggle' | 'duration' | 'number' | 'line' | 'text' | 'name' | 'voice';
 
 export interface Field {
     key: string;
@@ -122,7 +122,7 @@ export const COMMANDS: Command[] = [
         id: 'dialogue', type: 'DIALOGUE', group: 'text', label: 'Diálogo', help: 'Un personaje habla.',
         fields: [
             { ...ACTOR, label: 'Quién habla' }, POSE,
-            { key: 'vo', label: 'Voz', kind: 'name', optional: true, help: 'Número de la grabación: 001 busca VAL_001.mp3.' },
+            { key: 'vo', label: 'Voz', kind: 'voice', optional: true, placeholder: 'sin voz' },
         ],
         initial: { actor: '', pose: '', text: '' },
         summary: (v, names) => names.actor(v.actor!),

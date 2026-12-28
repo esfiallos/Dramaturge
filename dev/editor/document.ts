@@ -11,11 +11,12 @@ import {
     Decoration, drawSelection, EditorView, highlightActiveLine, keymap, lineNumbers, WidgetType, type DecorationSet,
 } from '@codemirror/view';
 import { commandFor, type Command, type Names } from '../../src/core/lang/commands.ts';
-import type { ProjectContent } from '../../src/core/lang/content.ts';
 import { INDENT, valuesOf } from '../../src/core/lang/format.ts';
 import type { Diagnostic, Statement } from '../../src/core/parser/Parser.ts';
 import { icon } from '../../src/ui/icons.ts';
 import { sceneLabel } from '../../src/ui/sceneLabel.ts';
+import type { Project } from '../project.ts';
+import { takeFor } from '../voices/lines.ts';
 import * as editing from './editing.ts';
 import { groupIcon, OFFERED } from './toolbar.ts';
 
@@ -31,17 +32,19 @@ interface Options {
 
 /** Cambio ya preparado por `editing.ts`: no se vuelve a adaptar. */
 const prepared = Annotation.define<boolean>();
-const setNames    = StateEffect.define<Names>();
+/** Nombres para mostrar, y si la voz de una línea está grabada. */
+type Labels = Names & { recorded: (actor: string, vo: string) => boolean };
+const setNames    = StateEffect.define<Labels>();
 const setProblems = StateEffect.define<Diagnostic[]>();
 
-const rawNames: Names = { actor: (id) => id, puzzle: (id) => id, scene: (id) => id };
+const rawNames: Labels = { recorded: () => false, actor: (id) => id, puzzle: (id) => id, scene: (id) => id };
 
 const statementsField = StateField.define<Statement[]>({
     create: (state) => editing.outline(state.doc.toString()),
     update: (value, tr) => (tr.docChanged ? editing.outline(tr.newDoc.toString()) : value),
 });
 
-const namesField = StateField.define<Names>({
+const namesField = StateField.define<Labels>({
     create: () => rawNames,
     update: (value, tr) => tr.effects.find((effect) => effect.is(setNames))?.value ?? value,
 });
@@ -115,7 +118,10 @@ function draw(state: EditorState): Drawing {
             const speech = instruction.type === 'DIALOGUE';
             const kind = speech ? 'cm-dialogue' : 'cm-narration';
             line(statement.line, depth, `${kind}${state}`, instruction.type === 'DIALOGUE'
-                ? { 'data-speaker': names.actor(instruction.actor), 'data-pose': instruction.pose } : {});
+                ? {
+                    'data-speaker': names.actor(instruction.actor), 'data-pose': instruction.pose,
+                    'data-voice': !instruction.vo ? '' : `  ·  ${names.recorded(instruction.actor, instruction.vo) ? '♪' : 'falta grabar'} ${instruction.vo}`,
+                } : {});
             for (let i = statement.line + 1; i <= statement.endLine; i++) line(i, depth, `${kind} cm-continued`);
             hide(start, fields.text.from);
             hide(fields.text.to, to);
@@ -341,7 +347,8 @@ export type ScriptEditor = ReturnType<typeof createScriptEditor>;
 
 export function createScriptEditor({ parent, text, mode, onChange, onSelect }: Options) {
     const modeSlot = new Compartment();
-    let content: ProjectContent = { actors: [], puzzles: [], scenes: [], backgrounds: [], music: [], sounds: [] };
+    let content: Pick<Project, 'actors' | 'puzzles' | 'scenes' | 'backgrounds' | 'music' | 'sounds'> =
+        { actors: [], puzzles: [], scenes: [], backgrounds: [], music: [], sounds: [] };
     let current = mode;
 
     const insert = (command: Command) => {
@@ -419,7 +426,7 @@ export function createScriptEditor({ parent, text, mode, onChange, onSelect }: O
             view.focus();
         },
         mode: () => current,
-        setProject(next: ProjectContent) {
+        setProject(next: Project) {
             content = next;
             const label = (list: { id: string }[], id: string, key: 'name' | 'title') =>
                 ((list.find((item) => item.id === id) as Record<string, string> | undefined)?.[key]) ?? id;
@@ -427,6 +434,7 @@ export function createScriptEditor({ parent, text, mode, onChange, onSelect }: O
                 actor:  (id) => label(next.actors, id, 'name'),
                 puzzle: (id) => label(next.puzzles, id, 'title'),
                 scene:  sceneLabel,
+                recorded: (actor, vo) => Boolean(takeFor(actor, vo, next)),
             };
             view.dispatch({ effects: setNames.of(names) });
         },

@@ -70,7 +70,7 @@ Node.js 20.19+ o 22.12+ (requisito de Vite 7). Sin otras dependencias de sistema
 | [`docs/ACERTIJOS.md`](docs/ACERTIJOS.md) | Crear acertijos en el editor y añadir tipos nuevos |
 | [`docs/KOEDAN.md`](docs/KOEDAN.md) | Referencia completa del lenguaje de scripting `.dan` |
 | [`docs/rfc/KOEDAN-2.0.md`](docs/rfc/KOEDAN-2.0.md) | Especificación aprobada de Koedan 2.0 (se implementa en E3/E4) |
-| [`docs/WORKFLOW.md`](docs/WORKFLOW.md) | Incorporación de assets, personajes, seed.js, PWA |
+| [`docs/WORKFLOW.md`](docs/WORKFLOW.md) | Incorporación de assets, personajes, voces, PWA |
 | [`docs/ARQUITECTURA.md`](docs/ARQUITECTURA.md) | Diagramas de módulos, flujo de ejecución, z-index, DB schema |
 | [`docs/PRD.md`](docs/PRD.md) | Requisitos del producto 1.0 — visión, alcance, decisiones, criterio de MVP |
 | [`docs/BACKLOG.md`](docs/BACKLOG.md) | Backlog priorizado (historias DRM-0xx) y plan de sprints |
@@ -104,7 +104,7 @@ Node.js 20.19+ o 22.12+ (requisito de Vite 7). Sin otras dependencias de sistema
 | `src/core/parser/Parser.ts` | `KParser` | Table-Driven · 3 pases: match, `parallel`, if/else/endif → COND_JUMP/JUMP · `outline()` para el editor |
 | `src/core/lang/` | — | Catálogo de comandos · formato canónico · avisos de contenido inexistente · «Probar desde aquí» |
 | `src/core/database/db.ts` | `db` | Schema Dexie v3 tipado (`CgEntry`…) · tablas: characters · saves · gallery |
-| `src/core/database/seed.js` | — | Bootstrap de DB vacía · corre una vez · generado desde `/dev/characters.html` |
+| `public/characters.json` | — | Personajes y sus poses · se edita en `/dev/characters.html` · lo lee `src/core/content.ts` |
 | `src/modules/Renderer.ts` | `Renderer` | Lo que se ve en la escena: cuadro de texto, fundidos, efectos · letterbox 16:9 |
 | `src/modules/stage/` | `Director` · `Stage` | Reproducción de animaciones · fondo, personajes y cámara (PixiJS v8) · tiempos por defecto |
 | `src/modules/Typewriter.ts` | `Typewriter` | Texto carácter a carácter con pausas en la puntuación |
@@ -119,7 +119,7 @@ Node.js 20.19+ o 22.12+ (requisito de Vite 7). Sin otras dependencias de sistema
 | Archivos | URL | Función |
 |---|---|---|
 | `editor.html` / `editor.ts`, `editor/` | `/dev/editor.html` | Editor de guiones: escritura visual o código · fichas · menú `/` · guarda en `public/scripts/` · revisión · vista previa · guion de voces (CSV) |
-| `characters.html` / `characters.js` | `/dev/characters.html` | Gestión de personajes con retratos · derivación auto de paths · exportar para `seed.js` |
+| `characters.html` / `characters.ts` | `/dev/characters.html` | Personajes: subir imágenes, elegir poses, revisión de errores y guardado en el proyecto |
 | `canvas.html` / `canvas.js` | `/dev/canvas.html` | Vista previa de una escena; la usa el editor y se puede abrir aparte |
 | `debug.html` / `debug.js` | `/dev/debug.html` | Consola de estado del engine en tiempo real |
 
@@ -174,7 +174,7 @@ Node.js 20.19+ o 22.12+ (requisito de Vite 7). Sin otras dependencias de sistema
 │   │   ├── models/Character.ts
 │   │   ├── parser/Instruction.ts · Grammar.ts · Parser.ts
 │   │   ├── lang/commands.ts · format.ts · content.ts · startAt.ts
-│   │   └── database/db.ts · seed.js
+│   │   └── database/db.ts · content.ts
 │   ├── modules/
 │   │   ├── Renderer.ts · Typewriter.ts · Audio.js · PuzzleSystem.ts
 │   │   └── stage/       ← Director · Stage · camera · effects · presets
@@ -252,12 +252,12 @@ Ver [`docs/WORKFLOW.md`](docs/WORKFLOW.md) para el proceso completo de incorpora
 
 | Tabla | PK | Notas |
 |---|---|---|
-| `characters` | `id` | Actores y poses — gestionado desde `/dev/characters.html` |
+| `characters` | `id` | Sin uso: los personajes son `public/characters.json` |
 | `puzzles` | `puzzleId` | Sin uso: los acertijos son archivos en `public/puzzles/` |
 | `saves` | `slotId` | 3 slots + autosave |
 | `gallery` | `id` | CGs desbloqueados — **meta-progreso, sobrevive a todo** |
 
-`seed.js` puebla la DB en instalación fresca. Se genera desde `/dev/characters.html` → **Exportar para seed.js**.  
+Los personajes no están en la DB: son `public/characters.json`, que guarda `/dev/characters.html`.  
 Ver [`docs/ARQUITECTURA.md`](docs/ARQUITECTURA.md) para el schema completo y reglas de migración.
 
 ---
@@ -271,6 +271,7 @@ Ver [`docs/ARQUITECTURA.md`](docs/ARQUITECTURA.md) para el schema completo y reg
 
 **Audio:**
 - 3 canales independientes: BGM · voces · efectos
+- La voz va con su bloque: empieza con el texto, se corta al avanzar, y el modo automático la espera
 - Ducking automático de BGM al 35% cuando habla una voz
 - Ducking de pausa al 20% al abrir el menú
 - Volúmenes persistentes en save
@@ -297,7 +298,7 @@ Ver [`docs/ARQUITECTURA.md`](docs/ARQUITECTURA.md) para el schema completo y reg
 | URL | Función |
 |---|---|
 | `/dev/editor.html` | Editor de scripts `.dan` con vista previa, revisión y guion de voces (CSV) |
-| `/dev/characters.html` | Gestión de personajes con retratos · derivación auto de paths · exportar para `seed.js` |
+| `/dev/characters.html` | Personajes: subir imágenes, elegir poses, revisión de errores y guardado en el proyecto |
 | `/dev/canvas.html` | Vista previa de una escena; la usa el editor y se puede abrir aparte |
 | `/dev/debug.html` | Consola de estado del engine en tiempo real |
 
