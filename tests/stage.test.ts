@@ -4,7 +4,10 @@ import { describe, expect, it } from 'vitest';
 import { ambientView, farCamera, MOTIONS } from '../src/modules/stage/ambient.ts';
 import { cameraView, CAMERA_HOME } from '../src/modules/stage/camera.ts';
 import { Director } from '../src/modules/stage/Director.ts';
-import { offstageLook } from '../src/modules/stage/effects.ts';
+import { offstageLook, paperFacing } from '../src/modules/stage/effects.ts';
+import { heartbeat, moodLook, sparkAt } from '../src/modules/stage/moods.ts';
+import { pageFold } from '../src/modules/stage/paper.ts';
+import { blotAt, splatLayout } from '../src/modules/stage/splats.ts';
 import { dissolveEdge, orbAt } from '../src/modules/stage/veils.ts';
 import { positionToX } from '../src/core/stagePosition.ts';
 
@@ -191,6 +194,14 @@ describe('Entradas y posiciones', () => {
         expect(offstageLook('slide', undefined, 0.8, 0.3, 0.8)!.dx).toBeGreaterThan(0);
     });
 
+    it('un recorte de papel entra de canto y acaba de frente; en espejo, igual', () => {
+        const { turn } = offstageLook('paper', undefined, 0.5, 0.3, 0.8)!;
+        for (const flip of [1, -1]) {
+            expect(paperFacing(flip, turn)).toBeCloseTo(0);
+            expect(paperFacing(flip, 0)).toBe(flip);
+        }
+    });
+
     it('un efecto desconocido es un corte', () => {
         expect(offstageLook('none', undefined, 0.5, 0.3, 0.8)).toBeNull();
     });
@@ -198,5 +209,69 @@ describe('Entradas y posiciones', () => {
     it('positionToX entiende sitios y fracciones', () => {
         expect(['left', 'center', 'right', '0.35', '7', 'nada'].map((p) => positionToX(p)))
             .toEqual([0.2, 0.5, 0.8, 0.35, 1, 0.5]);
+    });
+});
+
+describe('Pasar la página', () => {
+    it('empieza sin descubrir nada y termina con la hoja fuera de la pantalla', () => {
+        // El doblez va inclinado: en las esquinas se adelanta hasta medio alto de pantalla.
+        const corner = Math.tan(pageFold(0).tilt) * 0.5 * (9 / 16);
+        expect(pageFold(0).x - corner).toBeGreaterThan(1);
+        expect(pageFold(1).x + 0.16).toBeLessThan(0);
+        expect(pageFold(1).tilt).toBe(0);
+    });
+});
+
+describe('Manchas', () => {
+    const random = () => 0.5;
+    const KINDS = ['ink', 'blood', 'mud', 'rain', 'petals'] as const;
+
+    it('más cantidad, más salpicaduras', () => {
+        for (const kind of KINDS) {
+            expect(splatLayout(kind, 1, random).length).toBeGreaterThan(splatLayout(kind, 0, random).length);
+            expect(splatLayout(kind, 0, random).length).toBeGreaterThan(0);
+            expect(splatLayout(kind, 7, random)).toHaveLength(splatLayout(kind, 1, random).length);
+        }
+    });
+
+    it('llega, escurre y se va', () => {
+        const blot = { x: 0, y: 0, size: 50, angle: 0, delay: 200, drip: 100, slide: 10 };
+        expect(blotAt(blot, 100, 5000).scale).toBe(0);
+        const [early, late] = [blotAt(blot, 700, 5000), blotAt(blot, 3000, 5000)];
+        expect(early).toMatchObject({ scale: 1, alpha: 1 });
+        expect(late.drip).toBeGreaterThan(early.drip);
+        expect(blotAt(blot, 4900, 5000).alpha).toBeLessThan(0.1);
+        expect(blotAt(blot, 5000, 5000).alpha).toBe(0);
+    });
+});
+
+describe('Emociones', () => {
+    const none = { joy: 0, sadness: 0, anxiety: 0 };
+
+    it('en calma no cambia nada', () => {
+        expect(moodLook(none, 3.3)).toMatchObject({ saturate: 1, brightness: 1, contrast: 1, zoom: 1, pace: 1 });
+        for (const key of ['glow', 'gloom', 'pulse', 'x', 'y', 'split'] as const) expect(moodLook(none, 3.3)[key]).toBeCloseTo(0);
+    });
+
+    it('la felicidad aviva los colores; la tristeza los apaga y frena el fondo', () => {
+        expect(moodLook({ ...none, joy: 1 }, 1).saturate).toBeGreaterThan(1);
+        expect(moodLook({ ...none, sadness: 1 }, 1).saturate).toBeLessThan(0.5);
+        expect(moodLook({ ...none, sadness: 1 }, 1).pace).toBeLessThan(1);
+    });
+
+    it('la ansiedad tiembla sin enseñar el borde del fondo', () => {
+        for (let seconds = 0; seconds < 20; seconds += 0.05) {
+            const { x, y, zoom } = moodLook({ ...none, anxiety: 1 }, seconds);
+            expect(Math.max(Math.abs(x), Math.abs(y))).toBeLessThan(0.03);
+            expect(zoom).toBeGreaterThanOrEqual(1);
+            expect(heartbeat(seconds)).toBeLessThanOrEqual(1);
+        }
+    });
+
+    it('los destellos nacen y mueren apagados', () => {
+        for (let seconds = 0; seconds < 30; seconds += 0.1) {
+            const { y, alpha } = sparkAt(4, seconds);
+            if (y > 104 || y < 11) expect(alpha).toBeLessThan(0.1);
+        }
     });
 });

@@ -99,6 +99,14 @@ export interface FrameInstruction extends Base<'FRAME'> {
     time?: string;
 }
 
+export type Mood = 'joy' | 'sadness' | 'anxiety';
+
+/** `mood sadness 3s`: emoción que tiñe la escena, hasta `off`. */
+export interface MoodInstruction extends Base<'MOOD'> {
+    mood: Mood | 'off';
+    time?: string;
+}
+
 /** `card valeria`: presenta a un personaje y abre su ficha. `time`: cuánto se ve. */
 export interface CardInstruction extends Base<'CARD'>, Timing {
     actor: string;
@@ -199,6 +207,15 @@ export interface FxVignetteInstruction extends Base<'FX_VIGNETTE'> {
     state: 'on' | 'off';
 }
 
+export type SplatKind = 'ink' | 'blood' | 'mud' | 'rain' | 'petals';
+
+/** `fx splat ink 0.8 6s`: la pantalla se mancha un rato. `amount`: de 0 a 1. */
+export interface FxSplatInstruction extends Base<'FX_SPLAT'> {
+    kind: SplatKind;
+    amount?: string;
+    time?: string;
+}
+
 // ─── Estado del juego ─────────────────────────────────────────────────────────
 
 /** `set flag.key = value` — `value` llega como texto y GameState lo convierte. */
@@ -284,6 +301,8 @@ export type StageInstruction =
     | FxShakeInstruction
     | FxFlashInstruction
     | FxVignetteInstruction
+    | FxSplatInstruction
+    | MoodInstruction
     | FrameInstruction
     | CardInstruction
     | CardPlaceInstruction;

@@ -28,6 +28,8 @@ function createStage(saveManager: object | null = null) {
         fxFlash: vi.fn(() => animate('flash')),
         fxVignette: vi.fn(() => animate('vignette')),
         setFrame: vi.fn((style: string | null, _ms?: number) => animate(`frame ${style}`)),
+        setMood: vi.fn((mood: string | null, _ms?: number) => animate(`mood ${mood}`)),
+        fxSplat: vi.fn((kind: string, _amount?: number, _ms?: number) => animate(`splat ${kind}`)),
         showCard: vi.fn((content: { title: string }, _ms?: number) => animate(`card ${content.title}`)),
         showNotice: vi.fn((text: string) => { log.push(`aviso ${text}`); }),
         setBackgroundMotion: vi.fn((_motion: string | null, _instant?: boolean) => {}),
@@ -112,6 +114,28 @@ describe('Tarjetas, fichas y marcos', () => {
         expect(engine.state.toJSON().visualState).not.toHaveProperty('frame');
         await engine.resumeFromState(saved);
         expect(renderer.setFrame).toHaveBeenLastCalledWith('lace', 0);
+    });
+
+    it('la emoción no detiene la historia, se guarda y vuelve al cargar', async () => {
+        const { engine, renderer, log, start } = createStage();
+        await start('mood sadness 3s\nnarrate "Uno."\nmood off\nnarrate "Dos."');
+        expect(log).toEqual(['mood sadness', '“Uno.”']);
+        expect(renderer.setMood).toHaveBeenLastCalledWith('sadness', 3000);
+        const saved = GameState.fromJSON(engine.state.toJSON());
+        await engine.next();
+        await flush();
+        expect(renderer.setMood).toHaveBeenLastCalledWith(null, undefined);
+        expect(engine.state.toJSON().visualState).not.toHaveProperty('mood');
+        await engine.resumeFromState(saved);
+        expect(renderer.setMood).toHaveBeenLastCalledWith('sadness', 0);
+    });
+
+    it('una mancha no detiene la historia ni retira el cuadro', async () => {
+        const { renderer, log, start } = createStage();
+        await start('fx splat ink\nfx splat blood 0.8 2s\nnarrate "Uno."');
+        expect(log).toEqual(['splat ink', 'splat blood', '“Uno.”']);
+        expect(renderer.fxSplat.mock.calls).toEqual([['ink', undefined, undefined], ['blood', 0.8, 2000]]);
+        expect(renderer.hideTextBox).not.toHaveBeenCalled();
     });
 
     it('un lugar que no existe no detiene la historia', async () => {

@@ -122,7 +122,7 @@ App.start()
 | `show`, `hide`, `move`, `bg.set`, `camera`, `fx shake`, `fx flash`, `card` | El final de su animación, salvo con `nowait` |
 | `PARALLEL` | El final de todas las que contiene |
 | `WAIT` | Su duración (se omite en skip) |
-| Las demás (también `bg.motion`, `frame`, `reveal` y `fx vignette`) | Nada |
+| Las demás (también `bg.motion`, `frame`, `mood`, `reveal`, `fx splat` y `fx vignette`) | Nada |
 
 `#isAdvancing` es true mientras se ejecutan instrucciones: un clic entonces completa
 las animaciones en marcha en vez de avanzar dos veces.
@@ -351,8 +351,10 @@ Dentro de la pantalla de juego. Las demás pantallas no compiten por z-index:
 | z-index | Elemento | Descripción |
 |---|---|---|
 | 5 | PixiJS canvas | Fondo y sprites |
+| 14 | `#scene-mood` | Luz, destellos y bordes de una emoción |
 | 15 | `#fx-vignette-overlay` | Viñeta de bordes |
 | 16 | `.scene-frame` | Marcos |
+| 17 | `.splat` | Manchas |
 | 18 | `.scene-card` | Tarjetas de presentación |
 | 20 | `#fx-flash-overlay` | Destello de color |
 | 30 | `#click-zone` | Cuadro de texto + área de avance |

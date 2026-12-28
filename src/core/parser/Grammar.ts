@@ -85,6 +85,9 @@ export const KDN_GRAMMAR = {
     // frame lace  |  frame cinema 1s  |  frame off
     FRAME: new RegExp(String.raw`^frame\s+(?<style>cinema|ornate|lace|torn|off)\b(?:\s+(?<time>${TIME})\b)?`),
 
+    // mood joy  |  mood sadness 3s  |  mood off
+    MOOD: new RegExp(String.raw`^mood\s+(?<mood>joy|sadness|anxiety|off)(?:\s+(?<time>${TIME}))?$`),
+
     // ── Presentaciones y fichas ───────────────────────────────────────────────
     // card valeria  |  card valeria 4s nowait
     CARD: new RegExp(String.raw`^card\s+(?<actor>[a-zA-Z_]\w*)(?:\s+(?<time>${TIME})\b)?(?:\s+(?<nowait>nowait)\b)?`),
@@ -122,6 +125,9 @@ export const KDN_GRAMMAR = {
 
     // fx vignette on  |  fx vignette off
     FX_VIGNETTE: /^fx\s+vignette\s+(?<state>on|off)/,
+
+    // fx splat ink  |  fx splat petals 0.8  |  fx splat blood 0.3 6s
+    FX_SPLAT: new RegExp(String.raw`^fx\s+splat\s+(?<kind>ink|blood|mud|rain|petals)(?:\s+(?<amount>${NUM}))?(?:\s+(?<time>${TIME}))?$`),
 
     // ── Estado del juego ──────────────────────────────────────────────────────
     // set flag.cap01_completo = true

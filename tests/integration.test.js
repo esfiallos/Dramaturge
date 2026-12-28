@@ -66,6 +66,8 @@ function createMockRenderer() {
         fxShake:           vi.fn().mockResolvedValue(undefined),
         fxFlash:           vi.fn().mockResolvedValue(undefined),
         fxVignette:        vi.fn(),
+        fxSplat:           vi.fn(),
+        setMood:           vi.fn(),
         get isSkipLocked() { return false; },
     };
 }

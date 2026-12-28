@@ -8,13 +8,15 @@
 // Las posiciones se guardan en fracciones de la pantalla y se traducen a
 // píxeles al pintar: cambiar el tamaño de la ventana no rompe un movimiento.
 
-import { Container, Sprite, type Application, type Texture } from 'pixi.js';
+import { Container, Rectangle, Sprite, type Application, type Texture } from 'pixi.js';
 import { ambientView, farCamera, MOTION_FADE, MOTIONS, type Motion } from './ambient.ts';
 import { CAMERA_HOME, cameraView, type CameraState } from './camera.ts';
 import type { Director } from './Director.ts';
-import { nearestSide, offstageLook, ONSTAGE, type Side } from './effects.ts';
+import { nearestSide, offstageLook, ONSTAGE, paperFacing, paperLight, type OffstageLook, type Side } from './effects.ts';
 import { headroom } from './headroom.ts';
+import { pageTurn } from './paper.ts';
 import { TIMING, type Ease } from './presets.ts';
+import { SplitFilter } from './splitFilter.ts';
 import { orbs, sweep, type Veil } from './veils.ts';
 
 /** Alto de un personaje de tamaño 1, como fracción de la pantalla. */
@@ -41,7 +43,26 @@ export interface Entrance {
     ms?: number;
 }
 
-interface Actor {
+/** Lo que una emoción le hace a la imagen. */
+export interface Unrest {
+    /** Temblor y desdoblamiento, en fracciones del alto de la pantalla. */
+    x: number;
+    y: number;
+    split: number;
+    zoom: number;
+    /** Velocidad del fondo vivo: 1, la normal. */
+    pace: number;
+}
+
+export const CALM: Readonly<Unrest> = Object.freeze({ x: 0, y: 0, split: 0, zoom: 1, pace: 1 });
+
+/** Lo que se veía, sujeto delante de la escena nueva hasta pasar la página. */
+export interface HeldPage {
+    turn(ms: number): Promise<void>;
+    drop(): void;
+}
+
+interface Actor extends OffstageLook {
     view: Container;
     /** Las poses, dentro de `view`. */
     body: Container;
@@ -52,11 +73,6 @@ interface Actor {
     scale: number;
     /** 1 normal, -1 en espejo; pasa por 0 al girar. */
     flip: number;
-    dx: number;
-    dy: number;
-    fx: number;
-    alpha: number;
-    shade: number;
 }
 
 /** Gris como color de tinte: 1 = sin cambio, 0 = negro. */
@@ -78,6 +94,10 @@ export class Stage {
     readonly #camera: CameraState = { ...CAMERA_HOME };
     readonly #shake      = { x: 0, y: 0 };
     readonly #layer      = { shade: 1 };
+    readonly #split      = new SplitFilter();
+    #unrest: Readonly<Unrest> = CALM;
+    /** Cuánto se alargan las duraciones normales. */
+    drag = 1;
     /** Movimiento del fondo: cuál se quiere, cuánto hay de cada uno y desde cuándo. */
     readonly #ambient    = { motion: null as Motion | null, drift: 0, sway: 0, seconds: 0, stop: null as (() => void) | null };
 
@@ -116,13 +136,35 @@ export class Stage {
         sprite.scale.set(Math.max(width / sprite.texture.width, height / sprite.texture.height) * bleed);
     }
 
+    /**
+     * Fotografía la escena y la deja delante: lo que cambie detrás no se ve hasta pasar la página.
+     */
+    holdPage(): HeldPage {
+        const { width, height } = this.#app.screen;
+        const picture = this.#app.renderer.generateTexture({
+            target: this.#app.stage, frame: new Rectangle(0, 0, width, height),
+            resolution: this.#app.renderer.resolution, clearColor: 0x000000,
+        });
+        const page = pageTurn(this.#app.stage, picture, this.#app.screen);
+        const drop = () => { page.end(); this.#veils.delete(page); };
+        this.#veils.add(page);
+        page.step(0);
+        return {
+            drop,
+            turn: async (ms) => {
+                await this.#director.play(page, 'position', ms, 'ease-in-out', (t) => page.step(t));
+                drop();
+            },
+        };
+    }
+
     /** El fondo se mueve solo, hasta nuevo aviso. `null` lo detiene poco a poco. */
     setMotion(motion: Motion | null, instant = false): void {
         const ambient = this.#ambient;
         ambient.motion = motion;
         if (instant) for (const name of MOTIONS) ambient[name] = name === motion ? 1 : 0;
         ambient.stop ??= this.#director.loop((seconds) => {
-            ambient.seconds += seconds;
+            ambient.seconds += seconds * this.#unrest.pace;
             let moving = false;
             for (const name of MOTIONS) {
                 const change = seconds / MOTION_FADE * (name === ambient.motion ? 1 : -1);
@@ -166,7 +208,7 @@ export class Stage {
         if (present) {
             await Promise.all([
                 this.setPose(id, texture, path, entrance.ms === 0 ? 0 : TIMING.pose),
-                this.move(id, placement, entrance.ms ?? TIMING.move, 'ease-in-out'),
+                this.move(id, placement, entrance.ms ?? TIMING.move * this.drag, 'ease-in-out'),
             ]);
             return;
         }
@@ -201,7 +243,7 @@ export class Stage {
 
         const goal = offstageLook(effect, side, actor.x, this.#widthOf(actor), ACTOR_HEIGHT * actor.scale);
         if (!await this.#playVeil(actor, effect, side, ms, false) && goal) {
-            const ease = effect === 'slide' ? 'ease-in' : 'ease-in-out';
+            const ease = effect === 'slide' || effect === 'paper' ? 'ease-in' : 'ease-in-out';
             await this.#director.to(actor, 'entrance', { ...goal }, ms, ease, () => this.#applyActor(actor));
         }
         this.#director.release(actor);
@@ -210,7 +252,7 @@ export class Stage {
     }
 
     #usualTime(effect: string, usual: number): number {
-        return effect === 'orbs' || effect === 'sweep' ? TIMING[effect] : usual;
+        return (effect === 'orbs' || effect === 'sweep' || effect === 'paper' ? TIMING[effect] : usual) * this.drag;
     }
 
     /** Esferas o barrido. False si el efecto es otro. */
@@ -256,7 +298,7 @@ export class Stage {
         for (const old of olds) this.#discard(old);
     }
 
-    async move(id: string, goal: Partial<Placement>, ms: number = TIMING.move, ease: Ease = 'ease-in-out'): Promise<void> {
+    async move(id: string, goal: Partial<Placement>, ms: number = TIMING.move * this.drag, ease: Ease = 'ease-in-out'): Promise<void> {
         const actor = this.#actors.get(id);
         if (!actor) return;
         const apply = () => this.#applyActor(actor);
@@ -305,9 +347,10 @@ export class Stage {
         const { width, height } = this.#app.screen;
         const size = height * ACTOR_HEIGHT * actor.scale * actor.fx;
         actor.view.position.set((actor.x + actor.dx) * width, (1 + actor.dy) * height);
-        actor.view.scale.set(size * actor.flip, size);
+        const facing = paperFacing(actor.flip, actor.turn);
+        actor.view.scale.set(size * facing, size);
         actor.view.alpha = actor.alpha;
-        actor.view.tint  = gray(actor.shade);
+        actor.view.tint  = gray(actor.shade * paperLight(facing));
     }
 
     // ── Cámara ─────────────────────────────────────────────────────────────
@@ -334,13 +377,28 @@ export class Stage {
         });
     }
 
+    /** Temblor, latido y desdoblamiento de una emoción. Se suman a lo que haga la cámara. */
+    setUnrest(unrest: Readonly<Unrest>): void {
+        this.#unrest = unrest;
+        const { stage, screen } = this.#app;
+        if (unrest.split > 0) {
+            this.#split.amount = unrest.split * screen.height;
+            stage.filterArea = screen;
+            if (!stage.filters?.length) stage.filters = [this.#split];
+        } else if (stage.filters?.length) {
+            stage.filters = [];
+        }
+        this.#applyCamera();
+    }
+
     #applyCamera(): void {
         const { width, height } = this.#app.screen;
+        const { x, y, zoom } = this.#unrest;
         for (const [layer, camera] of [[this.#world, this.#camera], [this.#scenery, farCamera(this.#camera)]] as const) {
             const view = cameraView(camera, width, height);
             layer.pivot.set(view.pivotX, view.pivotY);
-            layer.position.set(width / 2 + this.#shake.x, height / 2 + this.#shake.y);
-            layer.scale.set(view.scale);
+            layer.position.set(width / 2 + this.#shake.x + x * height, height / 2 + this.#shake.y + y * height);
+            layer.scale.set(view.scale * zoom);
             layer.rotation = view.rotation;
         }
     }

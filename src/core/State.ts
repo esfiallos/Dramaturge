@@ -1,6 +1,6 @@
 // src/core/State.ts
 
-import type { FrameStyle } from './parser/Instruction.ts';
+import type { FrameStyle, Mood } from './parser/Instruction.ts';
 
 // ─── Tipos ────────────────────────────────────────────────────────────────────
 
@@ -65,6 +65,8 @@ export interface VisualState {
     motion?: 'drift' | 'sway';
     /** Marco alrededor de la escena. Ausente = ninguno. */
     frame?: FrameStyle;
+    /** Emoción que tiñe la escena. Ausente = calma. */
+    mood?: Mood;
 }
 
 /** Snapshot plano de una partida: lo que se serializa a Dexie o a JSON. */
@@ -213,6 +215,7 @@ export class GameState {
             ...(snapshot.visualState?.vignette && { vignette: true }),
             ...(snapshot.visualState?.motion && { motion: snapshot.visualState.motion }),
             ...(snapshot.visualState?.frame && { frame: snapshot.visualState.frame }),
+            ...(snapshot.visualState?.mood && { mood: snapshot.visualState.mood }),
         };
     }
 
@@ -303,6 +306,7 @@ export class GameState {
                 ...(this.visualState.vignette && { vignette: true }),
                 ...(this.visualState.motion && { motion: this.visualState.motion }),
                 ...(this.visualState.frame && { frame: this.visualState.frame }),
+                ...(this.visualState.mood && { mood: this.visualState.mood }),
             },
             savedAt:  this.savedAt,
             playTime: this.playTime,

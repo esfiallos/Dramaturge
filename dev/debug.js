@@ -12,7 +12,7 @@ const TYPE_LABELS = {
     CAMERA_ZOOM: 'Acercar cámara', CAMERA_PAN: 'Desplazar cámara', CAMERA_ROLL: 'Inclinar cámara', CAMERA_SHAKE: 'Temblor', CAMERA_RESET: 'Restaurar cámara', PARALLEL: 'A la vez',
     BG_CHANGE: 'Fondo', BG_MOTION: 'Fondo vivo', AUDIO: 'Audio', COND_JUMP: 'Condición', JUMP: 'Salto', PUZZLE: 'Puzzle', GOTO: 'Ir a escena',
     SET_FLAG: 'Flag', INVENTORY_ADD: 'Añadir objeto', INVENTORY_REMOVE: 'Quitar objeto', WAIT: 'Pausa', UNLOCK: 'Ilustración',
-    FX_SHAKE: 'Temblor', FX_FLASH: 'Destello', FX_VIGNETTE: 'Viñeta', FRAME: 'Marco', CARD: 'Presentar personaje', CARD_PLACE: 'Presentar lugar', REVEAL: 'Descubrir dato', UNKNOWN: 'No reconocida',
+    FX_SHAKE: 'Temblor', FX_FLASH: 'Destello', FX_VIGNETTE: 'Viñeta', FX_SPLAT: 'Mancha', MOOD: 'Emoción', FRAME: 'Marco', CARD: 'Presentar personaje', CARD_PLACE: 'Presentar lugar', REVEAL: 'Descubrir dato', UNKNOWN: 'No reconocida',
 };
 
 const condition = (c) => !c ? '?' : c.type === 'IF_INVENTORY' ? `tiene ${c.item}` : `flag.${c.key} ${c.op} ${c.value}`;
@@ -43,6 +43,8 @@ function describe(inst) {
         case 'FX_SHAKE':         return inst.duration;
         case 'FX_FLASH':         return `${inst.color} ${inst.duration ?? ''}`;
         case 'FRAME':            return inst.style;
+        case 'MOOD':             return inst.mood;
+        case 'FX_SPLAT':         return inst.kind;
         case 'CARD':             return inst.actor;
         case 'CARD_PLACE':       return inst.place;
         case 'REVEAL':           return `${inst.actor}.${inst.fact}`;

@@ -12,7 +12,7 @@
 // esperar al final espera `finished`; quien no (`nowait`), sigue.
 
 import { Application, Assets, type Texture } from 'pixi.js';
-import type { FrameStyle } from '../core/parser/Instruction.ts';
+import type { FrameStyle, Mood, SplatKind } from '../core/parser/Instruction.ts';
 import { parseDuration } from '../core/duration.ts';
 import { positionToX } from '../core/stagePosition.ts';
 import { createFormatResolver } from './imageFormats.ts';
@@ -21,7 +21,9 @@ import type { CameraState } from './stage/camera.ts';
 import { Card, cardMs, noticeOpacity, type CardContent } from './stage/cards.ts';
 import { Director } from './stage/Director.ts';
 import { SceneFrame } from './stage/frames.ts';
+import { MoodLayer } from './stage/moods.ts';
 import { NARRATION_SHADE, TIMING, type Ease } from './stage/presets.ts';
+import { Splat } from './stage/splats.ts';
 import { Stage, type Entrance, type Placement } from './stage/Stage.ts';
 import { TEXT_SPEEDS, Typewriter, type TextSpeed } from './Typewriter.ts';
 
@@ -77,6 +79,7 @@ export class Renderer {
 
     #director!: Director;
     #stage!: Stage;
+    #mood!: MoodLayer;
 
     /** Cambia al limpiar la escena: lo que estaba cargando ya no debe aparecer. */
     #epoch = 0;
@@ -96,6 +99,7 @@ export class Renderer {
 
         this.#director = new Director(this.app.ticker);
         this.#stage    = new Stage(this.app, this.#director);
+        this.#mood     = new MoodLayer(this.app.canvas, this.#stage, this.#director);
 
         this.#indicator.id = 'advance-indicator';
         this.#indicator.textContent = '▼';
@@ -103,7 +107,7 @@ export class Renderer {
         this.#vignette.element.id = 'fx-vignette-overlay';
         this.#flash.element.id    = 'fx-flash-overlay';
         this.#notices.id = 'scene-notices';
-        this.#viewport.append(this.#vignette.element, this.#flash.element, this.#notices);
+        this.#viewport.append(this.#mood.element, this.#vignette.element, this.#flash.element, this.#notices);
         for (const veil of [this.#textBox, this.#cover, this.#flash, this.#vignette]) veil.apply();
     }
 
@@ -127,6 +131,8 @@ export class Renderer {
         this.#epoch++;
         this.#director.cancelAll();
         this.#stage.clear();
+        this.#mood.clear();
+        this.#typewriter.drag = 1;
         this.#typewriter.clear();
         this.#nameEl.textContent = '';
         this.#instantText = false;
@@ -143,9 +149,20 @@ export class Renderer {
 
     /** @param target nombre sin extensión en `assets/bg/` */
     async changeBackground(target: string, effect = 'fade', time?: string | number): Promise<Playing> {
+        const turns = effect === 'page';
+        const ms = turns || effect === 'fade' || effect === 'dissolve'
+            ? parseDuration(time, (turns ? TIMING.page : TIMING.background) * this.#stage.drag) : 0;
+        // Antes de cargar: así la página se lleva también a quien salga a la vez.
+        const page = turns && ms > 0 && this.#cover.opacity === 0 ? this.#stage.holdPage() : null;
         const texture = await this.#load(`${import.meta.env.BASE_URL}assets/bg/${target}`, 'Fondo');
-        if (!texture) return STILL;
-        const ms = effect === 'fade' || effect === 'dissolve' ? parseDuration(time, TIMING.background) : 0;
+        if (!texture) {
+            page?.drop();
+            return STILL;
+        }
+        if (page) {
+            await this.#stage.setBackground(texture, 0);
+            return { finished: page.turn(ms) };
+        }
 
         // Con la pantalla cubierta, el fondo se coloca y es el telón quien lo descubre.
         if (this.#cover.opacity > 0) {
@@ -202,7 +219,7 @@ export class Renderer {
 
     // ── Cámara y efectos ───────────────────────────────────────────────────
 
-    async moveCamera(goal: Partial<CameraState>, ms: number = TIMING.camera, ease: Ease = 'ease-in-out'): Promise<Playing> {
+    async moveCamera(goal: Partial<CameraState>, ms: number = TIMING.camera * this.#stage.drag, ease: Ease = 'ease-in-out'): Promise<Playing> {
         return { finished: this.#stage.moveCamera(goal, ms, ease) };
     }
 
@@ -222,6 +239,26 @@ export class Renderer {
 
     async fxVignette(active: boolean, ms: number = TIMING.vignette): Promise<Playing> {
         return { finished: this.#fade(this.#vignette, active ? 1 : 0, ms, 'ease-in-out') };
+    }
+
+    /** Mancha la pantalla `ms` milisegundos sin detener la historia; un clic no la borra. 0 no la muestra. */
+    async fxSplat(kind: SplatKind, amount = 0.5, ms: number = TIMING.splat): Promise<Playing> {
+        if (ms === 0) return STILL;
+        const splat = new Splat(kind, amount, ms);
+        this.#mount(splat.element);
+        const stop = this.#director.loop((seconds) => {
+            if (splat.step(seconds)) return;
+            stop();
+            this.#unmount(splat.element);
+        });
+        return STILL;
+    }
+
+    /** Emoción que tiñe la escena hasta cambiarla; null vuelve a la calma. */
+    async setMood(mood: Mood | null, ms?: number): Promise<Playing> {
+        this.#mood.set(mood, ms);
+        this.#typewriter.drag = this.#stage.drag;
+        return STILL;
     }
 
     // ── Marcos, tarjetas y avisos ──────────────────────────────────────────

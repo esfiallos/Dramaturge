@@ -532,6 +532,7 @@ export class Dramaturge {
         if (visualState.camera) await this.renderer.moveCamera(visualState.camera, 0);
         if (visualState.motion) this.renderer.setBackgroundMotion(visualState.motion, true);
         if (visualState.frame) await this.renderer.setFrame(visualState.frame, 0);
+        if (visualState.mood) this.renderer.setMood(visualState.mood, 0);
         if (visualState.vignette) await this.renderer.fxVignette(true, 0);
 
         if (visualState.sprites) {

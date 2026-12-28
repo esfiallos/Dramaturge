@@ -14,7 +14,7 @@ export interface Veil {
 }
 
 /** Imagen dibujada una sola vez, al usarse. */
-function drawn(width: number, height: number, draw: (context: CanvasRenderingContext2D) => void): () => Texture {
+export function drawn(width: number, height: number, draw: (context: CanvasRenderingContext2D) => void): () => Texture {
     let texture: Texture | undefined;
     return () => {
         if (!texture) {

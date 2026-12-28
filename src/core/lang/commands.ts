@@ -70,6 +70,8 @@ const SLOTS  = { left: 'Izquierda', center: 'Centro', right: 'Derecha' } as cons
 const SIDES  = { left: 'izquierda', right: 'derecha', up: 'arriba', down: 'abajo' } as const;
 const COLORS = { black: 'negro', white: 'blanco' } as const;
 const FRAMES = { lace: 'Encaje', ornate: 'Ornamentado', torn: 'Papel rasgado', cinema: 'Bandas de cine' } as const;
+const MOODS  = { joy: 'Felicidad', sadness: 'Tristeza', anxiety: 'Ansiedad' } as const;
+const SPLATS = { ink: 'Tinta', blood: 'Sangre', mud: 'Barro', rain: 'Lluvia', petals: 'Pétalos' } as const;
 const OPERATORS = { '==': 'es igual a', '!=': 'no es', '>': 'es mayor que', '<': 'es menor que', '>=': 'es al menos', '<=': 'es como mucho' } as const;
 
 const ACTOR: Field = { key: 'actor', label: 'Personaje', kind: 'actor' };
@@ -94,7 +96,8 @@ const entranceFields = (going: boolean): Field[] => [
             slide: going ? 'Sale por un lado' : 'Entra por un lado', zoom: going ? 'Se encoge' : 'Crece',
             silhouette: going ? 'Se vuelve sombra' : 'Sombra que toma color',
             orbs: going ? 'Se deshace en esferas de luz' : 'Esferas de luz que lo forman',
-            sweep: going ? 'Algo cruza y se lo lleva' : 'Algo cruza y lo descubre', none: 'Sin animación',
+            sweep: going ? 'Algo cruza y se lo lleva' : 'Algo cruza y lo descubre',
+            paper: going ? 'Gira como un recorte de papel y desaparece' : 'Gira como un recorte de papel', none: 'Sin animación',
         }),
     },
     {
@@ -108,9 +111,10 @@ const entranceFields = (going: boolean): Field[] => [
         when: (values) => values.effect === 'sweep',
     },
     // La duración normal depende de la animación.
-    { ...duration(going ? TIMING.exit : TIMING.enter), when: ({ effect }) => effect !== 'orbs' && effect !== 'sweep' },
+    { ...duration(going ? TIMING.exit : TIMING.enter), when: ({ effect }) => effect !== 'orbs' && effect !== 'sweep' && effect !== 'paper' },
     { ...duration(TIMING.orbs), when: ({ effect }) => effect === 'orbs' },
     { ...duration(TIMING.sweep), when: ({ effect }) => effect === 'sweep' },
+    { ...duration(TIMING.paper), when: ({ effect }) => effect === 'paper' },
 ];
 const FLAG_KEY: Field = { key: 'key', label: 'Dato', kind: 'name', help: 'Un nombre para recordarlo, sin espacios: miki_confio.' };
 const FLAG_VALUE: Field = { key: 'value', label: 'Valor', kind: 'name', help: 'true (sí), false (no), un número o una palabra.' };
@@ -123,7 +127,7 @@ const join = (...parts: (string | false | undefined)[]) => parts.filter(Boolean)
 const place = (slot = '') => (SLOTS as Record<string, string>)[slot]?.toLowerCase() ?? `${Math.round(Number(slot) * 100)} %`;
 const time  = (value?: string) => value && value.replace(/ms$/, ' ms').replace(/(\d)s$/, '$1 s').replace('.', ',');
 const EFFECT_NAMES: Record<string, string> = {
-    fade: 'fundido', dissolve: 'fundido', slide: 'desliza', zoom: 'zoom', silhouette: 'sombra', orbs: 'esferas de luz', sweep: 'barrido', none: 'sin animación',
+    fade: 'fundido', dissolve: 'fundido', slide: 'desliza', zoom: 'zoom', silhouette: 'sombra', orbs: 'esferas de luz', sweep: 'barrido', paper: 'recorte de papel', page: 'pasa la página', none: 'sin animación',
 };
 const effect = (v: Values) => v.effect && [EFFECT_NAMES[v.effect] ?? v.effect, v.side && SIDES[v.side as keyof typeof SIDES]].filter(Boolean).join(' ');
 const tail   = (v: Values) => join(time(v.time), v.nowait && 'sin esperar');
@@ -199,8 +203,9 @@ export const COMMANDS: Command[] = [
         id: 'background', type: 'BG_CHANGE', group: 'scene', label: 'Fondo', help: 'Cambia el lugar.',
         fields: [
             { key: 'target', label: 'Fondo', kind: 'background' },
-            { key: 'effect', label: 'Transición', kind: 'choice', optional: true, placeholder: 'Fundido', options: choice({ none: 'De golpe' }) },
-            { ...duration(TIMING.background), when: (values) => values.effect !== 'none' }, NOWAIT,
+            { key: 'effect', label: 'Transición', kind: 'choice', optional: true, placeholder: 'Fundido', options: choice({ page: 'Pasar la página', none: 'De golpe' }) },
+            { ...duration(TIMING.background), when: ({ effect }) => effect !== 'none' && effect !== 'page' },
+            { ...duration(TIMING.page), when: ({ effect }) => effect === 'page' }, NOWAIT,
         ],
         initial: { target: '' },
         summary: (v) => join(`Fondo: ${v.target}`, effect(v), tail(v)),
@@ -221,6 +226,22 @@ export const COMMANDS: Command[] = [
         fields: [{ key: 'style', label: 'Marco', kind: 'choice', options: choice({ ...FRAMES, off: 'Quitarlo' }) }, duration(TIMING.frame)],
         initial: { style: 'lace' },
         summary: (v) => join(v.style === 'off' ? 'Quita el marco' : `Marco: ${FRAMES[v.style as keyof typeof FRAMES]?.toLowerCase()}`, time(v.time)),
+    },
+    {
+        id: 'mood', type: 'MOOD', group: 'scene', label: 'Emoción', help: 'Cambia la luz y el pulso de la escena hasta que la quites o cambie la escena con fundido.',
+        fields: [{ key: 'mood', label: 'Emoción', kind: 'choice', options: choice({ ...MOODS, off: 'Volver a la calma' }) }, { ...duration(TIMING.mood), label: 'Tarda en notarse' }],
+        initial: { mood: 'joy' },
+        summary: (v) => join(v.mood === 'off' ? 'Vuelve la calma' : `Emoción: ${MOODS[v.mood as keyof typeof MOODS]?.toLowerCase()}`, time(v.time)),
+    },
+    {
+        id: 'splat', type: 'FX_SPLAT', group: 'scene', label: 'Mancha', help: 'Algo salpica la pantalla, escurre y se va. No tapa el cuadro de texto ni detiene la historia.',
+        fields: [
+            { key: 'kind', label: 'De qué', kind: 'choice', options: choice(SPLATS) },
+            { key: 'amount', label: 'Cantidad', kind: 'number', optional: true, placeholder: 'Media (0,5)', min: 0, max: 1, step: 0.1, help: '0 son unas gotas; 1 cubre casi todo.' },
+            { ...duration(TIMING.splat), label: 'Se ve durante' },
+        ],
+        initial: { kind: 'ink' },
+        summary: (v) => join(`Mancha de ${SPLATS[v.kind as keyof typeof SPLATS]?.toLowerCase()}`, v.amount && `cantidad ${v.amount.replace('.', ',')}`, time(v.time)),
     },
     {
         id: 'wait', type: 'WAIT', group: 'scene', label: 'Pausa', help: 'Un silencio, sin cuadro de texto.',

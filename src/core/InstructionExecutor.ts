@@ -81,7 +81,7 @@ function compare(left: unknown, op: ComparisonOp, right: unknown): boolean {
 // ─── InstructionExecutor ──────────────────────────────────────────────────────
 
 /** Se posan mientras la historia sigue. */
-const AMBIENT: ReadonlySet<string> = new Set<ParallelChild['type']>(['AUDIO', 'FX_VIGNETTE', 'BG_MOTION', 'FRAME']);
+const AMBIENT: ReadonlySet<string> = new Set<ParallelChild['type']>(['AUDIO', 'FX_VIGNETTE', 'FX_SPLAT', 'BG_MOTION', 'FRAME', 'MOOD']);
 
 /** Altura de la cara si el Renderer no la conoce. */
 const USUAL_FACE_HEIGHT = 0.6;
@@ -200,7 +200,9 @@ export class InstructionExecutor {
         FX_SHAKE:    (instruction) => this.#perform(instruction),
         FX_FLASH:    (instruction) => this.#perform(instruction),
         FX_VIGNETTE: (instruction) => this.#perform(instruction),
+        FX_SPLAT:    (instruction) => this.#perform(instruction),
         FRAME:       (instruction) => this.#perform(instruction),
+        MOOD:        (instruction) => this.#perform(instruction),
         CARD:        (instruction) => this.#perform(instruction),
         CARD_PLACE:  (instruction) => this.#perform(instruction),
         PARALLEL:    (instruction) => this.#perform(...instruction.children),
@@ -385,6 +387,14 @@ export class InstructionExecutor {
             case 'FRAME':
                 visualState.frame = instruction.style === 'off' ? undefined : instruction.style;
                 return this.#renderer.setFrame(visualState.frame ?? null, this.#ms(instruction.time));
+
+            case 'MOOD':
+                visualState.mood = instruction.mood === 'off' ? undefined : instruction.mood;
+                return this.#renderer.setMood(visualState.mood ?? null, this.#ms(instruction.time));
+
+            case 'FX_SPLAT':
+                return this.#renderer.fxSplat(instruction.kind,
+                    instruction.amount === undefined ? undefined : Number(instruction.amount), this.#ms(instruction.time));
 
             case 'CARD':
                 return this.#presentCharacter(instruction);

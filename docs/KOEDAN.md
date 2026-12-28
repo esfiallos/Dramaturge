@@ -49,6 +49,7 @@ move valeria front
 | `silhouette` | Aparece como sombra y toma color |
 | `orbs` | Al salir se deshace de abajo arriba en esferas de luz; al entrar, las esferas lo forman. 1,5 s |
 | `sweep [left\|right]` | Una pincelada oscura cruza la pantalla y lo descubre o se lo lleva. El lado es por donde llega. 1 s |
+| `paper` | Gira sobre sí mismo como un recorte de papel, hasta quedar de frente al entrar o de canto al salir. 0,9 s |
 | `none` | Corte, sin animación |
 
 `show` de un personaje que ya está en escena lo desplaza y le cambia la pose, sin que desaparezca.
@@ -139,9 +140,20 @@ bg.set forest
 bg.set mansion_entrada fade 2s
 bg.set void fade 500ms
 bg.set void none
+bg.set mansion_entrada page
 ```
 
 El nombre es el archivo sin extensión en `/assets/bg/`. El efecto y el tiempo son opcionales. Sin efecto, el fondo cambia con un fundido de 1,2 s; con `none`, de golpe. La imagen se recorta para cubrir la pantalla sin deformarse. El renderer prueba automáticamente webp, png, jpg, jpeg.
+
+`page` pasa la página: lo que se veía, personajes incluidos, se va como una hoja de papel y debajo está el fondo nuevo (1,5 s). Quien siga en escena también está en la página nueva. Para que no esté, o para que ya haya alguien esperando en ella, se pone todo a la vez con `none`:
+
+```
+parallel
+    bg.set mansion_entrada page
+    hide miki none
+    show valeria:neutral at left none
+end
+```
 
 El separador entre efecto y tiempo puede ser espacio (`fade 2s`) o dos puntos (`fade:2s`) — ambas formas son equivalentes.
 
@@ -166,6 +178,19 @@ frame off
 ```
 
 Rodea la escena: `lace`, encaje; `ornate`, ornamentado; `torn`, papel rasgado; `cinema`, bandas negras. Queda por debajo del cuadro de texto y no detiene la historia. Sigue hasta `off` o hasta un `goto` con fundido, y se guarda con la partida. Al pedir otro, el anterior se va a la vez.
+
+### Emociones
+
+```
+mood joy
+mood sadness 4s
+mood anxiety
+mood off
+```
+
+Tiñe la escena entera: `joy`, luz cálida, colores vivos y destellos que suben; `sadness`, colores apagados, bordes que se cierran y un ritmo más lento (también el texto y los movimientos sin duración escrita); `anxiety`, latidos en los bordes, un temblor ligero y la imagen algo desdoblada. El tiempo es lo que tarda en notarse del todo; sin él, 2 s. No detiene la historia: sigue hasta `off` o hasta un `goto` con fundido, y se guarda con la partida. Al pedir otra, una se va mientras llega la otra.
+
+Si el jugador tiene activado «reducir movimiento» en su sistema, la ansiedad no tiembla: quedan los bordes y la imagen desdoblada.
 
 ### Presentar a un personaje o un lugar
 
@@ -338,6 +363,18 @@ fx vignette off
 Activa o desactiva un oscurecimiento de bordes sobre el canvas. La transición de encendido/apagado es suave (~600ms) pero no bloquea — la siguiente instrucción se ejecuta inmediatamente.
 
 Útil para sostener tensión durante una secuencia sin interrumpir el flujo de diálogo.
+
+### Manchas
+
+```
+fx splat ink
+fx splat petals 0.8
+fx splat blood 0.3 6s
+```
+
+Algo salpica la pantalla, escurre y se va: `ink` (tinta), `blood` (sangre), `mud` (barro), `rain` (gotas de lluvia) o `petals` (pétalos). El número es la cantidad, de 0 (unas gotas) a 1 (casi todo); sin él, 0,5. El tiempo es lo que se ve; sin él, 6 s.
+
+Queda por debajo del cuadro de texto, no detiene la historia y un clic no la borra. Es pasajera: no se guarda con la partida. Al saltar texto leído no aparece.
 
 ---
 

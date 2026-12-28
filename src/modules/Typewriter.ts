@@ -38,6 +38,8 @@ export function revealTimes(chars: string[], charMs: number): number[] {
 
 export class Typewriter {
     charMs: number = TEXT_SPEEDS.normal;
+    /** Cuánto se alarga lo que elige el jugador; 1, nada. */
+    drag = 1;
 
     readonly #shown  = document.createElement('span');
     readonly #hidden = document.createElement('span');
@@ -71,7 +73,7 @@ export class Typewriter {
         }
 
         const chars = graphemes(text);
-        const times = revealTimes(chars, this.charMs);
+        const times = revealTimes(chars, this.charMs * this.drag);
         this.#shown.textContent  = '';
         this.#hidden.textContent = text;
         this.element.append(this.#shown, this.#hidden);

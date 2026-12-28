@@ -47,3 +47,28 @@
 /* Avisos: a la izquierda, bajo el nombre de la escena */
 #scene-notices { position: absolute; left: 1.2rem; top: 4.8rem; z-index: 25; display: grid; gap: .5rem; justify-items: start; pointer-events: none; }
 .scene-notice { padding: .6rem 1.4rem; font: 500 1.2rem/1.25 var(--font-ui); color: var(--paper-light); background: var(--teal-ink); border: 2px solid var(--paper); border-radius: 2rem; }
+
+/* Manchas: por encima de los marcos y por debajo del cuadro de texto. Las mueve stage/splats.ts. */
+.splat { position: absolute; inset: 0; z-index: 17; pointer-events: none; overflow: hidden; }
+.splat svg { width: 100%; height: 100%; }
+.splat__body { fill: var(--splat); }
+.splat__drip { fill: none; stroke: var(--splat); stroke-linecap: round; }
+.splat__shine { fill: none; stroke: rgb(255 255 255 / .3); stroke-width: .06; stroke-linecap: round; }
+.splat--ink { --splat: #15101f; }
+.splat--blood { --splat: #7c0c18; }
+.splat--mud { --splat: #55391f; }
+.splat--mud .splat__shine { stroke: rgb(255 226 180 / .14); }
+.splat--rain .splat__body { fill: rgb(208 226 246 / .3); stroke: rgb(24 36 60 / .4); stroke-width: .09; }
+.splat--rain .splat__shine { fill: rgb(255 255 255 / .85); stroke: none; }
+.splat--petals .splat__body { fill: #f3b5c6; stroke: #d98aa2; stroke-width: .04; }
+.splat--petals .splat__vein { fill: none; stroke: #dd91a8; stroke-width: .05; }
+
+/* Emociones. Las opacidades (--glow, --gloom, --pulse) las pone stage/moods.ts. */
+#scene-mood { position: absolute; inset: 0; z-index: 14; pointer-events: none; overflow: hidden; container-type: size; }
+#scene-mood > div { position: absolute; inset: 0; }
+.mood__glow { opacity: var(--glow, 0); background: radial-gradient(ellipse at 50% -10%, rgb(255 224 150 / .55), rgb(255 190 110 / .16) 55%, transparent 85%); mix-blend-mode: screen; }
+.mood__sparks { opacity: var(--glow, 0); }
+.mood__sparks i { position: absolute; left: 0; top: 0; width: 3.4cqh; height: 3.4cqh; border-radius: 50%; background: radial-gradient(circle, #fff 20%, rgb(255 226 150 / .85) 34%, rgb(255 200 110 / .3) 52%, transparent 70%); }
+.mood__sparks i:nth-child(3n) { width: 5.6cqh; height: 5.6cqh; }
+.mood__gloom { opacity: var(--gloom, 0); background: radial-gradient(ellipse at 50% 42%, transparent 22%, rgb(12 18 36 / .55) 66%, rgb(6 9 20 / .92) 100%); }
+.mood__pulse { opacity: var(--pulse, 0); background: radial-gradient(ellipse at center, transparent 36%, rgb(84 8 24 / .5) 74%, rgb(28 2 10 / .85) 100%); }

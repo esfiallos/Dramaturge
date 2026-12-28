@@ -1,0 +1,48 @@
+# Capítulo de prueba: manchas, emociones y efectos de papel.
+
+pawn valeria, miki
+
+# ── Papel: entrar girando y darse la vuelta ──
+bg.set forest fade 1s
+show valeria:neutral at left paper
+show miki:neutral at right paper
+miki:feliz "¡Somos recortes de papel!"
+move miki flip
+move miki flip
+valeria:sorpresa "No des tantas vueltas, que te vas a doblar."
+
+# ── Pasar la página: Miki se queda en la anterior ──
+parallel
+    bg.set forest page
+    hide miki none
+end
+valeria:neutral "Página nueva. Y Miki se ha quedado en la otra."
+show miki:feliz at right paper
+miki:feliz "¡Ya te alcancé!"
+
+# ── Manchas ──
+fx splat ink
+valeria:sorpresa "¿Quién ha tirado el tintero?"
+fx splat mud 0.8
+miki:neutral "Yo no he sido. Esto es barro."
+fx splat rain 1 8s
+valeria:neutral "Y ahora llueve."
+fx splat petals 0.7 8s
+miki:feliz "Mira, pétalos."
+fx splat blood 0.4
+valeria:triste "Eso último no me ha gustado."
+
+# ── Emociones ──
+bg.motion drift
+mood joy
+miki:feliz "Hoy es un día perfecto."
+mood sadness
+valeria:triste "Hasta que recordé la carta que nunca contesté."
+mood anxiety
+valeria:sorpresa "¿Has oído eso? Hay alguien ahí."
+mood off
+miki:neutral "Tranquila. Solo era el viento."
+
+hide valeria paper
+hide miki paper
+narrate "Fin de la prueba."

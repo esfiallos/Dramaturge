@@ -64,6 +64,7 @@ const WRITERS: Record<Exclude<MatchedInstruction['type'], 'UNKNOWN'> | 'COMMENT'
     BG_CHANGE: (v) => words(`bg.set ${v.target}`, v.effect || (v.time && 'fade'), timing({ ...v, ease: undefined })),
     BG_MOTION: (v) => `bg.motion ${v.motion}`,
     FRAME:     (v) => words(`frame ${v.style}`, v.time && canonicalDuration(v.time)),
+    MOOD:      (v) => words(`mood ${v.mood}`, v.time && canonicalDuration(v.time)),
 
     CARD:       (v) => words(`card ${v.actor}`, timing({ ...v, ease: undefined })),
     CARD_PLACE: (v) => words(`card place ${v.place}`, timing({ ...v, ease: undefined })),
@@ -82,6 +83,7 @@ const WRITERS: Record<Exclude<MatchedInstruction['type'], 'UNKNOWN'> | 'COMMENT'
     FX_SHAKE:    shake, // forma antigua
     FX_FLASH:    (v) => `fx flash ${v.color} ${canonicalDuration(v.duration)}`,
     FX_VIGNETTE: (v) => `fx vignette ${v.state}`,
+    FX_SPLAT:    (v) => words(`fx splat ${v.kind}`, v.amount, v.time && canonicalDuration(v.time)),
 
     WAIT:   (v) => `wait ${canonicalDuration(v.duration)}`,
     PUZZLE: (v) => `puzzle ${v.puzzleId} pass:${quote(v.passText)} fail:${quote(v.failText)}`,

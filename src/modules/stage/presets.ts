@@ -10,15 +10,21 @@ export const TIMING = Object.freeze({
     /** Las que cuentan algo por sí mismas necesitan más tiempo. */
     orbs:       1500,
     sweep:      1000,
+    paper:      900,
     pose:       250,
     move:       700,
     flip:       300,
     background: 1200,
+    page:       1500,
     camera:     1000,
     textBox:    250,
     shade:      300,
     vignette:   600,
     frame:      900,
+    /** Lo que tarda una emoción en notarse del todo. */
+    mood:       2000,
+    /** Lo que se ve una mancha, hasta que se ha ido. */
+    splat:      6000,
     /** Tarjetas: entrada, salida, y lo que se ven según las letras que tengan. */
     cardIn:     500,
     cardOut:    400,
@@ -44,6 +50,9 @@ const CURVES: Record<Ease, (t: number) => number> = {
 export function applyEase(t: number, ease: Ease): number {
     return CURVES[ease](t);
 }
+
+/** Con tristeza, texto y movimientos tardan esto más. */
+export const SADNESS_DRAG = 1.4;
 
 /** Brillo de los personajes mientras habla la narración (1 = normal). */
 export const NARRATION_SHADE = 0.6;
