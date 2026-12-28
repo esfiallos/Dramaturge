@@ -5,7 +5,7 @@
 
 import { createHash } from 'node:crypto';
 import { mkdir, readdir, readFile, realpath, unlink, writeFile } from 'node:fs/promises';
-import { dirname, join, resolve, sep } from 'node:path';
+import { dirname, join, relative, resolve, sep } from 'node:path';
 
 export const API = '/__taller';
 const MAX_BYTES = 2_000_000;
@@ -18,7 +18,7 @@ const SCENE_PATH = /^[\w-]+(?:\/[\w-]+)*$/;
 
 const PUZZLE_ID = /^\w+$/;
 const IMAGE_NAME = /^[\w-]+\.(png|jpg|jpeg|webp)$/;
-const SPRITE_NAME = /^[\w-]+\/[\w-]+\.(png|jpg|jpeg|webp)$/;
+const SPRITE_NAME = /^(?:[\w-]+\/)+[\w-]+\.(png|jpg|jpeg|webp)$/;
 const VOICE_NAME = /^(\w+)\.(mp3|ogg|wav|webm|m4a)$/;
 const IMAGES = ['.webp', '.png', '.jpg', '.jpeg'];
 const AUDIO = ['.mp3', '.ogg', '.wav', '.webm', '.m4a'];
@@ -68,6 +68,13 @@ async function list(folder, extensions, keepExtension = false) {
     return [...new Set(found)].sort();
 }
 
+/** Carpetas dentro de otra, a cualquier profundidad y aunque estén vacías. */
+async function listFolders(root) {
+    const entries = await readdir(root, { recursive: true, withFileTypes: true }).catch(() => []);
+    return entries.filter((entry) => entry.isDirectory())
+        .map(({ parentPath, name }) => relative(root, join(parentPath, name)).split(sep).join('/')).sort();
+}
+
 async function readBytes(request, limit, tooBig) {
     const chunks = [];
     let size = 0;
@@ -109,7 +116,7 @@ export function createHandler(publicDir) {
     async function inside(root, name) {
         const file = join(root, name);
         const realRoot = await realpath(root).catch(() => root);
-        for (const candidate of [file, dirname(file)]) {
+        for (let candidate = file; candidate.length > root.length; candidate = dirname(candidate)) {
             const real = await realpath(candidate).catch(() => null);
             if (real && real !== realRoot && !real.startsWith(realRoot + sep)) throw new RequestError(400, 'Ruta fuera de su carpeta.');
         }
@@ -197,6 +204,7 @@ export function createHandler(publicDir) {
             images:      (await Promise.all(['puzzles', 'bg', 'cg'].map(async (folder) =>
                 (await list(join(publicDir, 'assets', folder), IMAGES, true)).map((name) => `${folder}/${name}`)))).flat(),
             sprites:     await list(sprites, IMAGES),
+            spriteFolders: await listFolders(sprites),
             voices:      await list(voices, AUDIO, true),
             /** Qué voz nombra cada diálogo de cada escena. */
             voiceUses:   (await sceneTexts()).flatMap(({ scene, text }) =>
@@ -249,6 +257,13 @@ export function createHandler(publicDir) {
             return { scenes, puzzles: hosted };
         },
 
+        'PUT /sprite-folder': async (path) => {
+            if (!SCENE_PATH.test(path ?? '')) throw new RequestError(400, 'Carpeta no válida: usa letras sin tilde, números, guiones y / para las subcarpetas.');
+            const same = (name) => name.toLowerCase() === path.toLowerCase(); // Windows no distingue mayúsculas
+            if ((await listFolders(sprites)).some(same)) throw new RequestError(409, `Ya existe la carpeta ${path}.`);
+            await mkdir(await inside(sprites, path), { recursive: true });
+            return {};
+        },
         'PUT /sprite': async (name, request) => {
             const extension = SPRITE_NAME.exec(name ?? '')?.[1];
             if (!extension) throw new RequestError(400, 'Imagen no válida: PNG, JPG o WebP, con letras, números y guiones en el nombre.');

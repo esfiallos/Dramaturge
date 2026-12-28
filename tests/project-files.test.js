@@ -27,7 +27,7 @@ const save = (path, body, headers) =>
 
 it('lista el contenido del proyecto', async () => {
     expect(await (await fetch(`${base}/content`)).json())
-        .toEqual({ scenes: ['cap01/a'], backgrounds: ['forest'], music: [], sounds: [], images: ['bg/forest.jpg'], puzzles: [], sprites: [], voices: [], voiceUses: [], continued: [] });
+        .toEqual({ scenes: ['cap01/a'], backgrounds: ['forest'], music: [], sounds: [], images: ['bg/forest.jpg'], puzzles: [], sprites: [], spriteFolders: [], voices: [], voiceUses: [], continued: [] });
 });
 
 it('sabe a qué escenas se llega sin fundido', async () => {
@@ -133,7 +133,16 @@ it('sube sprites a la carpeta del personaje sin repetir nombre en otro formato',
     expect((await at('sprite', 'ana/feliz.png', { method: 'PUT', body: png })).status).toBe(200);
     expect((await content()).sprites).toEqual(['ana/feliz']);
     expect((await at('sprite', 'ana/feliz.webp', { method: 'PUT', body: png })).status).toBe(409);
-    for (const name of ['../a.png', 'a.png', 'a/b/c.png', 'ana/../../x.png']) expect((await at('sprite', name, { method: 'PUT', body: png })).status).toBe(400);
+    expect((await at('sprite', 'ana/gala/feliz.png', { method: 'PUT', body: png })).status).toBe(200);
+    for (const name of ['../a.png', 'a.png', 'a//c.png', 'a/../../c.png', 'ana/../../x.png']) expect((await at('sprite', name, { method: 'PUT', body: png })).status).toBe(400);
+});
+
+it('crea carpetas de sprites, y las lista aunque estén vacías', async () => {
+    const create = async (path) => (await at('sprite-folder', path, { method: 'PUT' })).status;
+    expect(await create('luis/uniforme')).toBe(200);
+    expect((await content()).spriteFolders).toEqual(expect.arrayContaining(['luis', 'luis/uniforme']));
+    expect(await create('Luis')).toBe(409);
+    for (const path of ['', '..', '../fuera', 'luis/../../x', '/luis', 'luis/', 'dos palabras']) expect(await create(path)).toBe(400);
 });
 
 it('guarda, sustituye y borra voces, y sabe qué líneas las usan', async () => {

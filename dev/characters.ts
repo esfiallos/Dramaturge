@@ -5,9 +5,9 @@ import type { CharacterData } from '../src/core/models/Character.ts';
 import { NOVEL } from '../src/novel.ts';
 import { h } from '../src/ui/dom.ts';
 import { icon } from '../src/ui/icons.ts';
-import { aliasFor, derive, folderOf, folders, imagesIn, pathOf, problemsOf, takesWith, type PoseDraft } from './characters/rules.ts';
+import { aliasFor, derive, folderOf, folderProblem, imagesIn, pathOf, problemsOf, takesWith, type PoseDraft } from './characters/rules.ts';
 import { ask } from './editor/dialog.ts';
-import { characterUses, loadProject, openCharacters, ProjectError, saveCharacters, uploadSprite, type Project } from './project.ts';
+import { characterUses, createSpriteFolder, loadProject, openCharacters, ProjectError, saveCharacters, uploadSprite, type Project } from './project.ts';
 import { onChooseFiles, onDropFiles, toName } from './shared/drop.ts';
 import { toast } from './shared/shell.js';
 import { createSprites } from './shared/sprites.ts';
@@ -133,7 +133,7 @@ function openForm(character: CharacterData | null = null) {
 
 /** Las carpetas que hay, más la que se creará con el ID al subir imágenes. */
 function listFolders(selected: string) {
-    const known = folders(project.sprites);
+    const known = project.spriteFolders;
     const fresh = [selected, original ? '' : input('id').value].filter((name) => name && !known.includes(name));
     input('folder').replaceChildren(
         ...(selected ? [] : [new Option('Se crea con el ID', '')]),
@@ -223,6 +223,28 @@ for (const field of ['name', 'id', 'voicePrefix', 'folder']) {
     });
 }
 
+async function newFolder() {
+    const current = input('folder').value || input('id').value.trim();
+    const answer = await ask({
+        title: 'Nueva carpeta',
+        message: 'Se crea en public/assets/sprites. Con / haces una subcarpeta, por ejemplo una por cada ropa.',
+        input: { label: 'Nombre', value: /^[\w-]/.test(current) ? (project.spriteFolders.includes(current) ? `${current}/` : current) : '', validate: (path) => folderProblem(path, project.spriteFolders) },
+        actions: [{ value: 'create', label: 'Crear carpeta' }],
+    });
+    if (!answer) return;
+    try {
+        await createSpriteFolder(answer.text);
+        project.spriteFolders = (await loadProject()).spriteFolders;
+    } catch (error) {
+        return toast((error as Error).message, true);
+    }
+    touched.add('folder');
+    listFolders(answer.text);
+    renderPoses();
+    toast(`Carpeta ${answer.text} creada. Arrastra aquí sus imágenes.`);
+}
+byId('btn-folder').addEventListener('click', newFolder);
+
 async function upload(files: File[]) {
     const folder = input('folder').value;
     if (!folder) {
@@ -230,7 +252,7 @@ async function upload(files: File[]) {
         check();
         return toast('Escribe primero el nombre: las imágenes van en su carpeta.', true);
     }
-    if (!/^[\w-]+$/.test(folder)) return toast('En esta carpeta no se pueden subir imágenes. Ponlas a mano.', true);
+    if (!/^[\w-]+(\/[\w-]+)*$/.test(folder)) return toast('En esta carpeta no se pueden subir imágenes. Ponlas a mano.', true);
     touched.add('folder'); // aunque cambie el ID, las imágenes se quedan donde están
     const added: string[] = [];
     const failed: string[] = [];
@@ -245,7 +267,8 @@ async function upload(files: File[]) {
         }
     }
     if (added.length) {
-        project.sprites = (await loadProject()).sprites;
+        const { sprites, spriteFolders } = await loadProject();
+        Object.assign(project, { sprites, spriteFolders });
         sprite = createSprites();
         listFolders(folder);
         addPoses(added);

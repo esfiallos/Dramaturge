@@ -29,7 +29,8 @@
                     <label class="field">ID para el guion<input data-field="id" placeholder="valeria" autocomplete="off" spellcheck="false"><small class="problem" role="alert"></small></label>
                 </div>
                 <div class="field-row">
-                    <label class="field">Carpeta de imágenes<select data-field="folder"></select><small class="problem" role="alert"></small></label>
+                    <div class="field field--action"><label for="folder">Carpeta de imágenes</label><select id="folder" data-field="folder"></select>
+                        <button type="button" class="btn btn--icon" id="btn-folder" data-icon="plus" title="Nueva carpeta" aria-label="Nueva carpeta"></button><small class="problem" role="alert"></small></div>
                     <label class="field">Prefijo de voces<input data-field="voicePrefix" placeholder="VAL_" autocomplete="off" spellcheck="false"><small class="problem" role="alert"></small></label>
                 </div>
                 <fieldset>

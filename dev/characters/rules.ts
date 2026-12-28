@@ -24,9 +24,12 @@ export const pathOf = (folder: string) => (folder.startsWith('/') ? folder : `${
 /** Nombres de imagen de una carpeta, sin extensión. */
 export const imagesIn = (folder: string, sprites: string[]) =>
     sprites.filter((path) => path.startsWith(`${folder}/`)).map((path) => path.slice(folder.length + 1));
-/** Las carpetas que ya hay. */
-export const folders = (sprites: string[]) =>
-    [...new Set(sprites.filter((path) => path.includes('/')).map((path) => path.slice(0, path.lastIndexOf('/'))))];
+/** Por qué no se puede crear esa carpeta, o null. */
+export function folderProblem(path: string, known: string[]): string | null {
+    if (!/^[\w-]+(\/[\w-]+)*$/.test(path)) return 'Usa letras sin tilde, números, guiones y / para las subcarpetas. Ejemplo: valeria/uniforme';
+    const existing = known.find((folder) => same(folder, path));
+    return existing ? `Ya existe la carpeta ${existing}: elígela en la lista.` : null;
+}
 
 export const takesWith = (prefix: string, voices: string[]) =>
     (prefix ? voices.filter((name) => new RegExp(`^${prefix}[^_]+\\.\\w+$`, 'i').test(name)) : []);
@@ -48,7 +51,7 @@ export function derive(name: string, others: CharacterData[]): { id: string; voi
 
 /** Nombre de pose a partir del archivo: `v_feliz` y `valeria-feliz` → `feliz`. */
 export function aliasFor(file: string, id: string, taken: string[]): string {
-    const clean = toName(withoutExtension(file).replace(/-/g, '_')).toLowerCase();
+    const clean = toName(withoutExtension(file).replace(/[-/]/g, '_')).toLowerCase();
     const short = clean.startsWith(`${id}_`) ? clean.slice(id.length + 1) : clean.replace(/^[a-z]_(?=.)/, '');
     let alias = short;
     for (let count = 2; taken.includes(alias); count++) alias = `${short}_${count}`;

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { aliasFor, derive, problemsOf } from '../dev/characters/rules.ts';
+import { aliasFor, derive, folderProblem, imagesIn, problemsOf } from '../dev/characters/rules.ts';
 import type { CharacterData } from '../src/core/models/Character.ts';
 
 const valeria: CharacterData = {
@@ -20,6 +20,15 @@ describe('datos que se deducen', () => {
         expect(aliasFor('v_sad', 'valeria', [])).toBe('sad');
         expect(aliasFor('valeria-Feliz.png', 'valeria', [])).toBe('feliz');
         expect(aliasFor('feliz', 'ana', ['feliz'])).toBe('feliz_2');
+    });
+    it('las imágenes de una subcarpeta también sirven de pose', () => {
+        expect(imagesIn('ana', ['ana/feliz', 'ana/gala/feliz', 'anabel/x'])).toEqual(['feliz', 'gala/feliz']);
+        expect(aliasFor('gala/feliz', 'ana', [])).toBe('gala_feliz');
+    });
+    it('carpetas nuevas: nombre válido y sin repetir', () => {
+        expect(folderProblem('ana/gala', ['ana'])).toBeNull();
+        expect(folderProblem('Ana', ['ana'])).toContain('Ya existe');
+        for (const path of ['', '/ana', 'ana/', '../x', 'mi ropa']) expect(folderProblem(path, [])).toContain('Usa letras');
     });
 });
 

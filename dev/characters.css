@@ -19,6 +19,8 @@
 .field-row { display: grid; grid-template-columns: 1fr 1fr; gap: .4rem 1rem; }
 .field { display: grid; gap: .25rem; align-content: start; font-weight: 500; }
 .field input, .field select, .pose-row input, .pose-row select { width: 100%; min-width: 0; min-height: 38px; padding: .35rem .75rem; font: 400 1rem var(--font-ui); color: var(--ink); background: var(--paper-light); border: 1.5px solid var(--line); border-radius: .6rem; }
+.field--action { grid-template-columns: 1fr auto; }
+.field--action :is(label, .problem) { grid-column: 1 / -1; }
 .field :disabled { background: var(--paper-deep); color: var(--ink-soft); }
 .problem { min-height: 1.3em; font-weight: 500; color: var(--danger); }
 .problem.is-hint { font-weight: 400; color: var(--ink-soft); }

@@ -17,6 +17,8 @@ export interface Project extends ProjectContent {
     continued: string[];
     /** Imágenes de personaje, sin extensión: `valeria/feliz`. */
     sprites: string[];
+    /** Carpetas de `public/assets/sprites/`, también las vacías: `valeria/uniforme`. */
+    spriteFolders: string[];
     /** Imágenes que puede usar un acertijo, desde `public/assets/`. */
     images: string[];
 }
@@ -80,6 +82,8 @@ export const saveCharacters = (characters: CharacterData[], version: string | nu
 /** Dónde se nombra a un personaje. */
 export const characterUses = (id: string) =>
     request<{ scenes: { scene: string; poses: string[] }[]; puzzles: string[] }>(at('character-uses', id));
+/** Crea una carpeta en `public/assets/sprites/`. */
+export const createSpriteFolder = (path: string) => request(at('sprite-folder', path), { method: 'PUT' });
 /** Sube una imagen a `public/assets/sprites/<carpeta>/`. */
 export const uploadSprite = (path: string, file: Blob) => request(at('sprite', path), { method: 'PUT', body: file });
 
