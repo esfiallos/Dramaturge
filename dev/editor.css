@@ -96,6 +96,26 @@ kbd { padding: 0 .4rem; font: 600 .9em var(--font-code); background: var(--paper
 dialog .field input { width: 100%; }
 .field__error { min-height: 1.4em; color: var(--danger); }
 
+.absence { display: grid; gap: .5rem; justify-items: start; padding: .6rem .8rem; background: var(--teal-wash); border-radius: .6rem; }
+.absence--problem { background: #f9e7cd; }
+
+/* ── Reparto ── */
+.cast { width: min(46rem, 94vw); }
+.cast .spacer { flex: 1; }
+.cast__list { display: grid; grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr)); gap: .7rem; }
+.cast__list .blank { grid-column: 1 / -1; }
+.cast__card { position: relative; display: grid; gap: .1rem; padding: .5rem; text-align: center; background: var(--paper-light); border: 2px solid var(--line); border-radius: .8rem; cursor: pointer; }
+.cast__card:hover { border-color: var(--teal); }
+.cast__card:has(:checked) { background: var(--teal-wash); border-color: var(--teal-ink); }
+.cast__card:has(:disabled) { cursor: default; }
+.cast__card:has(:focus-visible) { outline: 3px solid var(--teal); outline-offset: 1px; }
+.cast__card input { position: absolute; top: .8rem; left: .8rem; width: 1.25rem; height: 1.25rem; accent-color: var(--teal-ink); }
+.cast__face { height: 7.5rem; overflow: hidden; background: linear-gradient(#b9a5d8, #f2c4b8); border-radius: .5rem; }
+.cast__face img { width: 100%; height: 100%; object-fit: cover; object-position: top; }
+.cast__card strong, .cast__card small { overflow-wrap: anywhere; }
+.cast__card small { color: var(--ink-soft); }
+.cast input[type="search"] { min-height: 38px; padding: .35rem .75rem; font: 500 1rem var(--font-ui); color: var(--ink); background: var(--paper-light); border: 1.5px solid var(--line); border-radius: .6rem; }
+
 /* ── Doblaje ── */
 .voice { margin-top: .4rem; }
 .voice__buttons { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; }
@@ -133,6 +153,7 @@ dialog .field input { width: 100%; }
 #status-errors { font-weight: 500; color: var(--teal-ink); }
 #status-errors.has-errors { color: var(--danger); }
 .diag { display: block; width: 100%; padding: .6rem .8rem; text-align: left; font: inherit; color: inherit; background: none; border: 0; border-radius: .5rem; cursor: pointer; }
+.diag__fix { margin: 0 .8rem .6rem; }
 .diag:hover { background: var(--danger-wash); }
 .diag strong { color: var(--danger); }
 .diag--warning strong { color: #9a5312; }

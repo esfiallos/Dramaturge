@@ -27,7 +27,14 @@ const save = (path, body, headers) =>
 
 it('lista el contenido del proyecto', async () => {
     expect(await (await fetch(`${base}/content`)).json())
-        .toEqual({ scenes: ['cap01/a'], backgrounds: ['forest'], music: [], sounds: [], images: ['bg/forest.jpg'], puzzles: [], sprites: [], voices: [], voiceUses: [] });
+        .toEqual({ scenes: ['cap01/a'], backgrounds: ['forest'], music: [], sounds: [], images: ['bg/forest.jpg'], puzzles: [], sprites: [], voices: [], voiceUses: [], continued: [] });
+});
+
+it('sabe a qué escenas se llega sin fundido', async () => {
+    const file = join(folder, 'scripts/cap01/saltos.dan');
+    await writeFile(file, 'if flag.a == true\n    goto cap01/b\nendif\n# goto cap01/x\ngoto cap01/c fade:black');
+    expect((await (await fetch(`${base}/content`)).json()).continued).toEqual(['cap01/b']);
+    await writeFile(file, '');
 });
 
 it('guarda conservando los saltos de línea del archivo', async () => {

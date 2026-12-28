@@ -24,6 +24,7 @@ Motor propio de novela visual (misterio, aventura, mundo fantástico). **Dramatu
 | Lenguaje `.dan` (Koedan) | `src/core/parser/` |
 | Comandos que ofrece el editor (nombre, campos, ayuda) y cómo se escriben | `src/core/lang/commands.ts` / `format.ts` |
 | Editor: dibujo / qué hace cada tecla y cambio / ficha / guardar | `dev/editor/document.ts` / `editing.ts` (puro, con tests) / `inspector.ts` / `files.ts` y `dev/server/` |
+| Quién está en escena en cada punto del guion / panel «Reparto» | `src/core/lang/stage.ts` / `dev/editor/cast.ts` |
 | Duraciones y curvas de las animaciones | `src/modules/stage/presets.ts` |
 | Personajes, fondo, cámara / cuadro de texto y fundidos | `src/modules/stage/` / `src/modules/Renderer.ts`, `Typewriter.ts` |
 | Herramientas de desarrollo | `dev/` (piezas comunes en `dev/shared/`) |

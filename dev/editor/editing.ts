@@ -2,9 +2,10 @@
 // Funciones puras: reciben el texto y sus instrucciones, y devuelven el cambio.
 // Garantizan que lo escrito siga siendo Koedan válido.
 
-import { commandFor, newCommandText, type Command } from '../../src/core/lang/commands.ts';
+import { commandFor, COMMANDS, newCommandText, type Command } from '../../src/core/lang/commands.ts';
 import type { ProjectContent } from '../../src/core/lang/content.ts';
 import { escapeText, formatInstruction, INDENT, valuesOf, type Values } from '../../src/core/lang/format.ts';
+import { stageBefore } from '../../src/core/lang/stage.ts';
 import { KParser, type Statement } from '../../src/core/parser/Parser.ts';
 
 /** Sustituir `from`–`to` por `insert` y dejar el cursor en `cursor`. */
@@ -285,14 +286,18 @@ export function initialValues(command: Command, before: Statement[], content: Pr
     const values = { ...command.initial };
     const pick = (known: string[]) => known[0] ?? 'pendiente';
     const used = before.map(({ instruction }) => instruction);
+    const onStage = stageBefore(before).at(-1)!;
 
     for (const { key, kind } of command.fields) {
         if (values[key] !== '') continue;
         if (kind === 'actor') {
-            const last = used.findLast((instruction) => 'actor' in instruction) as { actor: string } | undefined;
-            const inUse = new Set(used.flatMap((instruction) => ('actor' in instruction ? [instruction.actor] : [])));
-            // Entra quien aún no ha salido; para lo demás, el último que actuó.
-            const fresh = command.id === 'show' ? content.actors.find(({ id }) => !inUse.has(id))?.id : undefined;
+            // Entra quien no está; se mueve o sale quien está; para lo demás, el último que actuó.
+            const present = onStage.size ? onStage : new Set(content.carried);
+            const mustBeThere = command.id === 'move' || command.id === 'hide';
+            const last = used.findLast((instruction) => 'actor' in instruction
+                && (!mustBeThere || present.size === 0 || present.has(instruction.actor))) as { actor: string } | undefined;
+            const fresh = command.id === 'show' ? content.actors.find(({ id }) => !onStage.has(id))?.id
+                : mustBeThere && !last ? [...present][0] : undefined;
             values[key] = fresh ?? last?.actor ?? pick(content.actors.map(({ id }) => id));
         } else if (kind === 'pose') {
             const last = used.findLast((i) => 'pose' in i && i.actor === values.actor) as { pose: string } | undefined;
@@ -325,6 +330,60 @@ export function insertCommand(
     return { from, to, insert, cursor };
 }
 
+/** Pone en escena a `actor` justo antes de `statement` (o del bloque «a la vez» que la contiene). */
+export function addEntrance(source: string, statements: Statement[], statement: Statement, actor: string, content: ProjectContent): Edit {
+    const index = statements.indexOf(statement);
+    let target = statement;
+    for (let i = index - 1; i >= 0 && statements[i].instruction.type !== 'END'; i--) {
+        if (statements[i].instruction.type === 'PARALLEL') { target = statements[i]; break; }
+    }
+    const show = COMMANDS.find(({ id }) => id === 'show')!;
+    const values = initialValues({ ...show, initial: { ...show.initial, actor } }, statements.slice(0, statements.indexOf(target)), content);
+    const from = lineStart(source, target.from);
+    const line = INDENT.repeat(target.depth) + formatInstruction('SPRITE_SHOW', values);
+    return { from, to: from, insert: `${line}\n`, cursor: from + line.length };
+}
+
+/** Quien habla o entra: tiene que estar en el reparto. */
+export const actorsIn = (statements: Statement[]): Set<string> => new Set(statements.flatMap(({ instruction }) =>
+    (instruction.type === 'DIALOGUE' || instruction.type === 'SPRITE_SHOW' ? [instruction.actor] : [])));
+export const castOf = (statements: Statement[]): string[] => [...new Set(statements.flatMap(({ instruction }) =>
+    (instruction.type === 'PAWN_LOAD' ? instruction.names : [])))];
+
+/** Deja solo lo que cambia: así deshacer no pisa otros cambios de la misma línea. */
+function tighten(source: string, { from, to, insert, cursor }: Edit): Edit {
+    while (from < to && insert && source[from] === insert[0]) { from++; insert = insert.slice(1); }
+    while (from < to && insert && source[to - 1] === insert.at(-1)) { to--; insert = insert.slice(0, -1); }
+    return { from, to, insert, cursor };
+}
+
+function newCast(source: string, statements: Statement[], names: string[]): Edit {
+    const first = statements.find((statement) => !isNote(statement));
+    const from  = first ? lineStart(source, first.from) : source.length;
+    const gap   = !first && source && !source.endsWith('\n') ? '\n' : '';
+    return { from, to: from, insert: `${gap}${formatInstruction('PAWN_LOAD', { names: names.join(', ') })}\n`, cursor: from };
+}
+
+/** Escribe el reparto elegido. Si había varias líneas de reparto, queda una. Null si no cambia nada. */
+export function setCast(source: string, statements: Statement[], names: string[]): Edit | null {
+    const casts = statements.filter(({ instruction }) => instruction.type === 'PAWN_LOAD');
+    const before = castOf(statements);
+    if (names.length === before.length && names.every((name) => before.includes(name))) return null;
+    if (casts.length === 0) return newCast(source, statements, names);
+
+    const ordered = [...before.filter((name) => names.includes(name)), ...names.filter((name) => !before.includes(name))];
+    const from = lineStart(source, casts[0].from);
+    const to = Math.min(lineEnd(source, casts.at(-1)!.to) + 1, source.length);
+    const doomed = new Set(casts.slice(ordered.length ? 1 : 0).map(({ line }) => line));
+    const firstLine = casts[0].line;
+    let insert = source.slice(from, to).split('\n').filter((_, i) => !doomed.has(firstLine + i)).join('\n');
+    if (ordered.length) {
+        insert = source.slice(from, casts[0].from) + formatInstruction('PAWN_LOAD', { names: ordered.join(', ') })
+            + insert.slice(casts[0].to - from);
+    }
+    return tighten(source, { from, to, insert, cursor: from });
+}
+
 /** Añade al reparto (`pawn`) los personajes que se usan y faltan. Null si no falta ninguno. */
 export function syncCast(source: string, statements: Statement[], content: ProjectContent): Edit | null {
     const known = new Set(content.actors.map(({ id }) => id));
@@ -346,10 +405,7 @@ export function syncCast(source: string, statements: Statement[], content: Proje
     if (cast) {
         const names = [valuesOf(cast.instruction).names, ...missing].join(', ');
         const insert = formatInstruction('PAWN_LOAD', { names });
-        return { from: cast.from, to: cast.to, insert, cursor: cast.from };
+        return tighten(source, { from: cast.from, to: cast.to, insert, cursor: cast.from });
     }
-    const first = statements.find((statement) => !isNote(statement))!;
-    const from  = lineStart(source, first.from);
-    const insert = `${formatInstruction('PAWN_LOAD', { names: [...missing].join(', ') })}\n`;
-    return { from, to: from, insert, cursor: from };
+    return newCast(source, statements, [...missing]);
 }

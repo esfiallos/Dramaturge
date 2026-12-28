@@ -13,6 +13,8 @@ export interface Project extends ProjectContent {
     voices: string[];
     /** Qué voz nombra cada diálogo de las escenas guardadas. */
     voiceUses: { scene: string; actor: string; vo: string }[];
+    /** Escenas a las que se llega sin fundido: quien estaba en pantalla sigue ahí. */
+    continued: string[];
     /** Imágenes de personaje, sin extensión: `valeria/feliz`. */
     sprites: string[];
     /** Imágenes que puede usar un acertijo, desde `public/assets/`. */

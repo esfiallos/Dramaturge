@@ -42,6 +42,8 @@ function isAudio(bytes, extension) {
     }
 }
 
+/** `goto` sin fundido: la escena siguiente conserva lo que hay en pantalla. */
+const PLAIN_GOTO = /^[ \t]*goto\s+([\w/]+)(?![\w/]|\s+fade:(?:black|white))/gm;
 /** `actor:pose "texto" [voz]`, también con el texto en varias líneas. */
 const VOICED_LINE = /^[ \t]*(\w+):\w+\s+"(?:[^"\\]|\\.)*"[ \t]*\[(\w+)\]/gm;
 
@@ -186,6 +188,7 @@ export function createHandler(publicDir) {
 
     const routes = {
         'GET /content': async () => ({
+            continued:   [...new Set((await sceneTexts()).flatMap(({ text }) => [...text.matchAll(PLAIN_GOTO)].map(([, target]) => target)))],
             scenes:      await list(scripts, ['.dan']),
             backgrounds: await list(join(publicDir, 'assets/bg'), IMAGES),
             music:       await list(join(publicDir, 'assets/audio/bgm'), AUDIO),

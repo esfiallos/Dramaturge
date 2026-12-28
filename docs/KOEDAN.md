@@ -20,7 +20,7 @@ pawn valeria, miki
 pawn valeria, miki, aldric
 ```
 
-Los personajes deben estar registrados en la base de datos (via `/dev/characters.html`). El `pawn` los carga en memoria — es obligatorio antes de usar `show` o escribir sus diálogos. Se puede cargar varios en una sola línea.
+Los personajes se crean en `/dev/characters.html`. `pawn` dice quién participa en la escena y los carga por adelantado. No es obligatorio: si falta alguien, el motor lo carga cuando habla o entra. En el editor se elige con el botón **Reparto**.
 
 ### Mostrar, ocultar y mover
 
@@ -50,6 +50,8 @@ move valeria front
 | `none` | Corte, sin animación |
 
 `show` de un personaje que ya está en escena lo desplaza y le cambia la pose, sin que desaparezca.
+
+**Orden:** para `hide`, `move` o `camera zoom … at personaje`, el personaje tiene que haber entrado antes con `show`. Hablar no lo exige: quien no está a la vista habla igual, y la cámara se puede mover sin nadie en escena.
 
 `move` admite, en este orden: `to` sitio, `scale` tamaño, `flip` (se da la vuelta) y `front` / `back` (delante o detrás de los demás).
 

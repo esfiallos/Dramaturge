@@ -14,7 +14,7 @@ export type Group = 'text' | 'actor' | 'scene' | 'camera' | 'audio' | 'puzzle' |
 /** De dónde salen los valores posibles de un campo. */
 export type FieldKind =
     | 'actor' | 'pose' | 'background' | 'music' | 'sound' | 'puzzle' | 'scene'
-    | 'position' | 'target' | 'choice' | 'toggle' | 'duration' | 'number' | 'line' | 'text' | 'name' | 'voice';
+    | 'position' | 'target' | 'choice' | 'toggle' | 'duration' | 'number' | 'line' | 'text' | 'name' | 'voice' | 'cast';
 
 export interface Field {
     key: string;
@@ -163,8 +163,8 @@ export const COMMANDS: Command[] = [
     },
     {
         id: 'pawn', type: 'PAWN_LOAD', group: 'actor', label: 'Reparto', hidden: true,
-        help: 'Personajes de la escena. El editor lo mantiene al día.',
-        fields: [{ key: 'names', label: 'Personajes', kind: 'line' }], initial: { names: '' },
+        help: 'Quién participa en la escena. Quien habla o entra se añade solo.',
+        fields: [{ key: 'names', label: 'Personajes', kind: 'cast' }], initial: { names: '' },
         summary: (v, names) => `Reparto: ${v.names!.split(',').map((id) => names.actor(id.trim())).join(', ')}`,
     },
 

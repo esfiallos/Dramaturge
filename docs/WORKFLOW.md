@@ -112,7 +112,9 @@ Para escribir y probar escenas sin ejecutar el juego completo: `/dev/editor.html
 - **Escribir:** en una línea vacía, lo que se teclea es narración. Enter tras un diálogo sigue con el mismo personaje; Enter en uno vacío sale de él.
 - **Insertar:** con los botones, o con `/` en una línea vacía (`/zoom`, `/entra`…).
 - **Cambiar datos:** clic en una etiqueta o en un diálogo abre su ficha, con lo que hay en el proyecto.
-- **Automático:** el reparto (`pawn`), las comillas y el cierre de los bloques.
+- **Reparto:** el botón abre los personajes con su cara para marcar quién participa, y permite crear uno nuevo. Quien habla o entra se añade solo.
+- **Quién está en escena:** «Mover» y «Sale» ofrecen solo a quien ha entrado. Si no ha entrado, la revisión avisa y «Que entre antes» añade su entrada. Hablar *fuera de escena* es válido y no da aviso.
+- **Automático:** las comillas y el cierre de los bloques.
 - **Guardar** (Ctrl+S) escribe en `public/scripts/`. Si el archivo cambió fuera, pregunta antes.
 - **Probar escena** (Ctrl+Enter) o **desde aquí** (Ctrl+Mayús+Enter), que monta el fondo y los personajes de ese punto. Supone que las condiciones anteriores se cumplieron.
 - **Código** muestra el `.dan` tal cual.

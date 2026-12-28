@@ -2,6 +2,7 @@
 
 import { commandFor, type Field } from '../../src/core/lang/commands.ts';
 import { valuesOf, type Values } from '../../src/core/lang/format.ts';
+import { needsOnStage } from '../../src/core/lang/stage.ts';
 import type { Statement } from '../../src/core/parser/Parser.ts';
 import { SLOT_X } from '../../src/core/stagePosition.ts';
 import { icon } from '../../src/ui/icons.ts';
@@ -11,13 +12,17 @@ import { toName } from '../shared/drop.ts';
 import { escapeHtml } from '../shared/shell.js';
 import { groupIcon } from './toolbar.ts';
 
-type Option = { value: string; label: string };
+type Option = { value: string; label: string; group?: string };
 
 interface Callbacks {
     onChange: (statement: Statement, values: Values) => void;
     onRemove: (statement: Statement) => void;
     /** Estado y botones de la voz de un diálogo. */
     voiceControls: (statement: Statement) => HTMLElement | null;
+    /** Quién está en escena justo antes. */
+    onStage: (statement: Statement) => ReadonlySet<string>;
+    onEnter: (statement: Statement, actor: string) => void;
+    onCast: () => void;
 }
 
 const CUSTOM = '*';
@@ -26,14 +31,26 @@ const PLACES: Option[] = [
 ];
 const isFraction = (value: string | undefined) => Boolean(value) && !Number.isNaN(Number(value));
 
-export function createInspector(container: HTMLElement, { onChange, onRemove, voiceControls }: Callbacks) {
+export function createInspector(container: HTMLElement, { onChange, onRemove, voiceControls, onStage, onEnter, onCast }: Callbacks) {
     let project: Project;
     let current: Statement | null = null;
     let shape = '';
+    let stage: ReadonlySet<string> = new Set();
+
+    /** Primero a quien toca: entra quien no está; los demás actúan si están. */
+    function actorOptions(): Option[] {
+        const { type } = current!.instruction;
+        const named = (list: Project['actors'], group?: string) => list.map(({ id, name }) => ({ value: id, label: name, group }));
+        const present = project.actors.filter(({ id }) => stage.has(id));
+        const away = project.actors.filter(({ id }) => !stage.has(id));
+        if (type === 'SPRITE_HIDE' || type === 'SPRITE_MOVE' || type === 'CAMERA_ZOOM') return named(present);
+        const groups = [named(present, 'En escena'), named(away, 'Fuera de escena')];
+        return (type === 'SPRITE_SHOW' ? groups.reverse() : groups).flat();
+    }
 
     function optionsFor(field: Field, values: Values): Option[] {
         const plain = (ids: string[]) => ids.map((id) => ({ value: id, label: id }));
-        const actors = project.actors.map(({ id, name }) => ({ value: id, label: name }));
+        const actors = actorOptions();
         switch (field.kind) {
             case 'actor':      return actors;
             case 'pose':       return plain(project.actors.find(({ id }) => id === values.actor)?.poses ?? []);
@@ -71,6 +88,9 @@ export function createInspector(container: HTMLElement, { onChange, onRemove, vo
                 return `<input type="number" value="${escapeHtml(value)}" min="${field.min ?? ''}" max="${field.max ?? ''}" step="${field.step ?? 'any'}" ${placeholder} ${attributes}>`;
             case 'text':
                 return `<textarea rows="2" ${attributes}>${escapeHtml(value)}</textarea>`;
+            case 'cast':
+                return `<button type="button" class="btn" id="${id}" data-cast>${icon('people')}Elegir personajes</button>
+                    <small>${escapeHtml(value.split(',').map((name) => project.actors.find((actor) => actor.id === name.trim())?.name ?? name.trim()).join(', '))}</small>`;
             case 'voice':
                 return `<input type="text" value="${escapeHtml(value)}" ${placeholder} spellcheck="false" autocomplete="off" ${attributes}><div class="voice" data-voice></div>`;
             case 'name':
@@ -82,11 +102,17 @@ export function createInspector(container: HTMLElement, { onChange, onRemove, vo
         const selected = custom ? CUSTOM : value;
         const options = optionsFor(field, values);
         if (selected && !options.some((option) => option.value === selected)) {
-            options.unshift({ value: selected, label: `${selected} (no existe)` });
+            const away = (field.kind === 'actor' || field.kind === 'target') && project.actors.find(({ id }) => id === selected);
+            options.unshift({ value: selected, label: away ? `${away.name} (no está en escena)` : `${selected} (no existe)` });
         }
         const empty = field.optional ? `<option value="">${escapeHtml(field.placeholder ?? '—')}</option>` : '';
-        const select = `<select ${attributes}>${empty}${options.map((option) => `
-            <option value="${escapeHtml(option.value)}" ${option.value === selected ? 'selected' : ''}>${escapeHtml(option.label)}</option>`).join('')}</select>`;
+        const item = (option: Option) => `
+            <option value="${escapeHtml(option.value)}" ${option.value === selected ? 'selected' : ''}>${escapeHtml(option.label)}</option>`;
+        const groups = [...new Set(options.map(({ group }) => group))];
+        const select = `<select ${attributes}>${empty}${groups.map((group) => {
+            const items = options.filter((option) => option.group === group).map(item).join('');
+            return group ? `<optgroup label="${group}">${items}</optgroup>` : items;
+        }).join('')}</select>`;
         return custom
             ? `${select}<span class="unit"><input type="range" min="0" max="100" value="${Math.round(Number(value) * 100)}" data-key="${field.key}" data-percent aria-label="${field.label}: distancia desde la izquierda"> <output>${Math.round(Number(value) * 100)} %</output></span>`
             : select;
@@ -98,6 +124,19 @@ export function createInspector(container: HTMLElement, { onChange, onRemove, vo
         return `<div class="links">
             ${exists ? `<a class="btn" target="dan-puzzles" href="/dev/puzzles.html?id=${encodeURIComponent(id!)}">${icon('pen')}Editar ${escapeHtml(id)}</a>` : ''}
             <a class="btn" target="dan-puzzles" href="/dev/puzzles.html?new">${icon('plus')}Crear acertijo</a></div>`;
+    }
+
+    /** Quien actúa y no está a la vista: por qué, y cómo hacerlo entrar. */
+    function absence(statement: Statement): { actor: string; html: string } | null {
+        const { instruction } = statement;
+        const actor = instruction.type === 'DIALOGUE' ? instruction.actor : needsOnStage(statement, project.actors.map(({ id }) => id));
+        const name = project.actors.find(({ id }) => id === actor)?.name;
+        if (!actor || !name || stage.has(actor)) return null;
+        const text = instruction.type === 'DIALOGUE' ? `${name} habla sin estar a la vista. Si es lo que quieres, déjalo así.`
+            : instruction.type === 'CAMERA_ZOOM' ? `${name} no está en escena: la cámara mirará al centro.`
+                : `${name} no está en escena: esto no hará nada.`;
+        return { actor, html: `<div class="absence ${instruction.type === 'DIALOGUE' ? '' : 'absence--problem'}"><p>${escapeHtml(text)}</p>
+            <button type="button" class="btn" data-enter>${icon('plus')}Que entre antes</button></div>` };
     }
 
     function visibleFields(statement: Statement, values: Values): Field[] {
@@ -114,19 +153,22 @@ export function createInspector(container: HTMLElement, { onChange, onRemove, vo
                 En una línea vacía, <kbd>/</kbd> abre la lista de acciones.</p>`;
             return;
         }
+        stage = onStage(statement!);
         const values = valuesOf(statement!.instruction);
         const fields = visibleFields(statement!, values);
         const custom = fields.map((field) => isFraction(values[field.key]));
-        const nextShape = [command.id, statement!.line, values.actor, values.puzzleId, ...fields.map(({ key }) => key), ...custom].join('/');
+        const nextShape = [command.id, statement!.line, values.actor, values.puzzleId, values.names, ...fields.map(({ key }) => key), ...custom, ...stage].join('/');
         const focused = container.contains(document.activeElement) ? (document.activeElement as HTMLElement).dataset.key : undefined;
         if (nextShape === shape && focused && !force) return;
         shape = nextShape;
+        const away = absence(statement!);
 
         container.innerHTML = `
             <h2><span class="tag" data-group="${command.group}">${icon(groupIcon(command.group))}${command.label}</span>
                 <button type="button" class="btn btn--icon btn--danger" data-remove aria-label="Quitar" title="Quitar del guion">${icon('trash')}</button></h2>
             <div class="card">
                 <p class="muted">${escapeHtml(command.help)}</p>
+                ${away?.html ?? ''}
                 ${fields.map((field) => `
                     <div class="row row--${field.kind}">
                         <label for="campo-${field.key}">${escapeHtml(field.label)}</label>
@@ -136,6 +178,8 @@ export function createInspector(container: HTMLElement, { onChange, onRemove, vo
                 ${command.id === 'puzzle' ? puzzleLinks(values.puzzleId) : ''}
             </div>`;
         showVoice();
+        container.querySelector('[data-cast]')?.addEventListener('click', onCast);
+        container.querySelector('[data-enter]')?.addEventListener('click', () => current && onEnter(current, away!.actor));
         container.querySelector('[data-remove]')!.addEventListener('click', () => current && onRemove(current));
         if (focused) container.querySelector<HTMLElement>(`[data-key="${focused}"]`)?.focus();
     }

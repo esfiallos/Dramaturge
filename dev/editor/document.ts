@@ -5,13 +5,14 @@
 import { autocompletion, startCompletion, type CompletionContext, type CompletionResult } from '@codemirror/autocomplete';
 import { defaultKeymap, history, historyKeymap, indentWithTab } from '@codemirror/commands';
 import {
-    Annotation, Compartment, EditorSelection, EditorState, Prec, StateEffect, StateField, type Extension, type Range,
+    Annotation, Compartment, EditorSelection, EditorState, Prec, StateEffect, StateField, Transaction, type Extension, type Range,
 } from '@codemirror/state';
 import {
     Decoration, drawSelection, EditorView, highlightActiveLine, keymap, lineNumbers, WidgetType, type DecorationSet,
 } from '@codemirror/view';
 import { commandFor, type Command, type Names } from '../../src/core/lang/commands.ts';
 import { INDENT, valuesOf } from '../../src/core/lang/format.ts';
+import { stageBefore } from '../../src/core/lang/stage.ts';
 import type { Diagnostic, Statement } from '../../src/core/parser/Parser.ts';
 import { icon } from '../../src/ui/icons.ts';
 import { sceneLabel } from '../../src/ui/sceneLabel.ts';
@@ -28,16 +29,18 @@ interface Options {
     mode: Mode;
     onChange: () => void;
     onSelect: () => void;
+    /** Quienes pueden seguir en pantalla desde la escena anterior. */
+    carried: () => string[];
 }
 
 /** Cambio ya preparado por `editing.ts`: no se vuelve a adaptar. */
 const prepared = Annotation.define<boolean>();
-/** Nombres para mostrar, y si la voz de una línea está grabada. */
-type Labels = Names & { recorded: (actor: string, vo: string) => boolean };
+/** Nombres para mostrar, si la voz de una línea está grabada y quién venía de la escena anterior. */
+type Labels = Names & { recorded: (actor: string, vo: string) => boolean; carried: () => string[] };
 const setNames    = StateEffect.define<Labels>();
 const setProblems = StateEffect.define<Diagnostic[]>();
 
-const rawNames: Labels = { recorded: () => false, actor: (id) => id, puzzle: (id) => id, scene: (id) => id };
+const rawNames: Labels = { recorded: () => false, carried: () => [], actor: (id) => id, puzzle: (id) => id, scene: (id) => id };
 
 const statementsField = StateField.define<Statement[]>({
     create: (state) => editing.outline(state.doc.toString()),
@@ -108,7 +111,8 @@ function draw(state: EditorState): Drawing {
         marks.push(Decoration.line({ attributes: { ...attributes, class: className, style: `--depth: ${depth}` } }).range(doc.line(number + 1).from));
 
     const covered = new Set<number>();
-    for (const statement of statements) {
+    const stage = stageBefore(statements, names.carried());
+    for (const [index, statement] of statements.entries()) {
         const { instruction, from, to, depth, fields } = statement;
         for (let i = statement.line; i <= statement.endLine; i++) covered.add(i);
         const start = doc.line(statement.line + 1).from;
@@ -119,7 +123,9 @@ function draw(state: EditorState): Drawing {
             const kind = speech ? 'cm-dialogue' : 'cm-narration';
             line(statement.line, depth, `${kind}${state}`, instruction.type === 'DIALOGUE'
                 ? {
-                    'data-speaker': names.actor(instruction.actor), 'data-pose': instruction.pose,
+                    'data-speaker': names.actor(instruction.actor),
+                    // Sin estar en escena la pose no se ve.
+                    'data-pose': stage[index].has(instruction.actor) ? instruction.pose : 'fuera de escena',
                     'data-voice': !instruction.vo ? '' : `  ·  ${names.recorded(instruction.actor, instruction.vo) ? '♪' : 'falta grabar'} ${instruction.vo}`,
                 } : {});
             for (let i = statement.line + 1; i <= statement.endLine; i++) line(i, depth, `${kind} cm-continued`);
@@ -345,14 +351,14 @@ function slashMenu(insert: (command: Command) => void) {
 
 export type ScriptEditor = ReturnType<typeof createScriptEditor>;
 
-export function createScriptEditor({ parent, text, mode, onChange, onSelect }: Options) {
+export function createScriptEditor({ parent, text, mode, onChange, onSelect, carried }: Options) {
     const modeSlot = new Compartment();
     let content: Pick<Project, 'actors' | 'puzzles' | 'scenes' | 'backgrounds' | 'music' | 'sounds'> =
         { actors: [], puzzles: [], scenes: [], backgrounds: [], music: [], sounds: [] };
     let current = mode;
 
     const insert = (command: Command) => {
-        applyEdit(view, editing.insertCommand(...context(view.state), view.state.selection.main.head, command, content));
+        applyEdit(view, editing.insertCommand(...context(view.state), view.state.selection.main.head, command, { ...content, carried: carried() }));
         view.focus();
     };
 
@@ -415,9 +421,30 @@ export function createScriptEditor({ parent, text, mode, onChange, onSelect }: O
             if (edit) {
                 view.dispatch({
                     changes: { from: edit.from, to: edit.to, insert: edit.insert },
-                    annotations: prepared.of(true),
+                    // Fuera del historial: si no, deshacer lo quitaría y volvería a ponerse solo, sin avanzar nunca.
+                    annotations: [prepared.of(true), Transaction.addToHistory.of(false)],
                 });
             }
+        },
+        /** Cambia el reparto sin mover el cursor. */
+        setCast(names: string[]) {
+            const edit = editing.setCast(...context(view.state), names);
+            if (edit) {
+                view.dispatch({
+                    changes: { from: edit.from, to: edit.to, insert: edit.insert },
+                    annotations: prepared.of(true), userEvent: 'input.field',
+                });
+            }
+        },
+        /** Quién está en escena justo antes de la instrucción. */
+        onStage: (statement: Statement): ReadonlySet<string> => {
+            const index = statements().findIndex(({ from }) => from === statement.from);
+            return stageBefore(statements(), carried())[Math.max(index, 0)];
+        },
+        /** Pone en escena a `actor` antes de la instrucción, y deja elegida su entrada. */
+        addEntrance(statement: Statement, actor: string) {
+            applyEdit(view, editing.addEntrance(...context(view.state), statement, actor, content));
+            view.focus();
         },
         setMode(next: Mode) {
             current = next;
@@ -435,6 +462,7 @@ export function createScriptEditor({ parent, text, mode, onChange, onSelect }: O
                 puzzle: (id) => label(next.puzzles, id, 'title'),
                 scene:  sceneLabel,
                 recorded: (actor, vo) => Boolean(takeFor(actor, vo, next)),
+                carried,
             };
             view.dispatch({ effects: setNames.of(names) });
         },

@@ -2,7 +2,6 @@
 
 import { db } from '../src/core/database/db.ts';
 import type { CharacterData } from '../src/core/models/Character.ts';
-import { createFormatResolver } from '../src/modules/imageFormats.ts';
 import { NOVEL } from '../src/novel.ts';
 import { h } from '../src/ui/dom.ts';
 import { icon } from '../src/ui/icons.ts';
@@ -11,6 +10,7 @@ import { ask } from './editor/dialog.ts';
 import { characterUses, loadProject, openCharacters, ProjectError, saveCharacters, uploadSprite, type Project } from './project.ts';
 import { onChooseFiles, onDropFiles, toName } from './shared/drop.ts';
 import { toast } from './shared/shell.js';
+import { createSprites } from './shared/sprites.ts';
 
 const byId = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const charList = byId('char-list'), posesList = byId('poses-list');
@@ -20,31 +20,14 @@ const input = (field: string) => formDialog.querySelector<HTMLInputElement>(`[da
 let project: Project;
 let version: string | null = null;
 
-/** Las imágenes recién subidas no estaban al buscarlas antes: cada carga del proyecto empieza de cero. */
-let findImage: (path: string) => Promise<string | null>;
-const newImageFinder = () => createFormatResolver((url) => new Promise<string>((resolve, reject) => {
-    const image = new Image();
-    image.onload = () => resolve(url);
-    image.onerror = reject;
-    image.src = url;
-}));
-
-function sprite(path: string): HTMLImageElement {
-    const image = h('img', { alt: '' });
-    image.style.visibility = 'hidden'; // no `hidden`: la columna no debe encoger
-    void findImage(path).then((url) => {
-        if (!url) return;
-        image.src = url;
-        image.style.visibility = 'visible';
-    });
-    return image;
-}
+/** Miniaturas: se renuevan con cada carga del proyecto. */
+let sprite = createSprites();
 
 async function reload() {
     const [next, file] = await Promise.all([loadProject(), openCharacters()]);
     project = { ...next, characters: file.characters };
     version = file.version;
-    findImage = newImageFinder();
+    sprite = createSprites();
 }
 
 /** Guarda la lista entera. False si alguien la cambió mientras tanto. */
@@ -263,7 +246,7 @@ async function upload(files: File[]) {
     }
     if (added.length) {
         project.sprites = (await loadProject()).sprites;
-        findImage = newImageFinder();
+        sprite = createSprites();
         listFolders(folder);
         addPoses(added);
     }
@@ -354,6 +337,11 @@ try {
     await reload();
     renderList();
     await offerRescue();
+    // Desde el panel «Reparto» del guion se llega con el formulario abierto.
+    if (new URLSearchParams(location.search).has('new')) {
+        history.replaceState(null, '', location.pathname);
+        openForm();
+    }
 } catch (error) {
     toast(`No se pudo leer el proyecto: ${(error as Error).message}`, true);
 }

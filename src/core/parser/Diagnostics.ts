@@ -19,6 +19,8 @@ export interface Diagnostic {
     severity: DiagnosticSeverity;
     message: string;
     suggestion?: string;
+    /** Personaje que tendría que haber entrado antes: el editor ofrece añadir su entrada. */
+    absent?: string;
 }
 
 // ─── Instrucciones conocidas ──────────────────────────────────────────────────
