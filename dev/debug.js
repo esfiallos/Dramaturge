@@ -1,10 +1,7 @@
 // dev/debug.js — muestra en vivo lo que hace la vista previa (BroadcastChannel 'dan-debug').
 
-import './debug.css';
 import { KParser } from '../src/core/parser/Parser.ts';
-import { escapeHtml, mountShell } from './shared/shell.js';
-
-mountShell('debug');
+import { escapeHtml } from './shared/shell.js';
 
 const MAX_LOG_ENTRIES = 300;
 const byId = (id) => document.getElementById(id);

@@ -1,13 +1,7 @@
 // dev/canvas.js — vista previa: ejecuta el borrador con el motor y las piezas reales del juego.
 // Entrada: localStorage['dan_script']. Salida: BroadcastChannel('dan-debug') hacia el editor y Depurar.
 
-import '../src/ui/styles/tokens.css';
-import '../src/ui/styles/base.css';
-import '../src/ui/styles/components.css';
-import './canvas.css';
-
-import { db }               from '../src/core/database/db.ts';
-import { seedProductionDB } from '../src/core/database/seed.js';
+import { createContent }    from '../src/core/content.ts';
 import { Dramaturge }       from '../src/core/Engine.ts';
 import { KParser }          from '../src/core/parser/Parser.ts';
 import { startAt }          from '../src/core/lang/startAt.ts';
@@ -51,9 +45,10 @@ async function boot() {
 
     const renderer = new Renderer();
     const parser   = new KParser();
-    engine = new Dramaturge(db, renderer, new AudioManager(), new GameState());
+    const content  = createContent();
+    engine = new Dramaturge(content, renderer, new AudioManager(), new GameState());
 
-    const puzzleSystem = new PuzzleSystem(db, puzzles, NOVEL.puzzleHost, () => engine.state);
+    const puzzleSystem = new PuzzleSystem(content, puzzles, NOVEL.puzzleHost, () => engine.state);
     const sceneManager = new SceneManager(engine, parser);
     engine.puzzleResolver = (id) => puzzleSystem.open(id);
     engine.sceneLoader    = (target, fade) => sceneManager.goto(target, fade);
@@ -92,7 +87,6 @@ async function boot() {
 
     renderer.setTextSpeed(loadTextSpeed());
     await renderer.init();
-    await seedProductionDB(db);
     // «Probar desde aquí»: se monta la escena al instante y se sigue por esa línea.
     const full = parser.parse(script);
     const from = Number(new URLSearchParams(location.search).get('from'));

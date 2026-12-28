@@ -71,9 +71,9 @@ A 3 pts/semana, **el MVP (solo Must) son ~53 sprints ≈ 12–13 meses** (el edi
 | ID | Historia | Pts | Prio | Ref | Criterios de aceptación |
 |---|---|---|---|---|---|
 | DRM-020 | Diseñar formato de contenido y validador de esquema | 2 | M | C1, C2 | Decisión documentada (JSON o bloques `.dan`); `characters`, `puzzles`, `cgs` y `endings` definidos; el validador da errores en español con ruta del campo. |
-| DRM-021 | `ContentLoader`: el motor lee personajes/puzzles de archivos, no de la DB | 3 | M | C1 | `pawn` y `puzzle` funcionan con contenido de archivos; `seed.js` eliminado. |
+| ✅ DRM-021 | `ContentLoader`: el motor lee personajes/puzzles de archivos, no de la DB | 3 | M | C1 | `pawn` y `puzzle` funcionan con contenido de archivos; `seed.js` eliminado. |
 | DRM-022 | Migración Dexie: la DB solo guarda datos del jugador | 2 | M | C3 | Nueva `version(N+1)` retira `characters`/`puzzles`/`inventory`; los saves y la galería existentes sobreviven (test). |
-| DRM-023 | `/dev/characters.html` edita `characters.json` en disco | 3 | M | C4 | Guardar escribe el archivo vía el endpoint del dev server (depende de DRM-100). |
+| ✅ DRM-023 | `/dev/characters.html` edita `characters.json` en disco | 3 | M | C4 | Guardar escribe el archivo vía el endpoint del dev server (depende de DRM-100). |
 | DRM-024 | Manifiesto de assets generado en build | 2 | S | C5, D7 | `resolveAudioPath`/fondos usan el manifiesto; sin `fetch HEAD`; funciona offline con SW. |
 | DRM-025 | Saves robustos: `saveVersion` + anclaje estable de línea | 3 | M | §6 | Un save hecho antes de editar un `.dan` (añadir líneas arriba) reanuda en la línea correcta o avisa; saves antiguos migrados. |
 

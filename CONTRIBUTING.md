@@ -28,7 +28,7 @@ npm test           # suite de tests con Vitest
 npm run test:watch # modo watch para desarrollo
 ```
 
-La DB se puebla automáticamente en el primer arranque desde `seed.js`.
+Los personajes se leen de `public/characters.json`; no hay que preparar nada.
 
 ---
 
@@ -244,6 +244,6 @@ Antes de tocar código, leer lo que corresponda:
 
 - [`docs/KOEDAN.md`](docs/KOEDAN.md) — lenguaje de scripting completo
 - [`docs/ARQUITECTURA.md`](docs/ARQUITECTURA.md) — módulos, flujo, sistema de animaciones
-- [`docs/WORKFLOW.md`](docs/WORKFLOW.md) — assets, personajes, seed
+- [`docs/WORKFLOW.md`](docs/WORKFLOW.md) — assets, personajes, voces
 - [`docs/PRD.md`](docs/PRD.md) — requisitos del producto
 - [`docs/BACKLOG.md`](docs/BACKLOG.md) — backlog y sprints

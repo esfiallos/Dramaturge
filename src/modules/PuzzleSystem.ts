@@ -7,7 +7,7 @@
 //        ↑______ si falla y quedan intentos ______|
 
 import { Character } from '../core/models/Character.ts';
-import type { DramaturgeDB } from '../core/database/db.ts';
+import type { GameContent } from '../core/content.ts';
 import type { PuzzleResult } from '../core/EngineHooks.ts';
 import type { GameState } from '../core/State.ts';
 import { isCorrect } from './puzzle/answers.ts';
@@ -48,7 +48,7 @@ export interface PuzzleView {
 }
 
 export class PuzzleSystem {
-    readonly #db: DramaturgeDB;
+    readonly #characters: GameContent['characters'];
     readonly #view: PuzzleView;
     readonly #defaultHost: PuzzleHost;
     readonly #getState: () => GameState;
@@ -56,8 +56,8 @@ export class PuzzleSystem {
     /** Cambia al cancelar: lo que estaba cargando ya no se abre. */
     #run = 0;
 
-    constructor(db: DramaturgeDB, view: PuzzleView, defaultHost: PuzzleHost, getState: () => GameState, load = loadPuzzle) {
-        this.#db = db;
+    constructor({ characters }: Pick<GameContent, 'characters'>, view: PuzzleView, defaultHost: PuzzleHost, getState: () => GameState, load = loadPuzzle) {
+        this.#characters = characters;
         this.#view = view;
         this.#defaultHost = defaultHost;
         this.#getState = getState;
@@ -108,7 +108,7 @@ export class PuzzleSystem {
 
     async #loadHost(puzzle: PuzzleData): Promise<HostSprites> {
         const host = puzzle.host ?? this.#defaultHost;
-        const data = await this.#db.characters.get(host.character);
+        const data = await this.#characters.get(host.character);
         if (!data) console.warn(`[PuzzleSystem] Personaje "${host.character}" no encontrado; el acertijo irá sin retrato.`);
         const character = data && new Character(data);
         const sprite = (pose: string) => {

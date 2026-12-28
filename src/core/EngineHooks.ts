@@ -39,7 +39,7 @@ export type EngineRenderer = Pick<Renderer,
 >;
 
 /** La parte del AudioManager que usan Engine e InstructionExecutor. */
-export type EngineAudio = Pick<AudioManager, 'playBGM' | 'playSE' | 'playVoice' | 'setVolume'>;
+export type EngineAudio = Pick<AudioManager, 'playBGM' | 'playSE' | 'playVoice' | 'stopVoice' | 'preloadVoice' | 'setVolume'>;
 
 // ─── Callbacks inyectados en el Engine ────────────────────────────────────────
 
@@ -95,6 +95,8 @@ export interface EngineHooks {
     getSceneLoader(): SceneLoader | null;
     /** Bloquea o desbloquea el avance por input del jugador. */
     setBlocked(blocked: boolean): void;
+    /** Suena la voz del bloque actual; `ended` se resuelve al terminar o cortarse. */
+    onVoice(ended: Promise<void>): void;
     /** Fin del typewriter de una línea de texto. */
     onTextComplete(text: string): void;
 }

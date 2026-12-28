@@ -5,7 +5,7 @@ import './ui/styles/base.css';
 import './ui/styles/components.css';
 
 import { db }               from './core/database/db.ts';
-import { seedProductionDB } from './core/database/seed.js';
+import { createContent }    from './core/content.ts';
 import { Dramaturge }       from './core/Engine.ts';
 import { KParser }          from './core/parser/Parser.ts';
 import { SaveManager }      from './core/SaveManager.ts';
@@ -28,15 +28,15 @@ async function start() {
     const renderer     = new Renderer();
     const audio        = new AudioManager();
     const saveManager  = new SaveManager(db);
-    const engine       = new Dramaturge(db, renderer, audio, new GameState(), saveManager);
+    const content      = createContent();
+    const engine       = new Dramaturge(content, renderer, audio, new GameState(), saveManager);
     const sceneManager = new SceneManager(engine, new KParser());
-    const puzzleSystem = new PuzzleSystem(db, app.puzzles, NOVEL.puzzleHost, () => engine.state);
+    const puzzleSystem = new PuzzleSystem(content, app.puzzles, NOVEL.puzzleHost, () => engine.state);
 
     engine.sceneLoader    = (target, fadeColor) => sceneManager.goto(target, fadeColor);
     engine.puzzleResolver = (puzzleId) => puzzleSystem.open(puzzleId);
 
     await renderer.init();
-    await seedProductionDB(db);
     // «Jugar escena» del editor abre /?escena=cap01/scene_02.
     const scene = import.meta.env.DEV ? new URLSearchParams(location.search).get('escena') : null;
     await app.start({ engine, saveManager, sceneManager, puzzleSystem, audio }, scene);

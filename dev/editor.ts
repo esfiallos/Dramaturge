@@ -1,6 +1,5 @@
 // dev/editor.ts — arranque del editor de guiones: une documento, ficha, archivos y vista previa.
 
-import './editor.css';
 import { checkContent } from '../src/core/lang/content.ts';
 import { formatScript } from '../src/core/lang/format.ts';
 import { KParser, type Diagnostic } from '../src/core/parser/Parser.ts';
@@ -9,11 +8,10 @@ import { createScriptEditor, type Mode } from './editor/document.ts';
 import { createFiles } from './editor/files.ts';
 import { createInspector } from './editor/inspector.ts';
 import { menuButton, mountInsertBar } from './editor/toolbar.ts';
-import { voiceSheet } from './editor/voices.ts';
 import { loadProject, type Project } from './project.ts';
-import { download, escapeHtml, mountShell, toast } from './shared/shell.js';
-
-mountShell('editor');
+import { download, escapeHtml, toast } from './shared/shell.js';
+import { createDubbing, STATE_LABELS } from './voices/dubbing.ts';
+import { h } from '../src/ui/dom.ts';
 
 const byId = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const parser = new KParser();
@@ -41,6 +39,12 @@ const editor = createScriptEditor({
 const inspector = createInspector(byId('inspector'), {
     onChange: (statement, values) => editor.setValues(statement, values),
     onRemove: (statement) => editor.remove(statement),
+    voiceControls(statement) {
+        const line = project && dubbing.lineAt(statement.from);
+        return line ? h('div', {},
+            h('p', { class: 'voice__state', 'data-state': line.state }, line.file ? `${STATE_LABELS.ready}: ${line.file}` : STATE_LABELS[line.state]),
+            dubbing.controls(line)) : null;
+    },
 });
 mountInsertBar(byId('insert-bar'), editor.insert);
 
@@ -136,15 +140,19 @@ byId('btn-save').addEventListener('click', save);
 byId('more').replaceWith(menuButton('Más ▾', [
     { label: 'Abrir un archivo…', help: 'Un .dan de tu ordenador, fuera del proyecto.', run: () => fileInput.click() },
     { label: 'Descargar una copia', run: () => download(`${files.name()}.dan`, editor.text()) },
-    { label: 'Guion de voces', help: 'Tabla de líneas para grabar, con el nombre de cada archivo.', run: exportVoices },
     { label: 'Ordenar el código', help: 'Sangría y espacios uniformes. No cambia lo que ocurre.', run: tidy },
 ], 'btn'));
 
-function exportVoices() {
-    const sheet = project && voiceSheet(editor.statements(), project);
-    if (!sheet) return toast('No hay diálogos ni narraciones que exportar', true);
-    download(`${files.name()}_voces.csv`, sheet, 'text/csv');
-}
+
+// ─── Doblaje ──────────────────────────────────────────────────────────────────
+
+const dubbing = createDubbing({
+    editor, getProject: () => project!, refresh: refreshProject,
+    scene: () => ({ path: files.path(), name: files.name() }),
+});
+dubbing.onPlaying(() => inspector.showVoice());
+byId('btn-dub').addEventListener('click', () => { if (project) dubbing.open(); });
+
 function tidy() {
     const text = editor.text();
     const next = formatScript(text, editor.statements());

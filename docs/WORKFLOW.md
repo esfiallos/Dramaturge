@@ -59,55 +59,34 @@ Usar webp siempre. El renderer también prueba png si webp falla.
 
 ### Voces
 
-```
-public/assets/audio/voice/
-    VAL_001.mp3
-    VAL_002.mp3
-    MIK_001.mp3
-```
+Cada grabación es de un diálogo: `valeria:neutral "Texto." [001]` suena con `public/assets/audio/voice/VAL_001.mp3` (también WebM, OGG, M4A o WAV). El prefijo `VAL_` es del personaje; el número lo pone el editor y no se repite entre escenas.
 
-En el script el número va entre corchetes: `valeria:neutral "Texto." [001]`
+En el editor hay dos sitios para trabajar con ellas:
 
-El prefijo (`VAL_`, `MIK_`) viene del personaje en la base de datos. En el editor, *Más → Guion de voces* genera el CSV con el número, el texto y el nombre de archivo de cada línea.
+- **La ficha de un diálogo:** escuchar, grabar con el micrófono, subir un archivo o quitar la voz.
+- **El botón Doblaje:** todas las líneas de la escena con su estado (*Grabada*, *Falta grabar*, *Sin voz*), con filtros por personaje y por lo que falta.
+
+Para grabar fuera del editor:
+
+1. Filtrar por personaje y pulsar **Guion para grabar (CSV)**. Numera las líneas que falten y da el nombre que debe tener cada archivo.
+2. Arrastrar todos los audios al panel. Los que se llamen como dice la tabla van a su línea; los demás se reparten en orden entre lo que falta. Antes de guardar se enseña el reparto.
+3. Guardar la escena: los audios se guardan al momento, pero los números van en el guion.
+
+Las grabaciones que ninguna escena usa salen debajo de la zona de arrastrar, para asignarlas o borrarlas.
 
 ---
 
-## Personajes — el único workflow con pasos
+## Personajes
 
-Los personajes son los únicos assets que requieren registro en base de datos, porque el motor necesita saber qué poses tiene cada uno y dónde están sus sprites.
+Están en `public/characters.json`, que viaja con el proyecto. Se editan en `/dev/characters.html`; no hay que tocar el archivo ni exportar nada.
 
-### Paso 1 — Crear la carpeta de sprites
+1. **Nuevo personaje** y escribir el nombre. El ID, la carpeta y el prefijo de voces se rellenan solos, sin chocar con los que ya hay.
+2. Arrastrar las imágenes al formulario. Se copian a `public/assets/sprites/<carpeta>/` y cada una pasa a ser una pose con el nombre del archivo, que se puede cambiar. También se pueden dejar a mano en la carpeta: aparecen como *Imágenes sin usar*.
+3. Guardar. El personaje queda disponible en el editor y en el juego.
 
-```
-public/assets/sprites/
-    aldric/
-        neutral.webp
-        serio.webp
-        sorpresa.webp
-```
+El panel no deja guardar datos que romperían el juego (ID o prefijo repetido, poses sin imagen…) y avisa antes de quitar una pose o un personaje que alguna escena usa. El prefijo queda fijo cuando ya hay grabaciones.
 
-Convención: carpeta con el ID del personaje en minúsculas, archivos en snake_case con extensión.
-
-### Paso 2 — Registrar en la DB
-
-Abrir `/dev/characters.html`.
-
-Pulsar **Nuevo personaje**. Al escribir el nombre (`Aldric`) se rellenan solos el ID, la **carpeta de imágenes** y el **prefijo de voces**:
-
-- Carpeta de imágenes → `/assets/sprites/aldric/`  
-- Prefijo de voces → `ALD_`
-
-Si los nombres no son los correctos, se editan directamente. Son campos de texto normales.
-
-Para las poses, cada fila es un par **alias → archivo**. El alias es lo que se escribe en el script; el archivo es el nombre real en la carpeta. Al salir del campo de alias, el campo de archivo se completa con el mismo nombre, sin extensión — editar si el nombre real es distinto.
-
-Guardar. El personaje queda disponible inmediatamente en `pawn aldric`.
-
-### Paso 3 — Sincronizar con seed.js (cuando corresponda)
-
-El botón **Exportar para seed.js** en `/dev/characters.html` genera el bloque de código para pegar en `src/core/database/seed.js`. Esto es el backup del estado de la DB — sirve para que alguien que clone el repo o borre IndexedDB pueda restaurar los personajes sin pasar por la UI.
-
-No es necesario hacerlo en cada cambio. Hacerlo como checkpoint cuando el elenco está estable o antes de un despliegue.
+Los personajes creados con versiones anteriores estaban en el navegador: si hay alguno distinto, el panel ofrece pasarlo al proyecto.
 
 ---
 
@@ -177,6 +156,6 @@ El archivo no existe en `public/assets/bg/` o el nombre difiere (mayúsculas, ex
 | URL | Función |
 |-----|---------|
 | `/dev/editor.html` | Editor de scripts con preview, exportador de VO |
-| `/dev/characters.html` | Gestión de personajes, exportar seed |
+| `/dev/characters.html` | Gestión de personajes |
 | `/dev/canvas.html` | Vista del renderer PixiJS con HUD de prueba |
 | `/dev/debug.html` | Consola de estado del engine en tiempo real |

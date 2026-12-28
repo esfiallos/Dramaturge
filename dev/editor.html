@@ -5,13 +5,19 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <link rel="icon" type="image/svg+xml" href="/assets/icons/favicon.svg">
     <title>Guion · Dramaturge</title>
+    <!-- Estilos aquí y no en el JS: así la página nunca se ve a medio vestir. -->
+    <link rel="stylesheet" href="/src/ui/styles/tokens.css">
+    <link rel="stylesheet" href="/dev/shared/dev.css">
+    <link rel="stylesheet" href="/dev/editor.css">
+    <script type="module" src="./shared/shell.js" blocking="render"></script>
 </head>
-<body>
+<body data-page="editor">
     <div class="toolbar">
         <select id="project-scenes" aria-label="Escena abierta"></select>
         <button type="button" class="btn" data-icon="plus" id="btn-new">Nueva</button>
         <button type="button" class="btn" data-icon="save" id="btn-save" title="Ctrl+S">Guardar</button>
         <span id="more"></span>
+        <button type="button" class="btn" data-icon="mic" id="btn-dub" title="Grabar, subir y ordenar las voces de la escena">Doblaje</button>
         <input id="load-file" type="file" accept=".dan,.txt" hidden>
         <span class="spacer"></span>
         <div class="switch" role="group" aria-label="Cómo ver el guion">

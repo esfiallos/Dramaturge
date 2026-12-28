@@ -1,12 +1,7 @@
 // dev/puzzles/preview.ts — juega el acertijo que se está diseñando, con las pantallas del juego.
 // Entrada: postMessage({ puzzle, waiting }) desde dev/puzzles.ts. Al terminar vuelve a empezar.
 
-import '../../src/ui/styles/tokens.css';
-import '../../src/ui/styles/base.css';
-import '../../src/ui/styles/components.css';
-import '../canvas.css';
-
-import { db } from '../../src/core/database/db.ts';
+import { createContent } from '../../src/core/content.ts';
 import { GameState } from '../../src/core/State.ts';
 import { PuzzleSystem } from '../../src/modules/PuzzleSystem.ts';
 import type { PuzzleData } from '../../src/modules/puzzle/types.ts';
@@ -23,7 +18,7 @@ const flow = new PuzzleFlow(screens, { confirmGiveUp: async () => true });
 let state = new GameState();
 let puzzle: PuzzleData;
 let version = 0;
-const system = new PuzzleSystem(db, flow, NOVEL.puzzleHost, () => state, async () => puzzle);
+const system = new PuzzleSystem(createContent(), flow, NOVEL.puzzleHost, () => state, async () => puzzle);
 
 async function play() {
     const current = ++version;

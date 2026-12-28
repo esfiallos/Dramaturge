@@ -74,7 +74,9 @@ function createMockAudio() {
     return {
         playBGM:    vi.fn(),
         playSE:     vi.fn(),
-        playVoice:  vi.fn(),
+        playVoice:  vi.fn().mockResolvedValue({ ended: Promise.resolve() }),
+        stopVoice:  vi.fn(),
+        preloadVoice: vi.fn(),
         setVolume:  vi.fn(),
         pauseDuck:  vi.fn(),
         pauseUnduck: vi.fn(),

@@ -1,6 +1,5 @@
 // dev/puzzles.ts — arranque del editor de acertijos: une lista, fichas, vista previa, revisión y guardado.
 
-import './puzzles.css';
 import { createPuzzle, TEMPLATES } from '../src/modules/puzzle/catalog.ts';
 import { PUZZLE_ID } from '../src/modules/puzzle/load.ts';
 import type { PuzzleFile } from '../src/modules/puzzle/types.ts';
@@ -10,9 +9,7 @@ import { ask } from './editor/dialog.ts';
 import { deletePuzzle, loadProject, openPuzzle, type Project, ProjectError, puzzleUses, savePuzzle } from './project.ts';
 import { review, serialize } from './puzzles/file.ts';
 import { createForm } from './puzzles/form.ts';
-import { mountShell, toast } from './shared/shell.js';
-
-mountShell('puzzles');
+import { toast } from './shared/shell.js';
 
 const byId = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const DRAFT = 'puzzle_draft';

@@ -5,64 +5,52 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <link rel="icon" type="image/svg+xml" href="/assets/icons/favicon.svg">
     <title>Personajes · Dramaturge</title>
+    <!-- Estilos aquí y no en el JS: así la página nunca se ve a medio vestir. -->
+    <link rel="stylesheet" href="/src/ui/styles/tokens.css">
+    <link rel="stylesheet" href="/dev/shared/dev.css">
+    <link rel="stylesheet" href="/dev/characters.css">
+    <script type="module" src="./shared/shell.js" blocking="render"></script>
 </head>
-<body>
+<body data-page="characters">
     <div class="toolbar">
         <strong id="char-count"></strong>
         <span class="spacer"></span>
-        <button type="button" class="btn" data-icon="copy" id="btn-export">Exportar para seed.js</button>
         <button type="button" class="btn btn--primary" data-icon="plus" id="btn-new">Nuevo personaje</button>
     </div>
+    <div id="rescue" class="notice" hidden></div>
     <main id="char-list"></main>
 
-    <dialog id="form-dialog">
+    <dialog id="form-dialog" class="character">
         <form id="char-form" novalidate>
             <h2 id="form-title"></h2>
             <div class="dialog__body">
                 <div class="field-row">
-                    <label class="field">Nombre en los diálogos<input id="f-name" placeholder="Valeria" autocomplete="off"></label>
-                    <label class="field">ID para el guion<input id="f-id" placeholder="valeria" autocomplete="off" spellcheck="false"></label>
+                    <label class="field">Nombre en los diálogos<input data-field="name" placeholder="Valeria" autocomplete="off"><small class="problem" role="alert"></small></label>
+                    <label class="field">ID para el guion<input data-field="id" placeholder="valeria" autocomplete="off" spellcheck="false"><small class="problem" role="alert"></small></label>
                 </div>
                 <div class="field-row">
-                    <label class="field">Carpeta de imágenes<input id="f-basepath" placeholder="/assets/sprites/valeria/" autocomplete="off" spellcheck="false"></label>
-                    <label class="field">Prefijo de voces<input id="f-voice" placeholder="VAL_" autocomplete="off" spellcheck="false"></label>
+                    <label class="field">Carpeta de imágenes<select data-field="folder"></select><small class="problem" role="alert"></small></label>
+                    <label class="field">Prefijo de voces<input data-field="voicePrefix" placeholder="VAL_" autocomplete="off" spellcheck="false"><small class="problem" role="alert"></small></label>
                 </div>
                 <fieldset>
                     <legend>Poses</legend>
-                    <div class="pose-row pose-row--head muted"><span></span><span>Nombre en el guion</span><span>Archivo de imagen</span><span></span></div>
+                    <p class="muted">La primera es la que se usa al añadir al personaje a una escena.</p>
                     <div id="poses-list"></div>
-                    <button type="button" class="btn" data-icon="plus" id="btn-add-pose">Añadir pose</button>
+                    <small class="problem" data-problem="poses" role="alert"></small>
+                    <div id="spare" hidden>
+                        <p><strong>Imágenes de la carpeta sin usar.</strong> Pulsa una para añadirla.</p>
+                        <div id="spare-list"></div>
+                    </div>
+                    <label class="drop" id="drop">Arrastra aquí imágenes PNG, JPG o WebP, o <u>elígelas</u>. Cada una será una pose.
+                        <input type="file" id="sprite-files" accept=".png,.jpg,.jpeg,.webp" multiple></label>
                 </fieldset>
-                <p id="form-error" role="alert"></p>
             </div>
             <div class="dialog__actions">
-                <button type="button" class="btn" data-close>Cancelar</button>
+                <button type="button" class="btn" id="btn-cancel">Cancelar</button>
                 <button type="submit" class="btn btn--primary">Guardar personaje</button>
             </div>
         </form>
     </dialog>
-
-    <dialog id="delete-dialog">
-        <h2 id="delete-title"></h2>
-        <p class="dialog__body">Se borrará de este navegador y no podrás recuperarlo. Las imágenes no se tocan.</p>
-        <div class="dialog__actions">
-            <button type="button" class="btn" data-close>Cancelar</button>
-            <button type="button" class="btn btn--danger" id="btn-delete">Eliminar</button>
-        </div>
-    </dialog>
-
-    <dialog id="export-dialog">
-        <h2>Exportar personajes</h2>
-        <div class="dialog__body">
-            <p>Reemplaza la lista <code>CHARACTERS</code> de <code>src/core/database/seed.js</code> con esto para que los personajes viajen con el proyecto.</p>
-            <pre id="export-code" tabindex="0"></pre>
-        </div>
-        <div class="dialog__actions">
-            <button type="button" class="btn" data-close>Cerrar</button>
-            <button type="button" class="btn" data-icon="save" id="btn-export-dl">Descargar</button>
-            <button type="button" class="btn btn--primary" data-icon="copy" id="btn-export-copy">Copiar</button>
-        </div>
-    </dialog>
-    <script type="module" src="./characters.js"></script>
+    <script type="module" src="./characters.ts"></script>
 </body>
 </html>

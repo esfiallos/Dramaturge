@@ -2,6 +2,7 @@
 
 import { describe, expect, it, vi } from 'vitest';
 import { Dramaturge } from '../src/core/Engine.ts';
+import { Character } from '../src/core/models/Character.ts';
 import { KParser } from '../src/core/parser/Parser.ts';
 import { GameState } from '../src/core/State.ts';
 
@@ -38,14 +39,14 @@ function createStage(saveManager: object | null = null) {
     };
     const character = (id: string) => ({ id, name: id, basePath: '/s/', voicePrefix: '', poses: [{ alias: 'neutral', file: id }] });
     const db = { characters: { get: async (id: string) => character(id) } };
-    const audio = { playBGM: vi.fn(), playSE: vi.fn(), playVoice: vi.fn(), setVolume: vi.fn() };
+    const audio = { playBGM: vi.fn(), playSE: vi.fn(), playVoice: vi.fn(async (_name: string) => ({ ended: Promise.resolve() })), stopVoice: vi.fn(), preloadVoice: vi.fn(), setVolume: vi.fn() };
     const engine = new Dramaturge(db as never, renderer as never, audio as never, new GameState(), saveManager as never);
     const start = async (script: string) => {
         await engine.loadScript(new KParser().analyze(script).instructions);
         void engine.next();
         await flush();
     };
-    return { engine, renderer, log, pending, start };
+    return { engine, renderer, audio, log, pending, start };
 }
 
 describe('Orden de las animaciones', () => {
@@ -236,4 +237,58 @@ describe('Guardar y cargar vuelve a donde se estaba', () => {
         const { log } = await saveAndLoad('narrate "Uno."\nif flag.a == true\nnarrate "Nunca."\nendif', 1);
         expect(log).toEqual([]);
     });
+});
+
+describe('La voz va con su bloque', () => {
+    const script = 'ana:neutral "Uno." [001]\nana:neutral "Dos." [002]\nnarrate "Tres."';
+
+    it('suena antes de escribir, se corta al avanzar y se prepara la siguiente', async () => {
+        const { engine, audio, log, start } = createStage();
+        let begin!: () => void;
+        audio.playVoice.mockImplementationOnce((name) => new Promise((resolve) => {
+            begin = () => { log.push(name); resolve({ ended: Promise.resolve() }); };
+        }));
+        await start(script);
+        expect(log).toEqual([]);
+        begin();
+        await flush();
+        expect(log).toEqual(['001', '“Uno.”']);
+        expect(audio.preloadVoice).toHaveBeenCalledWith('002');
+
+        const stops = audio.stopVoice.mock.calls.length;
+        await engine.next();
+        expect(audio.stopVoice.mock.calls.length).toBe(stops + 1);
+        expect(audio.playVoice).toHaveBeenLastCalledWith('002');
+    });
+
+    it('en Auto se espera a que termine de hablar', async () => {
+        vi.useFakeTimers();
+        try {
+            const { engine, audio, log } = createStage();
+            let end!: () => void;
+            audio.playVoice.mockResolvedValueOnce({ ended: new Promise<void>((resolve) => { end = resolve; }) });
+            engine.autoMode = true;
+            await engine.loadScript(new KParser().analyze(script).instructions);
+            void engine.next();
+            await vi.advanceTimersByTimeAsync(60_000);
+            expect(log).toEqual(['“Uno.”']);
+            end();
+            await vi.advanceTimersByTimeAsync(5_000);
+            expect(log).toContain('“Dos.”');
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
+    it('al saltar texto leído no hay voces', async () => {
+        const { engine, audio, start } = createStage();
+        engine.skipMode = true;
+        await start(script);
+        expect(audio.playVoice).not.toHaveBeenCalled();
+    });
+});
+
+it('un personaje puede tener más de ocho poses', () => {
+    const poses = Array.from({ length: 12 }, (_, i) => ({ alias: `p${i}`, file: `f${i}` }));
+    expect(new Character({ id: 'a', name: 'A', basePath: '/s/', voicePrefix: '', poses }).getSprite('p11')).toBe('/s/f11');
 });

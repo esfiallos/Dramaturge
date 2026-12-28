@@ -1,6 +1,7 @@
 // src/modules/Audio.js
 
 import { Howl, Howler } from 'howler';
+import { createFormatResolver } from './imageFormats.ts';
 
 // ─── Constantes ───────────────────────────────────────────────────────────────
 
@@ -14,6 +15,11 @@ const AUDIO_CHANNEL_PATHS = {
 
 /** Formatos en orden de preferencia — Howler elige el primero compatible */
 const SUPPORTED_AUDIO_FORMATS = ['mp3', 'ogg'];
+
+/** Una voz existe en un solo formato: se prueban hasta dar con él. WebM es lo que graba el editor. */
+const VOICE_FORMATS = ['mp3', 'webm', 'ogg', 'm4a', 'wav'];
+/** Lo que el texto espera a su voz. Si tarda más, empieza sin ella. */
+const VOICE_START_LIMIT_MS = 600;
 
 const BGM_DUCK_FACTOR_VOICE  = 0.35; // BGM baja al 35% mientras habla un personaje
 const BGM_DUCK_FACTOR_PAUSED = 0.20; // BGM baja al 20% al abrir el menú de pausa
@@ -58,7 +64,7 @@ const BGM_STOP_FADE_MS    = 1000;
  * const audio = new AudioManager();
  * audio.unlock(); // llamar tras el primer gesto del usuario
  * await audio.playBGM('track_01', 0.4);
- * await audio.playVoice('VAL_001.mp3');
+ * await audio.playVoice('VAL_001');
  */
 export class AudioManager {
 
@@ -81,6 +87,20 @@ export class AudioManager {
 
     /** @type {Howl|null} */
     #activeVoiceHowl = null;
+
+    /** Termina la espera de quien aguarda el final de la voz. */
+    #endVoice = () => {};
+
+    /** Cambia con cada voz: una que termina de cargar tarde ya no suena. */
+    #voiceRun = 0;
+
+    /** @type {{ name: string, howl: Promise<Howl|null> } | null} La voz del próximo diálogo. */
+    #preloadedVoice = null;
+
+    #loadVoice = createFormatResolver((url) => new Promise((resolve, reject) => {
+        /** @type {Howl} */
+        const howl = new Howl({ src: [url], onload: () => resolve(howl), onloaderror: (_id, error) => reject(error) });
+    }), VOICE_FORMATS);
 
     /** @type {Howl|null} */
     #activeSeHowl = null;
@@ -155,28 +175,59 @@ export class AudioManager {
     }
 
     /**
-     * Reproduce una línea de voz. Interrumpe cualquier voz anterior.
-     * Al terminar, restaura el BGM al volumen base (unduck).
+     * Reproduce la voz de un bloque de texto; interrumpe la anterior.
+     * Se resuelve cuando empieza a sonar, para que el texto salga a la vez.
      *
-     * @param {string} voiceFilename - Nombre del archivo con extensión (ej: 'VAL_001.mp3')
+     * @param {string} name - Nombre sin extensión (ej: 'VAL_001')
+     * @returns {Promise<{ ended: Promise<void> }>} `ended`: terminó, se cortó o no existe.
      */
-    async playVoice(voiceFilename) {
-        this.#activeVoiceHowl?.stop();
+    async playVoice(name) {
+        this.stopVoice();
+        const run = this.#voiceRun;
+        const ended = new Promise((resolve) => { this.#endVoice = () => resolve(undefined); });
 
-        const voicePath = `${AUDIO_CHANNEL_PATHS.voice}${voiceFilename}`;
-
-        this.#activeVoiceHowl = new Howl({
-            src:    [voicePath],
-            volume: this.#channelVolumes.voice,
-            onplay: () => this.#duckBgmForVoice(),
-            onend:  () => this.#unduckBgmAfterVoice(),
-            onstop: () => this.#unduckBgmAfterVoice(),
-            onloaderror: (id, error) => {
-                console.warn(`[Audio] Voz no encontrada: "${voiceFilename}"`, error);
-            },
+        const loading = this.#preloadedVoice?.name === name ? this.#preloadedVoice.howl : this.#loadVoice(this.#voicePath(name));
+        this.#preloadedVoice = null;
+        const started = loading.then((howl) => {
+            if (run !== this.#voiceRun) return howl?.unload();
+            if (!howl) {
+                console.warn(`[Audio] Voz no encontrada: "${name}"`);
+                return this.#endVoice();
+            }
+            this.#activeVoiceHowl = howl;
+            howl.volume(this.#channelVolumes.voice);
+            howl.on('play', () => this.#duckBgmForVoice());
+            howl.on('end', () => this.stopVoice());
+            howl.on('playerror', () => this.stopVoice());
+            howl.play();
         });
+        await Promise.race([started, new Promise((resolve) => setTimeout(resolve, VOICE_START_LIMIT_MS))]);
+        return { ended };
+    }
 
-        this.#activeVoiceHowl.play();
+    /** Corta la voz: su bloque terminó. */
+    stopVoice() {
+        this.#voiceRun++;
+        const howl = this.#activeVoiceHowl;
+        this.#activeVoiceHowl = null;
+        if (howl) {
+            howl.off();
+            howl.stop();
+            howl.unload();
+            this.#unduckBgmAfterVoice();
+        }
+        this.#endVoice();
+    }
+
+    /** Descarga la voz del próximo diálogo para que empiece con su texto. */
+    preloadVoice(name) {
+        if (this.#preloadedVoice?.name === name) return;
+        void this.#preloadedVoice?.howl.then((howl) => howl?.unload());
+        this.#preloadedVoice = { name, howl: this.#loadVoice(this.#voicePath(name)) };
+    }
+
+    #voicePath(name) {
+        return `${AUDIO_CHANNEL_PATHS.voice}${name}`;
     }
 
     /**

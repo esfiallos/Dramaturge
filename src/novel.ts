@@ -1,7 +1,7 @@
 // src/novel.ts — lo único que el motor sabe de la novela que está ejecutando.
 //
 // Dramaturge es el motor. La novela son estos datos, los guiones de
-// `public/scripts/`, los assets y `core/database/seed.js`.
+// `public/scripts/`, los assets y `public/characters.json`.
 // Lo que hay ahora es una historia de prueba: para empezar la de verdad se
 // cambia este archivo y ese contenido, no el motor.
 

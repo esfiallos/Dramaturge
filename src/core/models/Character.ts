@@ -9,7 +9,7 @@ export interface PoseDefinition {
     file: string | null;
 }
 
-/** Personaje tal como se guarda en la DB (y, desde E2, en los archivos de contenido). */
+/** Personaje tal como está en `public/characters.json`. */
 export interface CharacterData {
     id: string;
     name: string;
@@ -20,17 +20,13 @@ export interface CharacterData {
     poses: Array<Partial<PoseDefinition> | null>;
 }
 
-/** Número fijo de slots de pose del panel de personajes. */
-const POSE_SLOT_COUNT = 8;
-
 // ─── Character ────────────────────────────────────────────────────────────────
 
 /**
- * Modelo de un personaje cargado en memoria desde la DB.
+ * Modelo de un personaje cargado en memoria.
  *
  * Encapsula la resolución de sprites por alias de pose.
- * Se instancia desde `CharacterData` (objeto plano de Dexie) —
- * nunca se serializa de vuelta a la DB.
+ * Se instancia desde `CharacterData` y nunca se serializa de vuelta.
  *
  * @example
  * const character = new Character(characterData);
@@ -46,7 +42,7 @@ export class Character {
     /** Ruta base de la carpeta de sprites. */
     readonly basePath: string;
 
-    /** Prefijo de archivos de voz, ej: 'VAL_' → 'VAL_001.mp3'. */
+    /** Prefijo de archivos de voz, ej: 'VAL_' → 'VAL_001'. */
     readonly voicePrefix: string;
 
     /** Poses disponibles para este personaje. */
@@ -58,11 +54,7 @@ export class Character {
         this.basePath    = characterData.basePath;
         this.voicePrefix = characterData.voicePrefix;
 
-        // Normalizar a 8 slots — estructura fija del panel de personajes
-        this.#poses = Array.from({ length: POSE_SLOT_COUNT }, (_, index) => ({
-            alias: characterData.poses?.[index]?.alias ?? null,
-            file:  characterData.poses?.[index]?.file  ?? null,
-        }));
+        this.#poses = (characterData.poses ?? []).map((pose) => ({ alias: pose?.alias ?? null, file: pose?.file ?? null }));
     }
 
     // ── API pública ────────────────────────────────────────────────────────

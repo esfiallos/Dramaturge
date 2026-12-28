@@ -1,7 +1,7 @@
 // @ts-nocheck — corre en Node; el proyecto no incluye sus tipos.
 // dev/server/projectFiles.js — plugin de Vite, solo en `npm run dev`:
 // el editor lista, abre y guarda escenas en public/scripts/, acertijos en public/puzzles/
-// y sube imágenes a public/assets/puzzles/.
+// guarda los personajes en public/characters.json, y sube imágenes y voces a public/assets/.
 
 import { createHash } from 'node:crypto';
 import { mkdir, readdir, readFile, realpath, unlink, writeFile } from 'node:fs/promises';
@@ -10,12 +10,16 @@ import { dirname, join, resolve, sep } from 'node:path';
 export const API = '/__taller';
 const MAX_BYTES = 2_000_000;
 const MAX_IMAGE_BYTES = 8_000_000;
+const MAX_SPRITE_BYTES = 25_000_000;
+const MAX_VOICE_BYTES = 50_000_000;
 
 /** Carpetas y archivo con letras, números, `_` y `-`. Sin puntos: no hay forma de subir de carpeta. */
 const SCENE_PATH = /^[\w-]+(?:\/[\w-]+)*$/;
 
 const PUZZLE_ID = /^\w+$/;
 const IMAGE_NAME = /^[\w-]+\.(png|jpg|jpeg|webp)$/;
+const SPRITE_NAME = /^[\w-]+\/[\w-]+\.(png|jpg|jpeg|webp)$/;
+const VOICE_NAME = /^(\w+)\.(mp3|ogg|wav|webm|m4a)$/;
 const IMAGES = ['.webp', '.png', '.jpg', '.jpeg'];
 const AUDIO = ['.mp3', '.ogg', '.wav', '.webm', '.m4a'];
 
@@ -25,6 +29,21 @@ function isImage(bytes, extension) {
     if (extension === 'webp') return bytes.toString('latin1', 0, 4) === 'RIFF' && bytes.toString('latin1', 8, 12) === 'WEBP';
     return bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff;
 }
+
+/** Lo mismo con el sonido. */
+function isAudio(bytes, extension) {
+    const text = (from, to) => bytes.toString('latin1', from, to);
+    switch (extension) {
+        case 'wav':  return text(0, 4) === 'RIFF' && text(8, 12) === 'WAVE';
+        case 'ogg':  return text(0, 4) === 'OggS';
+        case 'webm': return bytes.subarray(0, 4).equals(Buffer.from([0x1a, 0x45, 0xdf, 0xa3]));
+        case 'm4a':  return text(4, 8) === 'ftyp';
+        default:     return text(0, 3) === 'ID3' || (bytes[0] === 0xff && (bytes[1] & 0xe0) === 0xe0);
+    }
+}
+
+/** `actor:pose "texto" [voz]`, también con el texto en varias líneas. */
+const VOICED_LINE = /^[ \t]*(\w+):\w+\s+"(?:[^"\\]|\\.)*"[ \t]*\[(\w+)\]/gm;
 
 class RequestError extends Error {
     constructor(status, message, data = {}) {
@@ -80,6 +99,9 @@ export function createHandler(publicDir) {
     const scripts = resolve(publicDir, 'scripts');
     const puzzles = resolve(publicDir, 'puzzles');
     const images  = resolve(publicDir, 'assets/puzzles');
+    const sprites = resolve(publicDir, 'assets/sprites');
+    const voices  = resolve(publicDir, 'assets/audio/voice');
+    const characters = resolve(publicDir, 'characters.json');
 
     /** Ruta del archivo, o error si un enlace simbólico lo saca de su carpeta. */
     async function inside(root, name) {
@@ -141,6 +163,27 @@ export function createHandler(publicDir) {
         try { JSON.parse(text); } catch { throw new RequestError(400, 'El acertijo no es un JSON válido.'); }
     };
 
+    const assertCharacters = (text) => {
+        let list;
+        try { list = JSON.parse(text); } catch { /* se avisa abajo */ }
+        const valid = Array.isArray(list) && list.every((item) => PUZZLE_ID.test(item?.id ?? '') && Array.isArray(item.poses));
+        if (!valid) throw new RequestError(400, 'La lista de personajes no es válida.');
+        if (new Set(list.map(({ id }) => id)).size < list.length) throw new RequestError(400, 'Hay dos personajes con el mismo ID.');
+    };
+
+    async function sceneTexts() {
+        const names = await list(scripts, ['.dan']);
+        return Promise.all(names.map(async (scene) => ({ scene, text: await read(join(scripts, `${scene}.dan`)) ?? '' })));
+    }
+
+    const voiceName = (name) => {
+        const match = VOICE_NAME.exec(name ?? '');
+        if (!match) throw new RequestError(400, 'Audio no válido: MP3, OGG, WAV, WebM o M4A, con letras sin tilde, números y _ en el nombre.');
+        return { base: match[1], extension: match[2] };
+    };
+    /** Grabaciones con ese nombre, en cualquier formato. */
+    const takesOf = async (base) => (await list(voices, AUDIO, true)).filter((name) => name.replace(/\.\w+$/, '') === base);
+
     const routes = {
         'GET /content': async () => ({
             scenes:      await list(scripts, ['.dan']),
@@ -150,6 +193,11 @@ export function createHandler(publicDir) {
             // Las que puede mostrar un acertijo, desde public/assets/.
             images:      (await Promise.all(['puzzles', 'bg', 'cg'].map(async (folder) =>
                 (await list(join(publicDir, 'assets', folder), IMAGES, true)).map((name) => `${folder}/${name}`)))).flat(),
+            sprites:     await list(sprites, IMAGES),
+            voices:      await list(voices, AUDIO, true),
+            /** Qué voz nombra cada diálogo de cada escena. */
+            voiceUses:   (await sceneTexts()).flatMap(({ scene, text }) =>
+                [...text.matchAll(VOICED_LINE)].map(([, actor, vo]) => ({ scene, actor, vo }))),
             puzzles:     await Promise.all((await list(puzzles, ['.json'])).filter((id) => PUZZLE_ID.test(id)).map(async (id) => {
                 try { return { id, title: String(JSON.parse(await read(join(puzzles, `${id}.json`))).title ?? '') }; }
                 catch { return { id, title: '' }; }
@@ -175,6 +223,62 @@ export function createHandler(publicDir) {
                 if (new RegExp(`^\\s*puzzle\\s+${id}\\s`, 'm').test(await read(join(scripts, `${scene}.dan`)) ?? '')) uses.push(scene);
             }
             return { scenes: uses };
+        },
+
+        'GET /characters': async () => {
+            const text = await read(characters);
+            return { text: text ?? '[]', version: text === null ? null : versionOf(text) };
+        },
+        'PUT /characters': async (_path, request) => save(characters, request, assertCharacters),
+        /** Escenas y acertijos que nombran al personaje, y con qué poses. */
+        'GET /character-uses': async (id) => {
+            if (!PUZZLE_ID.test(id ?? '')) throw new RequestError(400, 'ID no válido.');
+            const scenes = [];
+            for (const { scene, text } of await sceneTexts()) {
+                const code = text.replace(/^\s*#.*$/gm, '').replace(/"(?:[^"\\]|\\.)*"/g, '""');
+                if (!new RegExp(`\\b${id}\\b`).test(code)) continue;
+                scenes.push({ scene, poses: [...new Set([...code.matchAll(new RegExp(`\\b${id}:(\\w+)`, 'g'))].map(([, pose]) => pose))] });
+            }
+            const hosted = [];
+            for (const puzzle of await list(puzzles, ['.json'])) {
+                try { if (JSON.parse(await read(join(puzzles, `${puzzle}.json`))).host?.character === id) hosted.push(puzzle); } catch { /* roto: lo avisa su editor */ }
+            }
+            return { scenes, puzzles: hosted };
+        },
+
+        'PUT /sprite': async (name, request) => {
+            const extension = SPRITE_NAME.exec(name ?? '')?.[1];
+            if (!extension) throw new RequestError(400, 'Imagen no válida: PNG, JPG o WebP, con letras, números y guiones en el nombre.');
+            const path = name.replace(/\.\w+$/, '');
+            // Sin mirar el formato: el motor no distingue feliz.png de feliz.webp.
+            if ((await list(sprites, IMAGES)).includes(path)) throw new RequestError(409, `Ya hay una imagen llamada ${path}.`);
+            const file = await inside(sprites, name);
+            const bytes = await readBytes(request, MAX_SPRITE_BYTES, 'La imagen pesa demasiado: como mucho 25 MB.');
+            if (!isImage(bytes, extension)) throw new RequestError(400, 'El archivo no es una imagen PNG, JPG o WebP.');
+            await mkdir(dirname(file), { recursive: true });
+            await writeFile(file, bytes, { flag: 'wx' });
+            return {};
+        },
+
+        /** Guarda una grabación. Con `X-Replace: 1` sustituye a la que hubiera, en cualquier formato. */
+        'PUT /voice': async (name, request) => {
+            const { base, extension } = voiceName(name);
+            const file = await inside(voices, name);
+            const old = await takesOf(base);
+            if (old.length && request.headers['x-replace'] !== '1') throw new RequestError(409, `Ya hay una grabación ${old[0]}.`);
+            const bytes = await readBytes(request, MAX_VOICE_BYTES, 'El audio pesa demasiado: como mucho 50 MB.');
+            if (!isAudio(bytes, extension)) throw new RequestError(400, `El archivo no es un audio ${extension.toUpperCase()}.`);
+            await mkdir(voices, { recursive: true });
+            await writeFile(file, bytes);
+            for (const take of old) if (take !== name) await unlink(join(voices, take));
+            return {};
+        },
+        'DELETE /voice': async (name) => {
+            voiceName(name);
+            await unlink(await inside(voices, name)).catch((error) => {
+                throw isMissing(error) ? new RequestError(404, `No existe ${name}.`) : error;
+            });
+            return {};
         },
 
         'PUT /image': async (name, request) => {

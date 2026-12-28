@@ -5,8 +5,13 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <link rel="icon" type="image/svg+xml" href="/assets/icons/favicon.svg">
     <title>Acertijos · Dramaturge</title>
+    <!-- Estilos aquí y no en el JS: así la página nunca se ve a medio vestir. -->
+    <link rel="stylesheet" href="/src/ui/styles/tokens.css">
+    <link rel="stylesheet" href="/dev/shared/dev.css">
+    <link rel="stylesheet" href="/dev/puzzles.css">
+    <script type="module" src="./shared/shell.js" blocking="render"></script>
 </head>
-<body>
+<body data-page="puzzles">
     <main class="workshop">
         <nav class="panel list" aria-label="Acertijos del proyecto">
             <h2>Acertijos <button type="button" class="btn btn--primary" data-icon="plus" id="btn-new">Nuevo</button></h2>

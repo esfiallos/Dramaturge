@@ -44,6 +44,12 @@ dialog h2 { padding: 1.1rem 1.5rem .3rem; font: 700 1.6rem var(--font-display); 
 dialog .dialog__body { display: grid; gap: 1rem; padding: .5rem 1.5rem 1rem; }
 dialog .dialog__actions { position: sticky; bottom: 0; display: flex; justify-content: flex-end; gap: .6rem; padding: .9rem 1.5rem; background: var(--paper); border-top: 1.5px solid var(--line); }
 
-.dev-toast { position: fixed; left: 50%; bottom: 1.5rem; z-index: 50; padding: .6rem 1.3rem; color: #fff; background: var(--teal-ink); border-radius: 2rem; opacity: 0; transform: translate(-50%, 1rem); transition: .2s; pointer-events: none; }
+.dialog__list { max-height: 40vh; overflow-y: auto; padding-left: 1.2rem; }
+.dev-toast { position: fixed; inset: auto auto 1.5rem 50%; margin: 0; border: 0; padding: .6rem 1.3rem; color: #fff; background: var(--teal-ink); border-radius: 2rem; opacity: 0; transform: translate(-50%, 1rem); transition: .2s; pointer-events: none; }
 .dev-toast--error { background: var(--danger); }
 .dev-toast--visible { opacity: 1; transform: translate(-50%, 0); }
+
+/* Zona donde soltar archivos; también se pulsa. */
+.drop { display: block; padding: .9rem 1rem; text-align: center; color: var(--ink-soft); border: 2px dashed var(--line); border-radius: .8rem; cursor: pointer; }
+.drop:hover, .drop:focus-within, .drop.is-over { color: var(--teal-ink); border-color: var(--teal); background: var(--teal-wash); }
+.drop input { position: absolute; width: 1px; height: 1px; opacity: 0; }
