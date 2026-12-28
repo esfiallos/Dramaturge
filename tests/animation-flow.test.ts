@@ -27,6 +27,7 @@ function createStage(saveManager: object | null = null) {
         fxShake: vi.fn((..._args: unknown[]) => animate('shake')),
         fxFlash: vi.fn(() => animate('flash')),
         fxVignette: vi.fn(() => animate('vignette')),
+        setBackgroundMotion: vi.fn((_motion: string | null, _instant?: boolean) => {}),
         updateSprite: vi.fn(() => animate('pose')),
         pause: vi.fn((ms: number) => animate(`wait ${ms}`).then(({ finished }) => finished)),
         typewriter: vi.fn(async (_name: string | null, text: string, done: () => void) => { log.push(`“${text}”`); done(); }),
@@ -48,6 +49,25 @@ function createStage(saveManager: object | null = null) {
     };
     return { engine, renderer, audio, log, pending, start };
 }
+
+describe('Fondo vivo', () => {
+    it('no detiene la historia, y se guarda hasta que se apaga', async () => {
+        const { engine, renderer, log, start } = createStage();
+        await start('bg.motion drift\nnarrate "Uno."\nbg.motion off\nnarrate "Dos."');
+        expect(log).toEqual(['“Uno.”']);
+        expect(renderer.setBackgroundMotion).toHaveBeenLastCalledWith('drift', false);
+        const saved = GameState.fromJSON(engine.state.toJSON());
+        expect(saved.visualState.motion).toBe('drift');
+
+        await engine.next();
+        await flush();
+        expect(renderer.setBackgroundMotion).toHaveBeenLastCalledWith(null, false);
+        expect(engine.state.toJSON().visualState).not.toHaveProperty('motion');
+
+        await engine.resumeFromState(saved);
+        expect(renderer.setBackgroundMotion).toHaveBeenLastCalledWith('drift', true);
+    });
+});
 
 describe('Orden de las animaciones', () => {
     it('cada acción empieza cuando la anterior terminó', async () => {

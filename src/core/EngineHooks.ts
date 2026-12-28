@@ -27,6 +27,7 @@ export type EngineRenderer = Pick<Renderer,
     | 'moveCamera'
     | 'fxShake'
     | 'fxFlash'
+    | 'setBackgroundMotion'
     | 'fxVignette'
     | 'typewriter'
     | 'skipTypewriter'

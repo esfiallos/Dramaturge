@@ -86,6 +86,11 @@ export interface BgChangeInstruction extends Base<'BG_CHANGE'>, Timing {
     effect?: string;
 }
 
+/** `bg.motion drift`: el fondo se mueve sin parar hasta `off`. */
+export interface BgMotionInstruction extends Base<'BG_MOTION'> {
+    motion: 'drift' | 'sway' | 'off';
+}
+
 /** `audio.bgm play[track_01] 0.4` */
 export interface AudioInstruction extends Base<'AUDIO'> {
     audioType: 'bgm' | 'se';
@@ -246,6 +251,7 @@ export type StageInstruction =
     | SpriteHideInstruction
     | SpriteMoveInstruction
     | BgChangeInstruction
+    | BgMotionInstruction
     | CameraZoomInstruction
     | CameraPanInstruction
     | CameraRollInstruction

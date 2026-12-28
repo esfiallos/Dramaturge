@@ -36,6 +36,7 @@ export const KEYWORD_USAGE: Readonly<Record<string, string>> = {
     'end':        '`end`, solo, en su propia línea',
     'narrate':    '`narrate "Texto."`',
     'bg.set':     '`bg.set fondo [efecto] [tiempo]`, por ejemplo `bg.set forest fade 2s`',
+    'bg.motion':  '`bg.motion drift`, `bg.motion sway` o `bg.motion off`',
     'audio.bgm':  '`audio.bgm play[pista] [volumen]`',
     'audio.se':   '`audio.se play[efecto] [volumen]`',
     'wait':       '`wait 2s` o `wait 500ms`',

@@ -88,7 +88,9 @@ const entranceFields = (going: boolean): Field[] => [
         key: 'effect', label: 'Animación', kind: 'choice', optional: true, placeholder: 'Fundido',
         options: choice({
             slide: going ? 'Sale por un lado' : 'Entra por un lado', zoom: going ? 'Se encoge' : 'Crece',
-            silhouette: going ? 'Se vuelve sombra' : 'Sombra que toma color', none: 'Sin animación',
+            silhouette: going ? 'Se vuelve sombra' : 'Sombra que toma color',
+            orbs: going ? 'Se deshace en esferas de luz' : 'Esferas de luz que lo forman',
+            sweep: going ? 'Algo cruza y se lo lleva' : 'Algo cruza y lo descubre', none: 'Sin animación',
         }),
     },
     {
@@ -96,6 +98,15 @@ const entranceFields = (going: boolean): Field[] => [
         options: choice({ left: 'Izquierda', right: 'Derecha', up: 'Arriba', down: 'Abajo' }),
         when: (values) => values.effect === 'slide',
     },
+    {
+        key: 'side', label: 'Viene desde', kind: 'choice', optional: true, placeholder: 'El lado más cercano',
+        options: choice({ left: 'Izquierda', right: 'Derecha' }),
+        when: (values) => values.effect === 'sweep',
+    },
+    // La duración normal depende de la animación.
+    { ...duration(going ? TIMING.exit : TIMING.enter), when: ({ effect }) => effect !== 'orbs' && effect !== 'sweep' },
+    { ...duration(TIMING.orbs), when: ({ effect }) => effect === 'orbs' },
+    { ...duration(TIMING.sweep), when: ({ effect }) => effect === 'sweep' },
 ];
 const FLAG_KEY: Field = { key: 'key', label: 'Dato', kind: 'name', help: 'Un nombre para recordarlo, sin espacios: miki_confio.' };
 const FLAG_VALUE: Field = { key: 'value', label: 'Valor', kind: 'name', help: 'true (sí), false (no), un número o una palabra.' };
@@ -108,7 +119,7 @@ const join = (...parts: (string | false | undefined)[]) => parts.filter(Boolean)
 const place = (slot = '') => (SLOTS as Record<string, string>)[slot]?.toLowerCase() ?? `${Math.round(Number(slot) * 100)} %`;
 const time  = (value?: string) => value && value.replace(/ms$/, ' ms').replace(/(\d)s$/, '$1 s').replace('.', ',');
 const EFFECT_NAMES: Record<string, string> = {
-    fade: 'fundido', dissolve: 'fundido', slide: 'desliza', zoom: 'zoom', silhouette: 'sombra', none: 'sin animación',
+    fade: 'fundido', dissolve: 'fundido', slide: 'desliza', zoom: 'zoom', silhouette: 'sombra', orbs: 'esferas de luz', sweep: 'barrido', none: 'sin animación',
 };
 const effect = (v: Values) => v.effect && [EFFECT_NAMES[v.effect] ?? v.effect, v.side && SIDES[v.side as keyof typeof SIDES]].filter(Boolean).join(' ');
 const tail   = (v: Values) => join(time(v.time), v.nowait && 'sin esperar');
@@ -136,13 +147,13 @@ export const COMMANDS: Command[] = [
     {
         id: 'show', type: 'SPRITE_SHOW', group: 'actor', label: 'Entra personaje',
         help: 'Aparece en escena. Si ya estaba, se desplaza y cambia de pose.',
-        fields: [ACTOR, POSE, { key: 'slot', label: 'Dónde', kind: 'position' }, ...entranceFields(false), duration(TIMING.enter), NOWAIT],
+        fields: [ACTOR, POSE, { key: 'slot', label: 'Dónde', kind: 'position' }, ...entranceFields(false), NOWAIT],
         initial: { actor: '', pose: '', slot: 'center' },
         summary: (v, names) => join(`Entra ${names.actor(v.actor!)} (${v.pose})`, place(v.slot), effect(v), tail(v)),
     },
     {
         id: 'hide', type: 'SPRITE_HIDE', group: 'actor', label: 'Sale personaje', help: 'Se va de la escena.',
-        fields: [ACTOR, ...entranceFields(true), duration(TIMING.exit), NOWAIT],
+        fields: [ACTOR, ...entranceFields(true), NOWAIT],
         initial: { actor: '' },
         summary: (v, names) => join(`Sale ${names.actor(v.actor!)}`, effect(v), tail(v)),
     },
@@ -178,6 +189,12 @@ export const COMMANDS: Command[] = [
         ],
         initial: { target: '' },
         summary: (v) => join(`Fondo: ${v.target}`, effect(v), tail(v)),
+    },
+    {
+        id: 'motion', type: 'BG_MOTION', group: 'scene', label: 'Fondo vivo', help: 'El fondo se mueve despacio hasta que lo detengas o cambie la escena con fundido.',
+        fields: [{ key: 'motion', label: 'Movimiento', kind: 'choice', options: choice({ drift: 'Deriva lenta', sway: 'Vaivén, como en un barco', off: 'Detenerlo' }) }],
+        initial: { motion: 'drift' },
+        summary: (v) => (v.motion === 'off' ? 'El fondo se detiene' : `Fondo vivo: ${v.motion === 'sway' ? 'vaivén' : 'deriva lenta'}`),
     },
     {
         id: 'wait', type: 'WAIT', group: 'scene', label: 'Pausa', help: 'Un silencio, sin cuadro de texto.',

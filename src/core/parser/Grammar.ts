@@ -79,6 +79,9 @@ export const KDN_GRAMMAR = {
     // bg.set mansion fade 2s nowait
     BG_COMMAND: /^bg\.set\s+(?<target>\w+)(?:\s+(?<effect>(?!nowait\b)[a-z]\w*)(?:[:\s]\s*(?<time>\d+(?:\.\d+)?(?:ms|s)?)(?=\s|$))?)?(?:\s+(?<nowait>nowait)\b)?/,
 
+    // bg.motion drift  |  bg.motion sway  |  bg.motion off
+    BG_MOTION: /^bg\.motion\s+(?<motion>drift|sway|off)$/,
+
     // ── Audio ─────────────────────────────────────────────────────────────────
     // audio.bgm play[track_01]
     // audio.bgm play[track_01] vol:0.4

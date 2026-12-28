@@ -240,6 +240,7 @@ const PARSE_RULES: ParseRule[] = [
     rule('BG_CHANGE', KDN_GRAMMAR.BG_COMMAND, g => ({
         target: g.target, effect: g.effect, time: g.time, ...(g.nowait && { nowait: true }),
     })),
+    rule('BG_MOTION', KDN_GRAMMAR.BG_MOTION, g => ({ motion: g.motion as 'drift' | 'sway' | 'off' })),
     rule('AUDIO', KDN_GRAMMAR.AUDIO_COMMAND, g => ({
         audioType: g.audioType as 'bgm' | 'se', action: g.action, param: g.param, vol: g.vol,
     })),
@@ -278,7 +279,7 @@ const PARSE_RULES: ParseRule[] = [
 ];
 
 const PARALLEL_CHILDREN: ReadonlySet<string> = new Set<ParallelChild['type']>([
-    'SPRITE_SHOW', 'SPRITE_HIDE', 'SPRITE_MOVE', 'BG_CHANGE', 'AUDIO',
+    'SPRITE_SHOW', 'SPRITE_HIDE', 'SPRITE_MOVE', 'BG_CHANGE', 'BG_MOTION', 'AUDIO',
     'CAMERA_ZOOM', 'CAMERA_PAN', 'CAMERA_ROLL', 'CAMERA_SHAKE', 'CAMERA_RESET',
     'FX_SHAKE', 'FX_FLASH', 'FX_VIGNETTE',
 ]);

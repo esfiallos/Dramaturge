@@ -26,6 +26,7 @@ Motor propio de novela visual (misterio, aventura, mundo fantástico). **Dramatu
 | Editor: dibujo / qué hace cada tecla y cambio / ficha / guardar | `dev/editor/document.ts` / `editing.ts` (puro, con tests) / `inspector.ts` / `files.ts` y `dev/server/` |
 | Quién está en escena en cada punto del guion / panel «Reparto» | `src/core/lang/stage.ts` / `dev/editor/cast.ts` |
 | Duraciones y curvas de las animaciones | `src/modules/stage/presets.ts` |
+| Esferas y barrido / fondo vivo y parallax | `src/modules/stage/veils.ts` / `ambient.ts` |
 | Personajes, fondo, cámara / cuadro de texto y fundidos | `src/modules/stage/` / `src/modules/Renderer.ts`, `Typewriter.ts` |
 | Herramientas de desarrollo | `dev/` (piezas comunes en `dev/shared/`) |
 
@@ -36,7 +37,7 @@ Motor propio de novela visual (misterio, aventura, mundo fantástico). **Dramatu
 3. **`engine.isBlocked` es del motor.** La UI no lo escribe; el input se filtra en `App`.
 4. **Instrucción nueva:** `Instruction.ts` → `Grammar.ts` → `Parser.ts` → `InstructionExecutor.ts` → `src/core/lang/format.ts` y `commands.ts` → `docs/KOEDAN.md`.
 5. **Dexie:** nunca editar una `version(N)` publicada; añadir `version(N+1)`.
-6. **Animaciones de la escena:** siempre con `Director` (Pixi y DOM); el texto, con `Typewriter`. Sin transiciones CSS, `element.animate()` ni `setTimeout`: un clic no podría completarlas.
+6. **Animaciones de la escena:** siempre con `Director` (Pixi y DOM); el texto, con `Typewriter`. Sin transiciones CSS, `element.animate()` ni `setTimeout`: un clic no podría completarlas. Lo que no termina nunca (fondo vivo), con `Director.loop`.
 7. **La voz pertenece a su bloque:** la corta `Engine` al avanzar. `playVoice` recibe el nombre sin extensión.
 8. **Páginas de `dev/`:** su CSS va con `<link>` en el HTML, no con `import`; si no, se ven un instante sin estilos.
 9. Módulos nuevos en `.ts`. Sin dependencias nuevas ni cambios de sintaxis Koedan sin confirmarlo antes.

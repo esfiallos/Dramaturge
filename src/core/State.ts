@@ -59,6 +59,8 @@ export interface VisualState {
     bgm: ActiveBgmState | null;
     camera?: CameraSnapshot;
     vignette?: boolean;
+    /** Movimiento continuo del fondo. Ausente = quieto. */
+    motion?: 'drift' | 'sway';
 }
 
 /** Snapshot plano de una partida: lo que se serializa a Dexie o a JSON. */
@@ -196,6 +198,7 @@ export class GameState {
             bgm:     snapshot.visualState?.bgm     ?? null,
             ...(snapshot.visualState?.camera && { camera: { ...snapshot.visualState.camera } }),
             ...(snapshot.visualState?.vignette && { vignette: true }),
+            ...(snapshot.visualState?.motion && { motion: snapshot.visualState.motion }),
         };
     }
 
@@ -266,6 +269,7 @@ export class GameState {
                 bgm:     this.visualState.bgm ? { ...this.visualState.bgm } : null,
                 ...(this.visualState.camera && { camera: { ...this.visualState.camera } }),
                 ...(this.visualState.vignette && { vignette: true }),
+                ...(this.visualState.motion && { motion: this.visualState.motion }),
             },
             savedAt:  this.savedAt,
             playTime: this.playTime,

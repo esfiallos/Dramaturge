@@ -1,6 +1,7 @@
 // src/modules/stage/Stage.ts
 //
-// El escenario de Pixi:  cámara → (fondo, personajes).
+// El escenario de Pixi:  cámara → fondo (lejos: se mueve menos) y personajes.
+// Por delante de los personajes hay una capa para lo que cruza la escena.
 // El cuadro de texto y los fundidos son DOM y quedan fuera, así la cámara
 // nunca mueve la interfaz.
 //
@@ -8,11 +9,13 @@
 // píxeles al pintar: cambiar el tamaño de la ventana no rompe un movimiento.
 
 import { Container, Sprite, type Application, type Texture } from 'pixi.js';
+import { ambientView, farCamera, MOTION_FADE, MOTIONS, type Motion } from './ambient.ts';
 import { CAMERA_HOME, cameraView, type CameraState } from './camera.ts';
 import type { Director } from './Director.ts';
-import { offstageLook, ONSTAGE, type Side } from './effects.ts';
+import { nearestSide, offstageLook, ONSTAGE, type Side } from './effects.ts';
 import { headroom } from './headroom.ts';
 import { TIMING, type Ease } from './presets.ts';
+import { orbs, sweep, type Veil } from './veils.ts';
 
 /** Alto de un personaje de tamaño 1, como fracción de la pantalla. */
 const ACTOR_HEIGHT = 0.82;
@@ -40,6 +43,9 @@ export interface Entrance {
 
 interface Actor {
     view: Container;
+    /** Las poses, dentro de `view`. */
+    body: Container;
+    veil?: Veil;
     pose: Sprite;
     path: string;
     x: number;
@@ -63,18 +69,24 @@ export class Stage {
     readonly #app: Application;
     readonly #director: Director;
     readonly #world      = new Container();
+    readonly #scenery    = new Container();
     readonly #background = new Container();
     readonly #actorLayer = new Container();
+    readonly #front      = new Container();
+    readonly #veils      = new Set<Veil>();
     readonly #actors     = new Map<string, Actor>();
     readonly #camera: CameraState = { ...CAMERA_HOME };
     readonly #shake      = { x: 0, y: 0 };
     readonly #layer      = { shade: 1 };
+    /** Movimiento del fondo: cuál se quiere, cuánto hay de cada uno y desde cuándo. */
+    readonly #ambient    = { motion: null as Motion | null, drift: 0, sway: 0, seconds: 0, stop: null as (() => void) | null };
 
     constructor(app: Application, director: Director) {
         this.#app = app;
         this.#director = director;
-        this.#world.addChild(this.#background, this.#actorLayer);
-        app.stage.addChild(this.#world);
+        this.#scenery.addChild(this.#background);
+        this.#world.addChild(this.#actorLayer, this.#front);
+        app.stage.addChild(this.#scenery, this.#world);
         app.renderer.on('resize', () => this.#layout());
         this.#applyCamera();
     }
@@ -104,6 +116,44 @@ export class Stage {
         sprite.scale.set(Math.max(width / sprite.texture.width, height / sprite.texture.height) * bleed);
     }
 
+    /** El fondo se mueve solo, hasta nuevo aviso. `null` lo detiene poco a poco. */
+    setMotion(motion: Motion | null, instant = false): void {
+        const ambient = this.#ambient;
+        ambient.motion = motion;
+        if (instant) for (const name of MOTIONS) ambient[name] = name === motion ? 1 : 0;
+        ambient.stop ??= this.#director.loop((seconds) => {
+            ambient.seconds += seconds;
+            let moving = false;
+            for (const name of MOTIONS) {
+                const change = seconds / MOTION_FADE * (name === ambient.motion ? 1 : -1);
+                ambient[name] = Math.min(Math.max(ambient[name] + change, 0), 1);
+                moving ||= ambient[name] > 0;
+            }
+            this.#applyAmbient();
+            if (!moving && !ambient.motion) {
+                ambient.stop?.();
+                ambient.stop = null;
+            }
+        });
+    }
+
+    #applyAmbient(): void {
+        const { width, height } = this.#app.screen;
+        const view = { scale: 1, rotation: 0, x: 0, y: 0 };
+        for (const name of MOTIONS) {
+            const amount = this.#ambient[name] ** 2 * (3 - 2 * this.#ambient[name]); // sin arrancar ni parar de golpe
+            const { scale, rotation, x, y } = ambientView(name, this.#ambient.seconds, amount, width, height);
+            view.scale *= scale;
+            view.rotation += rotation;
+            view.x += x;
+            view.y += y;
+        }
+        this.#background.pivot.set(width / 2, height / 2);
+        this.#background.position.set(width * (0.5 + view.x), height * (0.5 + view.y));
+        this.#background.scale.set(view.scale);
+        this.#background.rotation = view.rotation;
+    }
+
     // ── Personajes ─────────────────────────────────────────────────────────
 
     has(id: string): boolean {
@@ -123,35 +173,68 @@ export class Stage {
 
         const pose  = this.#createPose(texture);
         const view  = new Container();
-        const { effect = 'fade', side, ms = TIMING.enter } = entrance;
+        const body  = new Container();
+        const { effect = 'fade', side } = entrance;
+        const ms = entrance.ms ?? this.#usualTime(effect, TIMING.enter);
         const actor: Actor = {
-            view, pose, path, x: placement.x, scale: placement.scale, flip: placement.flip ? -1 : 1, ...ONSTAGE,
+            view, body, pose, path, x: placement.x, scale: placement.scale, flip: placement.flip ? -1 : 1, ...ONSTAGE,
         };
-        view.addChild(pose);
+        body.addChild(pose);
+        view.addChild(body);
         this.#actorLayer.addChild(view);
         this.#actors.set(id, actor);
 
         const from = offstageLook(effect, side, actor.x, this.#widthOf(actor), ACTOR_HEIGHT * actor.scale);
         if (from) Object.assign(actor, from);
         this.#applyActor(actor);
+        if (await this.#playVeil(actor, effect, side, ms, true)) return;
         if (from) {
             await this.#director.to(actor, 'entrance', { ...ONSTAGE }, ms, 'ease-out', () => this.#applyActor(actor));
         }
     }
 
-    async hide(id: string, { effect = 'fade', side, ms = TIMING.exit }: Entrance): Promise<void> {
+    async hide(id: string, { effect = 'fade', side, ms = this.#usualTime(effect, TIMING.exit) }: Entrance): Promise<void> {
         const actor = this.#actors.get(id);
         if (!actor) return;
         // Deja de estar en escena ya: puede volver a entrar mientras termina de irse.
         this.#actors.delete(id);
 
         const goal = offstageLook(effect, side, actor.x, this.#widthOf(actor), ACTOR_HEIGHT * actor.scale);
-        if (goal) {
+        if (!await this.#playVeil(actor, effect, side, ms, false) && goal) {
             const ease = effect === 'slide' ? 'ease-in' : 'ease-in-out';
             await this.#director.to(actor, 'entrance', { ...goal }, ms, ease, () => this.#applyActor(actor));
         }
         this.#director.release(actor);
+        this.#endVeil(actor);
         this.#discard(actor.view);
+    }
+
+    #usualTime(effect: string, usual: number): number {
+        return effect === 'orbs' || effect === 'sweep' ? TIMING[effect] : usual;
+    }
+
+    /** Esferas o barrido. False si el efecto es otro. */
+    async #playVeil(actor: Actor, effect: string, side: Side | undefined, ms: number, entering: boolean): Promise<boolean> {
+        this.#endVeil(actor); // si aún entraba, no se mezclan
+        if (effect !== 'orbs' && effect !== 'sweep') return false;
+        if (!(ms > 0)) return true;
+        const from = side === 'left' || side === 'right' ? side : nearestSide(actor.x);
+        const veil = effect === 'orbs'
+            ? orbs(actor.view, actor.body, actor.pose.texture, entering)
+            : sweep(this.#front, actor.body, from, entering, this.#app.screen);
+        actor.veil = veil;
+        this.#veils.add(veil);
+        veil.step(0);
+        await this.#director.play(actor, 'entrance', ms, 'linear', (t) => veil.step(t));
+        if (entering && actor.veil === veil) this.#endVeil(actor);
+        return true;
+    }
+
+    #endVeil(actor: Actor): void {
+        if (!actor.veil) return;
+        actor.veil.end();
+        this.#veils.delete(actor.veil);
+        actor.veil = undefined;
     }
 
     /** Cambio de pose: la nueva aparece sobre la anterior, que se va después. */
@@ -161,9 +244,9 @@ export class Stage {
         actor.path = path;
 
         const next = this.#createPose(texture);
-        actor.view.addChild(next);
+        actor.body.addChild(next);
         actor.pose = next;
-        const olds = actor.view.children.slice(0, -1);
+        const olds = actor.body.children.slice(0, -1);
 
         await this.#director.play(actor, 'pose', ms, 'linear', (t) => {
             if (next.destroyed) return;
@@ -253,17 +336,24 @@ export class Stage {
 
     #applyCamera(): void {
         const { width, height } = this.#app.screen;
-        const view = cameraView(this.#camera, width, height);
-        this.#world.pivot.set(view.pivotX, view.pivotY);
-        this.#world.position.set(width / 2 + this.#shake.x, height / 2 + this.#shake.y);
-        this.#world.scale.set(view.scale);
-        this.#world.rotation = view.rotation;
+        for (const [layer, camera] of [[this.#world, this.#camera], [this.#scenery, farCamera(this.#camera)]] as const) {
+            const view = cameraView(camera, width, height);
+            layer.pivot.set(view.pivotX, view.pivotY);
+            layer.position.set(width / 2 + this.#shake.x, height / 2 + this.#shake.y);
+            layer.scale.set(view.scale);
+            layer.rotation = view.rotation;
+        }
     }
 
     // ── Escenario completo ─────────────────────────────────────────────────
 
     /** Lo vacía y devuelve la cámara a su sitio. Las animaciones ya deben estar detenidas. */
     clear(): void {
+        for (const veil of this.#veils) veil.end();
+        this.#veils.clear();
+        this.#ambient.stop?.();
+        Object.assign(this.#ambient, { motion: null, drift: 0, sway: 0, seconds: 0, stop: null });
+        this.#applyAmbient();
         for (const child of [...this.#background.children, ...this.#actorLayer.children]) this.#discard(child);
         this.#actors.clear();
         Object.assign(this.#camera, CAMERA_HOME);
@@ -282,6 +372,7 @@ export class Stage {
     #layout(): void {
         for (const sprite of this.#background.children) this.#coverScreen(sprite as Sprite);
         for (const actor of this.#actors.values()) this.#applyActor(actor);
+        this.#applyAmbient();
         this.#applyCamera();
     }
 }

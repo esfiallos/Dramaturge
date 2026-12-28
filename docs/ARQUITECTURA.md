@@ -122,7 +122,7 @@ App.start()
 | `show`, `hide`, `move`, `bg.set`, `camera`, `fx shake`, `fx flash` | El final de su animación, salvo con `nowait` |
 | `PARALLEL` | El final de todas las que contiene |
 | `WAIT` | Su duración (se omite en skip) |
-| Las demás | Nada |
+| Las demás (también `bg.motion` y `fx vignette`) | Nada |
 
 `#isAdvancing` es true mientras se ejecutan instrucciones: un clic entonces completa
 las animaciones en marcha en vez de avanzar dos veces.

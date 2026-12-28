@@ -47,6 +47,8 @@ move valeria front
 | `slide [left\|right\|up\|down]` | Entra o sale por ese lado. Sin lado, por el más cercano |
 | `zoom` | Crece al entrar y encoge al salir |
 | `silhouette` | Aparece como sombra y toma color |
+| `orbs` | Al salir se deshace de abajo arriba en esferas de luz; al entrar, las esferas lo forman. 1,5 s |
+| `sweep [left\|right]` | Una pincelada oscura cruza la pantalla y lo descubre o se lo lleva. El lado es por donde llega. 1 s |
 | `none` | Corte, sin animación |
 
 `show` de un personaje que ya está en escena lo desplaza y le cambia la pose, sin que desaparezca.
@@ -142,6 +144,16 @@ bg.set void none
 El nombre es el archivo sin extensión en `/assets/bg/`. El efecto y el tiempo son opcionales. Sin efecto, el fondo cambia con un fundido de 1,2 s; con `none`, de golpe. La imagen se recorta para cubrir la pantalla sin deformarse. El renderer prueba automáticamente webp, png, jpg, jpeg.
 
 El separador entre efecto y tiempo puede ser espacio (`fade 2s`) o dos puntos (`fade:2s`) — ambas formas son equivalentes.
+
+### Fondo vivo
+
+```
+bg.motion drift
+bg.motion sway
+bg.motion off
+```
+
+`drift` lo desplaza y acerca muy despacio; `sway` lo mece, como en un barco. No detiene la historia: sigue hasta `off` o hasta un `goto` con fundido, y se conserva al cambiar de fondo.
 
 ### Música de fondo
 
@@ -264,7 +276,7 @@ camera shake 0.8s 1
 camera reset 0.8s
 ```
 
-Mueve el fondo y los personajes, nunca el cuadro de texto. El encuadre se mantiene hasta otro `camera` y se guarda en la partida.
+Mueve el fondo y los personajes, nunca el cuadro de texto. El fondo está más lejos y se mueve menos que ellos (parallax), sin escribir nada. El encuadre se mantiene hasta otro `camera` y se guarda en la partida.
 
 - **`zoom`**: 1 es el plano general; más, se acerca. `at` indica a qué: un personaje (enfoca su cara), un sitio o una fracción del ancho. Para alejarse, un valor menor.
 - **`pan to x y`**: mira a otro punto, en fracciones de la pantalla. La cámara nunca enseña los bordes, así que **solo se nota con zoom**: cuanto más cerca, más recorrido.

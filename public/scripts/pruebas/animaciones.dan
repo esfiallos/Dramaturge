@@ -16,6 +16,13 @@ valeria:sorpresa "Esta vez, creciendo."
 hide valeria slide down
 show miki:neutral at 0.35 silhouette 1s
 miki:neutral "Primero, una sombra."
+hide miki orbs
+narrate "Se ha deshecho en luz."
+show miki:neutral at 0.35 orbs
+miki:feliz "Y vuelvo igual."
+hide miki sweep left
+show miki:neutral at 0.35 sweep right
+miki:neutral "Algo ha pasado por delante."
 
 narrate "Movimientos."
 
@@ -53,6 +60,12 @@ valeria:neutral "Cambiamos de sitio."
 
 camera reset 6s nowait
 narrate "La cámara se aleja despacio mientras lees esto, sin detener el texto. Una coma, una pausa. Y un punto... que respira un poco más."
+
+bg.motion drift
+narrate "El bosque se mueve muy despacio."
+bg.motion sway
+narrate "Ahora se mece."
+bg.motion off
 
 fx vignette on
 fx flash white 0.6s

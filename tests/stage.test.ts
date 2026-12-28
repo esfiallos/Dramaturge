@@ -1,9 +1,11 @@
 // tests/stage.test.ts — director de animaciones, cámara y entradas.
 
 import { describe, expect, it } from 'vitest';
+import { ambientView, farCamera, MOTIONS } from '../src/modules/stage/ambient.ts';
 import { cameraView, CAMERA_HOME } from '../src/modules/stage/camera.ts';
 import { Director } from '../src/modules/stage/Director.ts';
 import { offstageLook } from '../src/modules/stage/effects.ts';
+import { dissolveEdge, orbAt } from '../src/modules/stage/veils.ts';
 import { positionToX } from '../src/core/stagePosition.ts';
 
 function setup() {
@@ -86,6 +88,56 @@ describe('Director', () => {
     });
 });
 
+describe('Movimiento sin final', () => {
+    it('un clic no lo toca; salir de la escena lo detiene', async () => {
+        const { director, run, active } = setup();
+        let seconds = 0;
+        director.loop((elapsed) => { seconds += elapsed; });
+        await run(160);
+        director.finishAll();
+        await run(160);
+        expect(seconds).toBeCloseTo(0.32);
+        director.cancelAll();
+        expect(active()).toBe(0);
+    });
+
+    it.each([[1600, 900], [390, 844], [1000, 1000]])('el fondo nunca enseña sus bordes en %i×%i', (W, H) => {
+        let overflow = -Infinity; // lo que la esquina más salida pasa del borde del fondo
+        for (const motion of MOTIONS) for (const amount of [0, 0.3, 1]) for (let second = 0; second < 1400; second += 0.7) {
+            const { scale, rotation, x, y } = ambientView(motion, second, amount, W, H);
+            for (const [sx, sy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
+                // La esquina de la pantalla, vista desde el fondo.
+                const dx = sx * W / 2 - x * W, dy = sy * H / 2 - y * H;
+                const cos = Math.cos(-rotation), sin = Math.sin(-rotation);
+                overflow = Math.max(overflow,
+                    Math.abs(dx * cos - dy * sin) / scale - W / 2, Math.abs(dx * sin + dy * cos) / scale - H / 2);
+            }
+        }
+        expect(overflow).toBeLessThanOrEqual(0.01);
+    });
+
+    it('quieto no cambia nada', () => {
+        for (const motion of MOTIONS) expect(ambientView(motion, 12, 0, 1600, 900)).toMatchObject({ scale: 1 });
+    });
+});
+
+describe('Esferas de luz', () => {
+    const orb = { x: 0, y: -0.5, size: 0.05, rise: 0.2, sway: 0.05, phase: 0 };
+    it('nacen donde pasa el borde y se han apagado al terminar', () => {
+        for (const y of [0, -0.5, -1]) {
+            const alphas = Array.from({ length: 101 }, (_, i) => orbAt({ ...orb, y }, i / 100).alpha);
+            expect(alphas[0]).toBe(0);
+            expect(alphas[100]).toBe(0);
+            const born = alphas.findIndex((alpha) => alpha > 0) / 100;
+            expect(dissolveEdge(born)).toBeCloseTo(y, 1);
+        }
+    });
+    it('el borde recorre al personaje entero', () => {
+        expect(dissolveEdge(0)).toBeGreaterThan(0);
+        expect(dissolveEdge(1)).toBeLessThan(-1);
+    });
+});
+
 describe('Cámara', () => {
     const W = 1600, H = 900;
 
@@ -112,6 +164,16 @@ describe('Cámara', () => {
         { zoom: 0.4, x: 0.5, y: 0.5, roll: 0 },
     ])('no enseña los bordes: %o', (camera) => {
         expect(showsEdge(camera)).toBe(false);
+    });
+});
+
+describe('Profundidad', () => {
+    it('el fondo acompaña menos que los personajes', () => {
+        const far = farCamera({ zoom: 2, x: 0.8, y: 0.5, roll: 5 });
+        expect(far.zoom).toBeCloseTo(1.6);
+        expect(far.x).toBeCloseTo(0.68);
+        expect(far.roll).toBe(5);
+        expect(farCamera(CAMERA_HOME)).toEqual(CAMERA_HOME);
     });
 });
 

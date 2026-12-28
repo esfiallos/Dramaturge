@@ -30,7 +30,8 @@ const words = (...parts: (string | false | undefined)[]) => parts.filter(Boolean
 
 const timing = ({ time, ease, nowait }: Values) =>
     words(time && canonicalDuration(time), ease, nowait && 'nowait');
-const entrance = ({ effect, side }: Values) => words(effect, effect === 'slide' && side);
+const entrance = ({ effect, side }: Values) => words(effect,
+    (effect === 'slide' || (effect === 'sweep' && (side === 'left' || side === 'right'))) && side);
 
 type Writer = (values: Values) => string;
 
@@ -48,6 +49,7 @@ const WRITERS: Record<Exclude<MatchedInstruction['type'], 'UNKNOWN'> | 'COMMENT'
         v.flip && 'flip', v.order, timing(v)),
 
     BG_CHANGE: (v) => words(`bg.set ${v.target}`, v.effect || (v.time && 'fade'), timing({ ...v, ease: undefined })),
+    BG_MOTION: (v) => `bg.motion ${v.motion}`,
     AUDIO:     (v) => words(`audio.${v.audioType} ${v.action || 'play'}[${v.param}]`, v.vol),
 
     CAMERA_ZOOM:  (v) => words(`camera zoom ${v.zoom}`, v.target && `at ${v.target}`, timing(v)),

@@ -15,6 +15,7 @@ import { Application, Assets, type Texture } from 'pixi.js';
 import { parseDuration } from '../core/duration.ts';
 import { positionToX } from '../core/stagePosition.ts';
 import { createFormatResolver } from './imageFormats.ts';
+import type { Motion } from './stage/ambient.ts';
 import type { CameraState } from './stage/camera.ts';
 import { Director } from './stage/Director.ts';
 import { NARRATION_SHADE, TIMING, type Ease } from './stage/presets.ts';
@@ -139,6 +140,11 @@ export class Renderer {
             return { finished: this.#reveal(ms) };
         }
         return { finished: this.#stage.setBackground(texture, ms) };
+    }
+
+    /** Movimiento continuo del fondo; null lo detiene. No hay final que esperar. */
+    setBackgroundMotion(motion: Motion | null, instant = false): void {
+        this.#stage.setMotion(motion, instant);
     }
 
     async renderSprite(actor: string, path: string, position: string, options: SpriteOptions = {}): Promise<Playing> {

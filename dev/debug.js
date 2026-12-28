@@ -10,7 +10,7 @@ const instList = byId('inst-list'), stateView = byId('state-view'), eventLog = b
 const TYPE_LABELS = {
     DIALOGUE: 'Diálogo', NARRATE: 'Narración', PAWN_LOAD: 'Cargar personaje', SPRITE_SHOW: 'Mostrar', SPRITE_HIDE: 'Ocultar', SPRITE_MOVE: 'Mover',
     CAMERA_ZOOM: 'Acercar cámara', CAMERA_PAN: 'Desplazar cámara', CAMERA_ROLL: 'Inclinar cámara', CAMERA_SHAKE: 'Temblor', CAMERA_RESET: 'Restaurar cámara', PARALLEL: 'A la vez',
-    BG_CHANGE: 'Fondo', AUDIO: 'Audio', COND_JUMP: 'Condición', JUMP: 'Salto', PUZZLE: 'Puzzle', GOTO: 'Ir a escena',
+    BG_CHANGE: 'Fondo', BG_MOTION: 'Fondo vivo', AUDIO: 'Audio', COND_JUMP: 'Condición', JUMP: 'Salto', PUZZLE: 'Puzzle', GOTO: 'Ir a escena',
     SET_FLAG: 'Flag', INVENTORY_ADD: 'Añadir objeto', INVENTORY_REMOVE: 'Quitar objeto', WAIT: 'Pausa', UNLOCK: 'Ilustración',
     FX_SHAKE: 'Temblor', FX_FLASH: 'Destello', FX_VIGNETTE: 'Viñeta', UNKNOWN: 'No reconocida',
 };

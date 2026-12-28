@@ -7,6 +7,9 @@
 export const TIMING = Object.freeze({
     enter:      600,
     exit:       450,
+    /** Las que cuentan algo por sí mismas necesitan más tiempo. */
+    orbs:       1500,
+    sweep:      1000,
     pose:       250,
     move:       700,
     flip:       300,

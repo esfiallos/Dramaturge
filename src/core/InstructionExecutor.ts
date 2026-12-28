@@ -188,6 +188,7 @@ export class InstructionExecutor {
         SPRITE_HIDE: (instruction) => this.#perform(instruction),
         SPRITE_MOVE: (instruction) => this.#perform(instruction),
         BG_CHANGE:   (instruction) => this.#perform(instruction),
+        BG_MOTION:   (instruction) => this.#perform(instruction),
         CAMERA_ZOOM:  (instruction) => this.#perform(instruction),
         CAMERA_PAN:   (instruction) => this.#perform(instruction),
         CAMERA_ROLL:  (instruction) => this.#perform(instruction),
@@ -285,8 +286,8 @@ export class InstructionExecutor {
      */
     async #perform(...instructions: ParallelChild[]): Promise<DispatchResult> {
         const epoch = this.#epoch;
-        // La viñeta es ambiente: se posa mientras la historia sigue.
-        const waits = (instruction: ParallelChild) => instruction.type !== 'FX_VIGNETTE'
+        // La viñeta y el fondo vivo son ambiente: la historia sigue.
+        const waits = (instruction: ParallelChild) => instruction.type !== 'FX_VIGNETTE' && instruction.type !== 'BG_MOTION'
             && instruction.type !== 'AUDIO' && !('nowait' in instruction && instruction.nowait);
         if (instructions.some(waits)) await this.#renderer.hideTextBox(this.#ms(undefined));
         if (epoch !== this.#epoch) return 'next';
@@ -332,6 +333,10 @@ export class InstructionExecutor {
                 visualState.bg = instruction.target;
                 return this.#renderer.changeBackground(
                     instruction.target, instruction.effect, this.#hooks.getSkipMode() ? 0 : instruction.time);
+
+            case 'BG_MOTION':
+                visualState.motion = instruction.motion === 'off' ? undefined : instruction.motion;
+                return this.#renderer.setBackgroundMotion(visualState.motion ?? null, this.#hooks.getSkipMode());
 
             case 'CAMERA_ZOOM': {
                 const zoom = Number(instruction.zoom);
