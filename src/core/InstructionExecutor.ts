@@ -80,6 +80,9 @@ function compare(left: unknown, op: ComparisonOp, right: unknown): boolean {
 
 // ─── InstructionExecutor ──────────────────────────────────────────────────────
 
+/** Se posan mientras la historia sigue. */
+const AMBIENT: ReadonlySet<string> = new Set<ParallelChild['type']>(['AUDIO', 'FX_VIGNETTE', 'FX_SPLAT', 'BG_MOTION', 'FRAME', 'MOOD']);
+
 /** Altura de la cara si el Renderer no la conoce. */
 const USUAL_FACE_HEIGHT = 0.6;
 
@@ -188,6 +191,7 @@ export class InstructionExecutor {
         SPRITE_HIDE: (instruction) => this.#perform(instruction),
         SPRITE_MOVE: (instruction) => this.#perform(instruction),
         BG_CHANGE:   (instruction) => this.#perform(instruction),
+        BG_MOTION:   (instruction) => this.#perform(instruction),
         CAMERA_ZOOM:  (instruction) => this.#perform(instruction),
         CAMERA_PAN:   (instruction) => this.#perform(instruction),
         CAMERA_ROLL:  (instruction) => this.#perform(instruction),
@@ -196,6 +200,11 @@ export class InstructionExecutor {
         FX_SHAKE:    (instruction) => this.#perform(instruction),
         FX_FLASH:    (instruction) => this.#perform(instruction),
         FX_VIGNETTE: (instruction) => this.#perform(instruction),
+        FX_SPLAT:    (instruction) => this.#perform(instruction),
+        FRAME:       (instruction) => this.#perform(instruction),
+        MOOD:        (instruction) => this.#perform(instruction),
+        CARD:        (instruction) => this.#perform(instruction),
+        CARD_PLACE:  (instruction) => this.#perform(instruction),
         PARALLEL:    (instruction) => this.#perform(...instruction.children),
 
         WAIT: async (instruction) => {
@@ -249,6 +258,18 @@ export class InstructionExecutor {
             return 'next';
         },
 
+        REVEAL: async (instruction) => {
+            const epoch     = this.#epoch;
+            const character = await this.#getOrLoadCharacter(instruction.actor);
+            if (!character || epoch !== this.#epoch) return 'next';
+            const fact = character.facts.find(({ id }) => id === instruction.fact);
+            if (!fact) console.warn(`[Executor] reveal: "${instruction.actor}" no tiene el dato "${instruction.fact}".`);
+            else if (this.#hooks.getState().reveal(character.id, fact.id) && !this.#hooks.getSkipMode()) {
+                this.#renderer.showNotice(`Nuevo dato de ${character.name}: ${fact.label}`);
+            }
+            return 'next';
+        },
+
         UNLOCK: async (instruction) => {
             await this.#unlockGalleryCg(instruction);
             return 'next';
@@ -285,9 +306,7 @@ export class InstructionExecutor {
      */
     async #perform(...instructions: ParallelChild[]): Promise<DispatchResult> {
         const epoch = this.#epoch;
-        // La viñeta es ambiente: se posa mientras la historia sigue.
-        const waits = (instruction: ParallelChild) => instruction.type !== 'FX_VIGNETTE'
-            && instruction.type !== 'AUDIO' && !('nowait' in instruction && instruction.nowait);
+        const waits = (instruction: ParallelChild) => !AMBIENT.has(instruction.type) && !('nowait' in instruction && instruction.nowait);
         if (instructions.some(waits)) await this.#renderer.hideTextBox(this.#ms(undefined));
         if (epoch !== this.#epoch) return 'next';
 
@@ -333,6 +352,10 @@ export class InstructionExecutor {
                 return this.#renderer.changeBackground(
                     instruction.target, instruction.effect, this.#hooks.getSkipMode() ? 0 : instruction.time);
 
+            case 'BG_MOTION':
+                visualState.motion = instruction.motion === 'off' ? undefined : instruction.motion;
+                return this.#renderer.setBackgroundMotion(visualState.motion ?? null, this.#hooks.getSkipMode());
+
             case 'CAMERA_ZOOM': {
                 const zoom = Number(instruction.zoom);
                 return this.#moveCamera(instruction, { zoom, ...this.#focusOn(instruction.target, zoom) });
@@ -360,7 +383,38 @@ export class InstructionExecutor {
             case 'FX_VIGNETTE':
                 visualState.vignette = instruction.state === 'on';
                 return this.#renderer.fxVignette(visualState.vignette);
+
+            case 'FRAME':
+                visualState.frame = instruction.style === 'off' ? undefined : instruction.style;
+                return this.#renderer.setFrame(visualState.frame ?? null, this.#ms(instruction.time));
+
+            case 'MOOD':
+                visualState.mood = instruction.mood === 'off' ? undefined : instruction.mood;
+                return this.#renderer.setMood(visualState.mood ?? null, this.#ms(instruction.time));
+
+            case 'FX_SPLAT':
+                return this.#renderer.fxSplat(instruction.kind,
+                    instruction.amount === undefined ? undefined : Number(instruction.amount), this.#ms(instruction.time));
+
+            case 'CARD':
+                return this.#presentCharacter(instruction);
+
+            case 'CARD_PLACE': {
+                const epoch = this.#epoch;
+                const place = await this.#content.places?.get(instruction.place);
+                if (!place) console.warn(`[Executor] card: el lugar "${instruction.place}" no existe.`);
+                if (!place || epoch !== this.#epoch) return;
+                return this.#renderer.showCard({ kind: 'place', title: place.name, detail: place.caption ?? '' }, this.#ms(instruction.time));
+            }
         }
+    }
+
+    async #presentCharacter(instruction: InstructionOf<'CARD'>): Promise<Started> {
+        const epoch     = this.#epoch;
+        const character = await this.#getOrLoadCharacter(instruction.actor);
+        if (!character || epoch !== this.#epoch) return;
+        this.#hooks.getState().meet(character.id);
+        return this.#renderer.showCard({ kind: 'character', title: character.name, detail: character.role }, this.#ms(instruction.time));
     }
 
     async #showCharacter(instruction: InstructionOf<'SPRITE_SHOW'>): Promise<Started> {
@@ -480,7 +534,7 @@ export class InstructionExecutor {
             if (epoch !== this.#epoch) return 'wait';
             this.#hooks.onVoice(ended);
         }
-        return this.#typeLine('dialogue', character ? character.name : instruction.actor, instruction.text);
+        return this.#typeLine('dialogue', character ? character.name : instruction.actor, instruction.text, instruction.actor);
     }
 
     /** Descarga la voz del próximo diálogo mientras se lee el actual. */
@@ -491,7 +545,7 @@ export class InstructionExecutor {
     }
 
     /** Escribe una línea y queda a la espera del jugador. */
-    async #typeLine(mode: 'dialogue' | 'narrate', speaker: string | null, text: string): Promise<DispatchResult> {
+    async #typeLine(mode: 'dialogue' | 'narrate', speaker: string | null, text: string, actor: string | null = null): Promise<DispatchResult> {
         this.#hooks.getState().visualState.mode = mode;
         this.#backlog.push({ speaker, text });
         if (this.#backlog.length > BACKLOG_MAX_ENTRIES) this.#backlog.shift();
@@ -500,7 +554,7 @@ export class InstructionExecutor {
         await this.#renderer.typewriter(speaker, text, () => {
             this.#hooks.setBlocked(false);
             this.#hooks.onTextComplete(text);
-        });
+        }, actor);
         return 'wait';
     }
 

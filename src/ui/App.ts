@@ -4,6 +4,7 @@
 // Las pantallas no se conocen entre sí; avisan aquí con callbacks.
 
 import { SLOT_CONFIG } from '../config/slots.js';
+import type { GameContent } from '../core/content.ts';
 import type { Dramaturge } from '../core/Engine.ts';
 import { ReadProgress } from '../core/ReadProgress.ts';
 import type { SaveManager } from '../core/SaveManager.ts';
@@ -19,6 +20,7 @@ import { PuzzleFlow } from './PuzzleFlow.ts';
 import { playTimeLabel, sceneLabel } from './sceneLabel.ts';
 import { ScreenManager } from './ScreenManager.ts';
 import { BacklogScreen } from './screens/backlog/BacklogScreen.ts';
+import { CastScreen } from './screens/cast/CastScreen.ts';
 import { GalleryScreen } from './screens/gallery/GalleryScreen.ts';
 import { GameScreen } from './screens/game/GameScreen.ts';
 import { PauseScreen } from './screens/pause/PauseScreen.ts';
@@ -35,6 +37,7 @@ const VOLUME_KEY: Record<AudioChannel, keyof AudioSettings> = {
 };
 
 export interface AppServices {
+    content: GameContent;
     engine: Dramaturge;
     saveManager: SaveManager;
     sceneManager: SceneManager;
@@ -60,6 +63,7 @@ export class App {
     readonly #settings: SettingsScreen;
     readonly #backlog: BacklogScreen;
     readonly #gallery: GalleryScreen;
+    readonly #cast: CastScreen;
 
     #services!: AppServices;
     #busy = false;
@@ -95,6 +99,7 @@ export class App {
             onResume:   onBack,
             onSave:     () => this.#openSlots('save'),
             onLoad:     () => this.#openSlots('load'),
+            onCast:     () => this.#openCast(),
             onBacklog:  () => this.#openBacklog(),
             onSettings: () => this.#openSettings(),
             onExit:     () => this.#exitToTitle(),
@@ -115,9 +120,10 @@ export class App {
         });
         this.#backlog = new BacklogScreen({ onBack });
         this.#gallery = new GalleryScreen({ onBack });
+        this.#cast = new CastScreen({ onBack });
 
         this.#screens.register(this.#title, this.#game, this.#pause, this.#slots,
-            this.#settings, this.#backlog, this.#gallery);
+            this.#settings, this.#backlog, this.#gallery, this.#cast);
         this.puzzles = new PuzzleFlow(this.#screens, {
             onPause: () => this.#openPause(),
             confirmGiveUp: () => this.#modal.ask({
@@ -225,6 +231,13 @@ export class App {
         this.#backlog.render(this.#services.engine.backlog);
         this.#screens.open('backlog');
         this.#backlog.scrollToEnd();
+    }
+
+    async #openCast(): Promise<void> {
+        const { content, engine } = this.#services;
+        const known = await Promise.all(engine.state.met.map((id) => content.characters.get(id)));
+        this.#cast.render(known.filter((character) => character !== undefined), engine.state.revealed);
+        this.#screens.open('cast');
     }
 
     async #openGallery(): Promise<void> {

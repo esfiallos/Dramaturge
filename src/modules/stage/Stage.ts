@@ -1,18 +1,24 @@
 // src/modules/stage/Stage.ts
 //
-// El escenario de Pixi:  cámara → (fondo, personajes).
+// El escenario de Pixi:  cámara → fondo (lejos: se mueve menos) y personajes.
+// Por delante de los personajes hay una capa para lo que cruza la escena.
 // El cuadro de texto y los fundidos son DOM y quedan fuera, así la cámara
 // nunca mueve la interfaz.
 //
 // Las posiciones se guardan en fracciones de la pantalla y se traducen a
 // píxeles al pintar: cambiar el tamaño de la ventana no rompe un movimiento.
 
-import { Container, Sprite, type Application, type Texture } from 'pixi.js';
+import { Container, Rectangle, Sprite, type Application, type Texture } from 'pixi.js';
+import { ambientView, farCamera, MOTION_FADE, MOTIONS, type Motion } from './ambient.ts';
 import { CAMERA_HOME, cameraView, type CameraState } from './camera.ts';
 import type { Director } from './Director.ts';
-import { offstageLook, ONSTAGE, type Side } from './effects.ts';
+import { focusOf, nearestSide, offstageLook, ONSTAGE, paperFacing, paperLight, type OffstageLook, type Side } from './effects.ts';
 import { headroom } from './headroom.ts';
-import { TIMING, type Ease } from './presets.ts';
+import { CALM, type Unrest } from './moods.ts';
+import { pageTurn } from './paper.ts';
+import { LISTENER_SHADE, SPEAKER_SIZE, TIMING, type Ease } from './presets.ts';
+import { SplitFilter } from './splitFilter.ts';
+import { orbs, sweep, type Veil } from './veils.ts';
 
 /** Alto de un personaje de tamaño 1, como fracción de la pantalla. */
 const ACTOR_HEIGHT = 0.82;
@@ -38,19 +44,25 @@ export interface Entrance {
     ms?: number;
 }
 
-interface Actor {
+/** Lo que se veía, sujeto delante de la escena nueva hasta pasar la página. */
+export interface HeldPage {
+    turn(ms: number): Promise<void>;
+    drop(): void;
+}
+
+interface Actor extends OffstageLook {
     view: Container;
+    /** Las poses, dentro de `view`. */
+    body: Container;
+    veil?: Veil;
     pose: Sprite;
     path: string;
     x: number;
     scale: number;
     /** 1 normal, -1 en espejo; pasa por 0 al girar. */
     flip: number;
-    dx: number;
-    dy: number;
-    fx: number;
-    alpha: number;
-    shade: number;
+    /** 1 habla, -1 escucha, 0 ni una cosa ni otra. */
+    focus: number;
 }
 
 /** Gris como color de tinte: 1 = sin cambio, 0 = negro. */
@@ -63,18 +75,29 @@ export class Stage {
     readonly #app: Application;
     readonly #director: Director;
     readonly #world      = new Container();
+    readonly #scenery    = new Container();
     readonly #background = new Container();
     readonly #actorLayer = new Container();
+    readonly #front      = new Container();
+    readonly #veils      = new Set<Veil>();
     readonly #actors     = new Map<string, Actor>();
     readonly #camera: CameraState = { ...CAMERA_HOME };
     readonly #shake      = { x: 0, y: 0 };
     readonly #layer      = { shade: 1 };
+    #speaker: string | null = null;
+    readonly #split      = new SplitFilter();
+    #unrest: Readonly<Unrest> = CALM;
+    /** Cuánto se alargan las duraciones normales. */
+    drag = 1;
+    /** Movimiento del fondo: cuál se quiere, cuánto hay de cada uno y desde cuándo. */
+    readonly #ambient    = { motion: null as Motion | null, drift: 0, sway: 0, seconds: 0, stop: null as (() => void) | null };
 
     constructor(app: Application, director: Director) {
         this.#app = app;
         this.#director = director;
-        this.#world.addChild(this.#background, this.#actorLayer);
-        app.stage.addChild(this.#world);
+        this.#scenery.addChild(this.#background);
+        this.#world.addChild(this.#actorLayer, this.#front);
+        app.stage.addChild(this.#scenery, this.#world);
         app.renderer.on('resize', () => this.#layout());
         this.#applyCamera();
     }
@@ -104,6 +127,66 @@ export class Stage {
         sprite.scale.set(Math.max(width / sprite.texture.width, height / sprite.texture.height) * bleed);
     }
 
+    /**
+     * Fotografía la escena y la deja delante: lo que cambie detrás no se ve hasta pasar la página.
+     */
+    holdPage(): HeldPage {
+        const { width, height } = this.#app.screen;
+        const picture = this.#app.renderer.generateTexture({
+            target: this.#app.stage, frame: new Rectangle(0, 0, width, height),
+            resolution: this.#app.renderer.resolution, clearColor: 0x000000,
+        });
+        const page = pageTurn(this.#app.stage, picture, this.#app.screen);
+        const drop = () => { page.end(); this.#veils.delete(page); };
+        this.#veils.add(page);
+        page.step(0);
+        return {
+            drop,
+            turn: async (ms) => {
+                await this.#director.play(page, 'position', ms, 'ease-in-out', (t) => page.step(t));
+                drop();
+            },
+        };
+    }
+
+    /** El fondo se mueve solo, hasta nuevo aviso. `null` lo detiene poco a poco. */
+    setMotion(motion: Motion | null, instant = false): void {
+        const ambient = this.#ambient;
+        ambient.motion = motion;
+        if (instant) for (const name of MOTIONS) ambient[name] = name === motion ? 1 : 0;
+        ambient.stop ??= this.#director.loop((seconds) => {
+            ambient.seconds += seconds * this.#unrest.pace;
+            let moving = false;
+            for (const name of MOTIONS) {
+                const change = seconds / MOTION_FADE * (name === ambient.motion ? 1 : -1);
+                ambient[name] = Math.min(Math.max(ambient[name] + change, 0), 1);
+                moving ||= ambient[name] > 0;
+            }
+            this.#applyAmbient();
+            if (!moving && !ambient.motion) {
+                ambient.stop?.();
+                ambient.stop = null;
+            }
+        });
+    }
+
+    #applyAmbient(): void {
+        const { width, height } = this.#app.screen;
+        const view = { scale: 1, rotation: 0, x: 0, y: 0 };
+        for (const name of MOTIONS) {
+            const amount = this.#ambient[name] ** 2 * (3 - 2 * this.#ambient[name]); // sin arrancar ni parar de golpe
+            const { scale, rotation, x, y } = ambientView(name, this.#ambient.seconds, amount, width, height);
+            view.scale *= scale;
+            view.rotation += rotation;
+            view.x += x;
+            view.y += y;
+        }
+        this.#background.pivot.set(width / 2, height / 2);
+        this.#background.position.set(width * (0.5 + view.x), height * (0.5 + view.y));
+        this.#background.scale.set(view.scale);
+        this.#background.rotation = view.rotation;
+    }
+
     // ── Personajes ─────────────────────────────────────────────────────────
 
     has(id: string): boolean {
@@ -116,42 +199,78 @@ export class Stage {
         if (present) {
             await Promise.all([
                 this.setPose(id, texture, path, entrance.ms === 0 ? 0 : TIMING.pose),
-                this.move(id, placement, entrance.ms ?? TIMING.move, 'ease-in-out'),
+                this.move(id, placement, entrance.ms ?? TIMING.move * this.drag, 'ease-in-out'),
             ]);
             return;
         }
 
         const pose  = this.#createPose(texture);
         const view  = new Container();
-        const { effect = 'fade', side, ms = TIMING.enter } = entrance;
+        const body  = new Container();
+        const { effect = 'fade', side } = entrance;
+        const ms = entrance.ms ?? this.#usualTime(effect, TIMING.enter);
         const actor: Actor = {
-            view, pose, path, x: placement.x, scale: placement.scale, flip: placement.flip ? -1 : 1, ...ONSTAGE,
+            view, body, pose, path, x: placement.x, scale: placement.scale, flip: placement.flip ? -1 : 1, focus: 0, ...ONSTAGE,
         };
-        view.addChild(pose);
+        body.addChild(pose);
+        view.addChild(body);
         this.#actorLayer.addChild(view);
         this.#actors.set(id, actor);
+        actor.focus = focusOf(id, this.#speaker, new Set(this.#actors.keys()));
+        this.#refocus(TIMING.shade);
 
         const from = offstageLook(effect, side, actor.x, this.#widthOf(actor), ACTOR_HEIGHT * actor.scale);
         if (from) Object.assign(actor, from);
         this.#applyActor(actor);
+        if (await this.#playVeil(actor, effect, side, ms, true)) return;
         if (from) {
             await this.#director.to(actor, 'entrance', { ...ONSTAGE }, ms, 'ease-out', () => this.#applyActor(actor));
         }
     }
 
-    async hide(id: string, { effect = 'fade', side, ms = TIMING.exit }: Entrance): Promise<void> {
+    async hide(id: string, { effect = 'fade', side, ms = this.#usualTime(effect, TIMING.exit) }: Entrance): Promise<void> {
         const actor = this.#actors.get(id);
         if (!actor) return;
         // Deja de estar en escena ya: puede volver a entrar mientras termina de irse.
         this.#actors.delete(id);
+        this.#refocus(TIMING.shade);
 
         const goal = offstageLook(effect, side, actor.x, this.#widthOf(actor), ACTOR_HEIGHT * actor.scale);
-        if (goal) {
-            const ease = effect === 'slide' ? 'ease-in' : 'ease-in-out';
+        if (!await this.#playVeil(actor, effect, side, ms, false) && goal) {
+            const ease = effect === 'slide' || effect === 'paper' ? 'ease-in' : 'ease-in-out';
             await this.#director.to(actor, 'entrance', { ...goal }, ms, ease, () => this.#applyActor(actor));
         }
         this.#director.release(actor);
+        this.#endVeil(actor);
         this.#discard(actor.view);
+    }
+
+    #usualTime(effect: string, usual: number): number {
+        return (effect === 'orbs' || effect === 'sweep' || effect === 'paper' ? TIMING[effect] : usual) * this.drag;
+    }
+
+    /** Esferas o barrido. False si el efecto es otro. */
+    async #playVeil(actor: Actor, effect: string, side: Side | undefined, ms: number, entering: boolean): Promise<boolean> {
+        this.#endVeil(actor); // si aún entraba, no se mezclan
+        if (effect !== 'orbs' && effect !== 'sweep') return false;
+        if (!(ms > 0)) return true;
+        const from = side === 'left' || side === 'right' ? side : nearestSide(actor.x);
+        const veil = effect === 'orbs'
+            ? orbs(actor.view, actor.body, actor.pose.texture, entering)
+            : sweep(this.#front, actor.body, from, entering, this.#app.screen);
+        actor.veil = veil;
+        this.#veils.add(veil);
+        veil.step(0);
+        await this.#director.play(actor, 'entrance', ms, 'linear', (t) => veil.step(t));
+        if (entering && actor.veil === veil) this.#endVeil(actor);
+        return true;
+    }
+
+    #endVeil(actor: Actor): void {
+        if (!actor.veil) return;
+        actor.veil.end();
+        this.#veils.delete(actor.veil);
+        actor.veil = undefined;
     }
 
     /** Cambio de pose: la nueva aparece sobre la anterior, que se va después. */
@@ -161,9 +280,9 @@ export class Stage {
         actor.path = path;
 
         const next = this.#createPose(texture);
-        actor.view.addChild(next);
+        actor.body.addChild(next);
         actor.pose = next;
-        const olds = actor.view.children.slice(0, -1);
+        const olds = actor.body.children.slice(0, -1);
 
         await this.#director.play(actor, 'pose', ms, 'linear', (t) => {
             if (next.destroyed) return;
@@ -173,7 +292,7 @@ export class Stage {
         for (const old of olds) this.#discard(old);
     }
 
-    async move(id: string, goal: Partial<Placement>, ms: number = TIMING.move, ease: Ease = 'ease-in-out'): Promise<void> {
+    async move(id: string, goal: Partial<Placement>, ms: number = TIMING.move * this.drag, ease: Ease = 'ease-in-out'): Promise<void> {
         const actor = this.#actors.get(id);
         if (!actor) return;
         const apply = () => this.#applyActor(actor);
@@ -195,6 +314,20 @@ export class Stage {
     shadeActors(brightness: number, ms: number): Promise<void> {
         return this.#director.to(this.#layer, 'shade', { shade: brightness }, ms, 'ease-in-out',
             () => { this.#actorLayer.tint = gray(this.#layer.shade); });
+    }
+
+    /** Destaca a quien habla y atenúa a los demás; null los deja a todos igual. */
+    focus(speaker: string | null, ms: number): void {
+        this.#speaker = speaker;
+        this.#refocus(ms);
+    }
+
+    #refocus(ms: number): void {
+        const present = new Set(this.#actors.keys());
+        for (const [id, actor] of this.#actors) {
+            const focus = focusOf(id, this.#speaker, present);
+            void this.#director.to(actor, 'shade', { focus }, actor.focus === focus ? 0 : ms, 'ease-in-out', () => this.#applyActor(actor));
+        }
     }
 
     /** Altura de la cara desde el suelo, a tamaño 1, como fracción de la pantalla. */
@@ -220,11 +353,12 @@ export class Stage {
     #applyActor(actor: Actor): void {
         if (actor.view.destroyed) return;
         const { width, height } = this.#app.screen;
-        const size = height * ACTOR_HEIGHT * actor.scale * actor.fx;
+        const size = height * ACTOR_HEIGHT * actor.scale * actor.fx * (1 + (SPEAKER_SIZE - 1) * Math.max(actor.focus, 0));
         actor.view.position.set((actor.x + actor.dx) * width, (1 + actor.dy) * height);
-        actor.view.scale.set(size * actor.flip, size);
+        const facing = paperFacing(actor.flip, actor.turn);
+        actor.view.scale.set(size * facing, size);
         actor.view.alpha = actor.alpha;
-        actor.view.tint  = gray(actor.shade);
+        actor.view.tint  = gray(actor.shade * paperLight(facing) * (1 - (1 - LISTENER_SHADE) * Math.max(-actor.focus, 0)));
     }
 
     // ── Cámara ─────────────────────────────────────────────────────────────
@@ -251,21 +385,44 @@ export class Stage {
         });
     }
 
+    /** Temblor, latido y desdoblamiento de una emoción. Se suman a lo que haga la cámara. */
+    setUnrest(unrest: Readonly<Unrest>): void {
+        this.#unrest = unrest;
+        const { stage, screen } = this.#app;
+        if (unrest.split > 0) {
+            this.#split.amount = unrest.split * screen.height;
+            stage.filterArea = screen;
+            if (!stage.filters?.length) stage.filters = [this.#split];
+        } else if (stage.filters?.length) {
+            stage.filters = [];
+        }
+        this.#applyCamera();
+    }
+
     #applyCamera(): void {
         const { width, height } = this.#app.screen;
-        const view = cameraView(this.#camera, width, height);
-        this.#world.pivot.set(view.pivotX, view.pivotY);
-        this.#world.position.set(width / 2 + this.#shake.x, height / 2 + this.#shake.y);
-        this.#world.scale.set(view.scale);
-        this.#world.rotation = view.rotation;
+        const { x, y, zoom } = this.#unrest;
+        for (const [layer, camera] of [[this.#world, this.#camera], [this.#scenery, farCamera(this.#camera)]] as const) {
+            const view = cameraView(camera, width, height);
+            layer.pivot.set(view.pivotX, view.pivotY);
+            layer.position.set(width / 2 + this.#shake.x + x * height, height / 2 + this.#shake.y + y * height);
+            layer.scale.set(view.scale * zoom);
+            layer.rotation = view.rotation;
+        }
     }
 
     // ── Escenario completo ─────────────────────────────────────────────────
 
     /** Lo vacía y devuelve la cámara a su sitio. Las animaciones ya deben estar detenidas. */
     clear(): void {
+        for (const veil of this.#veils) veil.end();
+        this.#veils.clear();
+        this.#ambient.stop?.();
+        Object.assign(this.#ambient, { motion: null, drift: 0, sway: 0, seconds: 0, stop: null });
+        this.#applyAmbient();
         for (const child of [...this.#background.children, ...this.#actorLayer.children]) this.#discard(child);
         this.#actors.clear();
+        this.#speaker = null;
         Object.assign(this.#camera, CAMERA_HOME);
         Object.assign(this.#shake, { x: 0, y: 0 });
         this.#layer.shade = 1;
@@ -282,6 +439,7 @@ export class Stage {
     #layout(): void {
         for (const sprite of this.#background.children) this.#coverScreen(sprite as Sprite);
         for (const actor of this.#actors.values()) this.#applyActor(actor);
+        this.#applyAmbient();
         this.#applyCamera();
     }
 }

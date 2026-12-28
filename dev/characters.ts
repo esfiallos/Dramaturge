@@ -1,16 +1,16 @@
 // dev/characters.ts — personajes del proyecto: se guardan en public/characters.json.
 
 import { db } from '../src/core/database/db.ts';
-import type { CharacterData } from '../src/core/models/Character.ts';
-import { createFormatResolver } from '../src/modules/imageFormats.ts';
+import type { CharacterData, CharacterFact } from '../src/core/models/Character.ts';
 import { NOVEL } from '../src/novel.ts';
 import { h } from '../src/ui/dom.ts';
 import { icon } from '../src/ui/icons.ts';
-import { aliasFor, derive, folderOf, folders, imagesIn, pathOf, problemsOf, takesWith, type PoseDraft } from './characters/rules.ts';
+import { aliasFor, derive, dossierOf, folderOf, idFrom, imagesIn, ownerOf, pathOf, problemsOf, styleName, styleOf, styleProblem, stylesIn, takesWith, type PoseDraft } from './characters/rules.ts';
 import { ask } from './editor/dialog.ts';
-import { characterUses, loadProject, openCharacters, ProjectError, saveCharacters, uploadSprite, type Project } from './project.ts';
+import { characterUses, createSpriteFolder, loadProject, openCharacters, ProjectError, saveCharacters, uploadSprite, type Project } from './project.ts';
 import { onChooseFiles, onDropFiles, toName } from './shared/drop.ts';
 import { toast } from './shared/shell.js';
+import { createSprites } from './shared/sprites.ts';
 
 const byId = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const charList = byId('char-list'), posesList = byId('poses-list');
@@ -20,31 +20,14 @@ const input = (field: string) => formDialog.querySelector<HTMLInputElement>(`[da
 let project: Project;
 let version: string | null = null;
 
-/** Las imágenes recién subidas no estaban al buscarlas antes: cada carga del proyecto empieza de cero. */
-let findImage: (path: string) => Promise<string | null>;
-const newImageFinder = () => createFormatResolver((url) => new Promise<string>((resolve, reject) => {
-    const image = new Image();
-    image.onload = () => resolve(url);
-    image.onerror = reject;
-    image.src = url;
-}));
-
-function sprite(path: string): HTMLImageElement {
-    const image = h('img', { alt: '' });
-    image.style.visibility = 'hidden'; // no `hidden`: la columna no debe encoger
-    void findImage(path).then((url) => {
-        if (!url) return;
-        image.src = url;
-        image.style.visibility = 'visible';
-    });
-    return image;
-}
+/** Miniaturas: se renuevan con cada carga del proyecto. */
+let sprite = createSprites();
 
 async function reload() {
     const [next, file] = await Promise.all([loadProject(), openCharacters()]);
     project = { ...next, characters: file.characters };
     version = file.version;
-    findImage = newImageFinder();
+    sprite = createSprites();
 }
 
 /** Guarda la lista entera. False si alguien la cambió mientras tanto. */
@@ -124,46 +107,74 @@ async function remove({ id, name }: CharacterData) {
 let original: CharacterData | null = null;
 /** Poses del formulario. `was`: con qué nombre estaba guardada. */
 let poses: (PoseDraft & { was?: string })[] = [];
+/** Datos de la ficha. `saved`: su ID no cambia, los guiones lo usan. */
+let facts: (CharacterFact & { saved: boolean })[] = [];
+/** Estilo elegido: adónde van las imágenes. Vacío: la carpeta del personaje. */
+let style = '';
 /** Campos escritos a mano: ya no se rellenan solos. */
 let touched = new Set<string>();
 /** Se enseñan todos los avisos: ya se intentó guardar. */
 let strict = false;
+let submitted = false;
+/** Es nuevo y ya se ha creado algo en su carpeta. */
+let started = false;
 let before = '';
 
 function openForm(character: CharacterData | null = null) {
     original = character;
     poses = ((character?.poses ?? []) as PoseDraft[]).map((pose) => ({ ...pose, was: pose.alias }));
+    facts = (character?.facts ?? []).map((fact) => ({ ...fact, saved: true }));
+    submitted = false;
+    style = '';
+    started = false;
     touched = new Set();
     strict = character !== null;
     byId('form-title').textContent = character ? `Editar a ${character.name}` : 'Nuevo personaje';
     input('name').value = character?.name ?? '';
     input('id').value = character?.id ?? '';
-    input('id').disabled = Boolean(character);
+    input('id').disabled = false;
     input('voicePrefix').value = character?.voicePrefix ?? '';
     input('voicePrefix').disabled = Boolean(character && takesWith(character.voicePrefix, project.voices).length);
-    listFolders(character ? folderOf(character.basePath) : '');
+    input('role').value = character?.role ?? '';
+    input('about').value = character?.about ?? '';
+    renderFacts();
     renderPoses();
     before = JSON.stringify(readForm());
     formDialog.showModal();
     input('name').focus();
 }
 
-/** Las carpetas que hay, más la que se creará con el ID al subir imágenes. */
-function listFolders(selected: string) {
-    const known = folders(project.sprites);
-    const fresh = [selected, original ? '' : input('id').value].filter((name) => name && !known.includes(name));
-    input('folder').replaceChildren(
-        ...(selected ? [] : [new Option('Se crea con el ID', '')]),
-        ...[...new Set(fresh)].map((name) => new Option(`${name} (nueva)`, name)),
-        ...known.map((name) => new Option(name, name)));
-    input('folder').value = selected;
+/** La carpeta es suya y no se elige: la que tenía, o la de su ID si es nuevo. */
+const ownFolder = () => (original ? folderOf(original.basePath) : input('id').value.trim());
+
+const BASE = 'Base';
+
+/** Su carpeta y sus estilos. */
+function renderStyles() {
+    const folder = ownFolder();
+    byId('folder').textContent = folder ? `sprites/${folder}/` : 'Se crea con el ID';
+    const shared = original && ownerOf(folder, project.characters.filter(({ id }) => id !== original!.id));
+    byId('folder-note').textContent = shared ? `También la usa ${shared.name}: verás sus imágenes mezcladas.` : 'Solo suya. Los demás personajes no la ven.';
+
+    const styles = stylesIn(folder, project.spriteFolders);
+    if (!styles.includes(style)) style = '';
+    const images = imagesIn(folder, project.sprites);
+    byId('styles').replaceChildren(
+        ...['', ...styles].map((name) => {
+            const count = images.filter((image) => styleOf(image) === name).length;
+            return h('button', { type: 'button', class: 'style', 'aria-pressed': String(name === style), on: { click: () => { style = name; renderPoses(); } } },
+                name || BASE, h('small', {}, count === 1 ? '1 imagen' : `${count} imágenes`));
+        }),
+        h('button', { type: 'button', class: 'style', html: `${icon('plus')}Nuevo estilo`, on: { click: newStyle } }));
+    byId('drop-folder').textContent = folder ? [folder, style].filter(Boolean).join('/') : 'su carpeta';
 }
 
 function readForm(): CharacterData {
-    const folder = input('folder').value;
+    const folder = ownFolder();
     return {
         id: input('id').value.trim(), name: input('name').value.trim(), basePath: folder && pathOf(folder),
         voicePrefix: input('voicePrefix').value.trim(), poses: poses.map(({ alias, file }) => ({ alias: alias.trim(), file })),
+        ...dossierOf(input('role').value, input('about').value, facts),
     };
 }
 
@@ -176,7 +187,7 @@ function check(): boolean {
         const control = formDialog.querySelector<HTMLElement>(`[data-field="${field}"]`);
         const slot = formDialog.querySelector(`[data-problem="${field}"]`) ?? control?.parentElement!.querySelector('.problem');
         // Lo que aún no se ha tocado no se regaña hasta intentar guardar.
-        if (!strict && !touched.has(field.split('.')[0])) continue;
+        if (field.startsWith('facts') ? !submitted : !strict && !touched.has(field.split('.')[0]) && !(field === 'id' && input('id').value)) continue;
         if (slot && !slot.textContent) slot.textContent = message;
         control?.setAttribute('aria-invalid', 'true');
     }
@@ -185,11 +196,19 @@ function check(): boolean {
         hint.textContent = 'Fijo: ya hay grabaciones con este prefijo.';
         hint.classList.add('is-hint');
     }
+    // Con imágenes dentro, su carpeta ya no puede cambiar de nombre.
+    const idHint = input('id').parentElement!.querySelector('.problem')!;
+    if (!original && input('id').disabled && !idHint.textContent) {
+        idHint.textContent = 'Fijo: su carpeta ya está creada.';
+        idHint.classList.add('is-hint');
+    }
     return problems.length === 0;
 }
 
 function renderPoses() {
-    const folder = input('folder').value;
+    renderStyles();
+    input('id').disabled = Boolean(original) || started || poses.length > 0;
+    const folder = ownFolder();
     const images = imagesIn(folder, project.sprites);
     posesList.replaceChildren(...poses.map((pose, index) => {
         const name = h('input', { value: pose.alias, placeholder: 'feliz', 'aria-label': 'Nombre de la pose', autocomplete: 'off', spellcheck: 'false', 'data-field': `poses.${index}` });
@@ -199,7 +218,10 @@ function renderPoses() {
         const missing = pose.file && !images.includes(pose.file.replace(/\.\w+$/, ''));
         const select = h('select', { 'aria-label': 'Imagen' },
             ...(missing || !pose.file ? [new Option(pose.file ? `${pose.file} (no existe)` : 'Elige una imagen', pose.file)] : []),
-            ...images.map((image) => new Option(image, image)));
+            ...['', ...stylesIn(folder, project.spriteFolders)].flatMap((name) => {
+                const options = images.filter((image) => styleOf(image) === name).map((image) => new Option(image.slice(name && name.length + 1), image));
+                return options.length ? [h('optgroup', { label: name || BASE }, ...options)] : [];
+            }));
         select.value = missing ? pose.file : pose.file.replace(/\.\w+$/, '');
         select.addEventListener('change', () => { pose.file = select.value; renderPoses(); });
 
@@ -211,13 +233,41 @@ function renderPoses() {
             h('small', { class: 'problem', 'data-problem': `poses.${index}`, role: 'alert' }));
     }));
 
-    const spare = images.filter((image) => !poses.some(({ file }) => file.replace(/\.\w+$/, '') === image));
+    const spare = images.filter((image) => styleOf(image) === style && !poses.some(({ file }) => file.replace(/\.\w+$/, '') === image));
     byId('spare').hidden = spare.length === 0;
     byId('spare-list').replaceChildren(
-        ...spare.map((image) => h('button', { type: 'button', class: 'spare', on: { click: () => addPoses([image]) } }, sprite(`${pathOf(folder)}${image}`), image)),
+        ...spare.map((image) => h('button', { type: 'button', class: 'spare', on: { click: () => addPoses([image]) } }, sprite(`${pathOf(folder)}${image}`), image.slice(style && style.length + 1))),
         ...(spare.length > 1 ? [h('button', { type: 'button', class: 'btn', on: { click: () => addPoses(spare) } }, 'Añadir todas')] : []));
     check();
 }
+
+function renderFacts() {
+    byId('facts-list').replaceChildren(...facts.map((fact, index) => {
+        const code = h('code');
+        const showCode = () => { code.textContent = fact.secret && fact.id ? `reveal ${input('id').value || '…'}.${fact.id}` : ''; };
+        const label = h('input', { value: fact.label, placeholder: 'Su miedo', 'aria-label': 'Nombre del dato', autocomplete: 'off', 'data-field': `facts.${index}` });
+        label.addEventListener('input', () => {
+            fact.label = label.value;
+            if (!fact.saved) fact.id = idFrom(label.value, facts.filter((other) => other !== fact).map(({ id }) => id));
+            showCode();
+            check();
+        });
+        const text = h('textarea', { rows: '2', placeholder: 'No soporta el sonido del mar.', 'aria-label': 'Texto del dato' }, fact.text);
+        text.addEventListener('input', () => { fact.text = text.value; check(); });
+        const secret = h('input', { type: 'checkbox', checked: Boolean(fact.secret) });
+        secret.addEventListener('change', () => { fact.secret = secret.checked; showCode(); });
+        const drop = h('button', { type: 'button', class: 'btn btn--icon btn--danger', html: icon('trash'), title: 'Quitar dato', 'aria-label': `Quitar el dato ${fact.label}`,
+            on: { click: () => { facts.splice(index, 1); renderFacts(); check(); } } });
+        showCode();
+        return h('div', { class: 'fact-row' }, label, h('label', { title: 'El jugador verá ??? hasta que el guion lo descubra' }, secret, 'Secreto'), drop, text, code,
+            h('small', { class: 'problem', 'data-problem': `facts.${index}`, role: 'alert' }));
+    }));
+}
+byId('btn-fact').addEventListener('click', () => {
+    facts.push({ id: '', label: '', text: '', secret: true, saved: false });
+    renderFacts();
+    byId('facts-list').lastElementChild!.querySelector('input')!.focus();
+});
 
 function addPoses(images: string[]) {
     for (const file of images) poses.push({ file, alias: aliasFor(file, input('id').value, poses.map(({ alias }) => alias)) });
@@ -225,46 +275,78 @@ function addPoses(images: string[]) {
     renderPoses();
 }
 
-for (const field of ['name', 'id', 'voicePrefix', 'folder']) {
+for (const field of ['name', 'id', 'voicePrefix']) {
     input(field).addEventListener('input', () => {
         touched.add(field);
-        if (!original) {
-            const derived = derive(touched.has('id') ? input('id').value : input('name').value, project.characters);
-            if (!touched.has('id')) input('id').value = derived.id;
-            if (!touched.has('voicePrefix')) input('voicePrefix').value = derived.voicePrefix;
-            if (!touched.has('folder')) listFolders(input('id').value.trim());
-        }
-        // Otra carpeta, otras imágenes.
-        if (field === 'folder' || (!original && !touched.has('folder'))) renderPoses();
-        else check();
+        if (original) return void check();
+        const fixed = touched.has('id') || input('id').disabled;
+        const derived = derive(fixed ? input('id').value : input('name').value, project.characters);
+        if (!fixed) input('id').value = derived.id;
+        if (!touched.has('voicePrefix')) input('voicePrefix').value = derived.voicePrefix;
+        // Otro ID, otra carpeta.
+        renderPoses();
     });
 }
 
-async function upload(files: File[]) {
-    const folder = input('folder').value;
-    if (!folder) {
-        touched.add('name');
+/** Su carpeta, o null si aún no se puede crear nada en ella; entonces dice por qué. */
+function folderToWrite(): string | null {
+    const folder = ownFolder();
+    const problem = original ? null : problemsOf(readForm(), null, project).find(({ field }) => field === 'id');
+    if (problem) {
+        touched.add('name'); // `id` no: dejaría de rellenarse solo
         check();
-        return toast('Escribe primero el nombre: las imágenes van en su carpeta.', true);
+        toast(input('name').value.trim() ? problem.message : 'Escribe primero el nombre: las imágenes van en su carpeta.', true);
+        return null;
     }
-    if (!/^[\w-]+$/.test(folder)) return toast('En esta carpeta no se pueden subir imágenes. Ponlas a mano.', true);
-    touched.add('folder'); // aunque cambie el ID, las imágenes se quedan donde están
+    if (/^[\w-]+(\/[\w-]+)*$/.test(folder)) return folder;
+    toast('En esta carpeta no se puede escribir desde aquí. Pon las imágenes a mano.', true);
+    return null;
+}
+
+async function newStyle() {
+    const folder = folderToWrite();
+    if (!folder) return;
+    const answer = await ask({
+        title: 'Nuevo estilo',
+        message: `Crea una carpeta dentro de ${folder}, solo para este personaje. Sus poses llevarán el nombre delante: uniforme_feliz.`,
+        input: { label: 'Nombre', value: '', validate: (text) => styleProblem(text, stylesIn(folder, project.spriteFolders)) },
+        actions: [{ value: 'create', label: 'Crear estilo' }],
+    });
+    if (!answer) return;
+    const name = styleName(answer.text);
+    try {
+        await createSpriteFolder(`${folder}/${name}`);
+        project.spriteFolders = (await loadProject()).spriteFolders;
+    } catch (error) {
+        return toast((error as Error).message, true);
+    }
+    started = true;
+    style = name;
+    renderPoses();
+    toast(`Estilo ${name} creado. Arrastra aquí sus imágenes.`);
+}
+
+async function upload(files: File[]) {
+    const folder = folderToWrite();
+    if (!folder) return;
+    const into = style ? `${style}/` : '';
     const added: string[] = [];
     const failed: string[] = [];
     for (const file of files) {
         const [, base, extension] = /^(.*)\.(\w+)$/.exec(file.name) ?? [, file.name, ''];
         const name = toName(base!, /[^\w-]/g).toLowerCase() || 'pose';
         try {
-            await uploadSprite(`${folder}/${name}.${extension!.toLowerCase()}`, file);
-            added.push(name);
+            await uploadSprite(`${folder}/${into}${name}.${extension!.toLowerCase()}`, file);
+            added.push(into + name);
         } catch (error) {
             failed.push(`${file.name}: ${(error as Error).message}`);
         }
     }
     if (added.length) {
-        project.sprites = (await loadProject()).sprites;
-        findImage = newImageFinder();
-        listFolders(folder);
+        const { sprites, spriteFolders } = await loadProject();
+        Object.assign(project, { sprites, spriteFolders });
+        sprite = createSprites();
+        started = true;
         addPoses(added);
     }
     if (failed.length) await ask({ title: failed.length === 1 ? 'Una imagen no se subió' : `${failed.length} imágenes no se subieron`, message: failed.join(' · '), actions: [] });
@@ -272,27 +354,32 @@ async function upload(files: File[]) {
 onChooseFiles(byId('drop'), upload);
 onDropFiles(formDialog, upload); // soltar fuera de la zona no debe abrir la imagen en la pestaña
 
-/** Poses usadas en escenas que desaparecen con estos cambios. */
-async function lostPoses(): Promise<string | null> {
+/** Poses y datos usados en escenas que desaparecen con estos cambios. */
+async function lostNames(): Promise<string | null> {
     if (!original) return null;
     const kept = poses.map(({ alias }) => alias);
     const gone = (original.poses as PoseDraft[]).map(({ alias }) => alias).filter((alias) => !kept.includes(alias));
-    if (!gone.length) return null;
+    const goneFacts = (original.facts ?? []).filter(({ id }) => !facts.some((fact) => fact.id === id));
+    if (!gone.length && !goneFacts.length) return null;
     const { scenes } = await characterUses(original.id);
     const lines = gone.map((alias) => ({ alias, in: scenes.filter(({ poses: used }) => used.includes(alias)).map(({ scene }) => scene) }))
         .filter((pose) => pose.in.length).map((pose) => `«${pose.alias}» se usa en ${sceneList(pose.in)}.`);
+    for (const { id, label } of goneFacts) {
+        const used = scenes.filter((scene) => scene.facts.includes(id)).map(({ scene }) => scene);
+        if (used.length) lines.push(`El dato «${label}» se descubre en ${sceneList(used)}.`);
+    }
     return lines.length ? lines.join(' ') : null;
 }
 
 byId('char-form').addEventListener('submit', async (event) => {
     event.preventDefault();
-    strict = true;
+    strict = submitted = true;
     if (!check()) return formDialog.querySelector<HTMLElement>('[aria-invalid]')?.focus();
     const character = readForm();
     try {
-        const lost = await lostPoses();
+        const lost = await lostNames();
         if (lost && !await ask({
-            title: 'Hay escenas que usan esas poses',
+            title: 'Hay escenas que usan lo que has quitado',
             message: `${lost} Si sigues, el editor te avisará en esas líneas para que elijas otra.`,
             actions: [{ value: 'ok', label: 'Guardar igualmente' }],
         })) return;
@@ -332,7 +419,11 @@ async function offerRescue() {
         poses: (list ?? []).filter((pose) => pose?.alias && pose.file).map((pose) => ({ alias: pose!.alias, file: pose!.file })),
     });
     const stored = (await db.characters.toArray()).map(clean);
-    const different = stored.filter((old) => JSON.stringify(old) !== JSON.stringify(project.characters.find(({ id }) => id === old.id)));
+    const different = stored.filter((old) => {
+        // Entonces no había fichas: no cuentan como diferencia, ni se pierden al recuperar.
+        const current = project.characters.find(({ id }) => id === old.id);
+        return !current || JSON.stringify(old) !== JSON.stringify(clean(current));
+    });
     const notice = byId('rescue');
     notice.hidden = different.length === 0;
     if (!different.length) return;
@@ -340,7 +431,7 @@ async function offerRescue() {
     notice.replaceChildren(
         h('p', {}, `En este navegador hay versiones antiguas que no están en el proyecto: ${different.map(({ name }) => name).join(', ')}.`),
         h('button', { type: 'button', class: 'btn btn--primary', on: { click: async () => {
-            const kept = project.characters.map((item) => different.find(({ id }) => id === item.id) ?? item);
+            const kept = project.characters.map((item) => ({ ...item, ...different.find(({ id }) => id === item.id) }));
             const added = different.filter(({ id }) => !project.characters.some((item) => item.id === id));
             if (await store([...kept, ...added])) await finish();
         } } }, 'Pasarlos al proyecto'),
@@ -354,6 +445,12 @@ try {
     await reload();
     renderList();
     await offerRescue();
+    // Desde el guion se llega con el formulario abierto.
+    const query = new URLSearchParams(location.search);
+    if (location.search) history.replaceState(null, '', location.pathname);
+    const asked = project.characters.find(({ id }) => id === query.get('id'));
+    if (asked) openForm(asked);
+    else if (query.has('new')) openForm();
 } catch (error) {
     toast(`No se pudo leer el proyecto: ${(error as Error).message}`, true);
 }

@@ -79,6 +79,25 @@ export const KDN_GRAMMAR = {
     // bg.set mansion fade 2s nowait
     BG_COMMAND: /^bg\.set\s+(?<target>\w+)(?:\s+(?<effect>(?!nowait\b)[a-z]\w*)(?:[:\s]\s*(?<time>\d+(?:\.\d+)?(?:ms|s)?)(?=\s|$))?)?(?:\s+(?<nowait>nowait)\b)?/,
 
+    // bg.motion drift  |  bg.motion sway  |  bg.motion off
+    BG_MOTION: /^bg\.motion\s+(?<motion>drift|sway|off)$/,
+
+    // frame lace  |  frame cinema 1s  |  frame off
+    FRAME: new RegExp(String.raw`^frame\s+(?<style>cinema|ornate|lace|torn|off)\b(?:\s+(?<time>${TIME})\b)?`),
+
+    // mood joy  |  mood sadness 3s  |  mood off
+    MOOD: new RegExp(String.raw`^mood\s+(?<mood>joy|sadness|anxiety|off)(?:\s+(?<time>${TIME}))?$`),
+
+    // ── Presentaciones y fichas ───────────────────────────────────────────────
+    // card valeria  |  card valeria 4s nowait
+    CARD: new RegExp(String.raw`^card\s+(?<actor>[a-zA-Z_]\w*)(?:\s+(?<time>${TIME})\b)?(?:\s+(?<nowait>nowait)\b)?`),
+
+    // card place mansion 4s
+    CARD_PLACE: new RegExp(String.raw`^card\s+place\s+(?<place>[a-zA-Z_]\w*)(?:\s+(?<time>${TIME})\b)?(?:\s+(?<nowait>nowait)\b)?`),
+
+    // reveal valeria.secreto
+    REVEAL: /^reveal\s+(?<actor>\w+)\.(?<fact>\w+)/,
+
     // ── Audio ─────────────────────────────────────────────────────────────────
     // audio.bgm play[track_01]
     // audio.bgm play[track_01] vol:0.4
@@ -106,6 +125,9 @@ export const KDN_GRAMMAR = {
 
     // fx vignette on  |  fx vignette off
     FX_VIGNETTE: /^fx\s+vignette\s+(?<state>on|off)/,
+
+    // fx splat ink  |  fx splat petals 0.8  |  fx splat blood 0.3 6s
+    FX_SPLAT: new RegExp(String.raw`^fx\s+splat\s+(?<kind>ink|blood|mud|rain|petals)(?:\s+(?<amount>${NUM}))?(?:\s+(?<time>${TIME}))?$`),
 
     // ── Estado del juego ──────────────────────────────────────────────────────
     // set flag.cap01_completo = true

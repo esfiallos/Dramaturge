@@ -7,14 +7,31 @@
 export const TIMING = Object.freeze({
     enter:      600,
     exit:       450,
+    /** Las que cuentan algo por sí mismas necesitan más tiempo. */
+    orbs:       1500,
+    sweep:      1000,
+    paper:      900,
     pose:       250,
     move:       700,
     flip:       300,
     background: 1200,
+    page:       1500,
     camera:     1000,
     textBox:    250,
     shade:      300,
     vignette:   600,
+    frame:      900,
+    /** Lo que tarda una emoción en notarse del todo. */
+    mood:       2000,
+    /** Lo que se ve una mancha, hasta que se ha ido. */
+    splat:      6000,
+    /** Tarjetas: entrada, salida, y lo que se ven según las letras que tengan. */
+    cardIn:     500,
+    cardOut:    400,
+    cardBase:   2000,
+    cardLetter: 45,
+    /** Aviso de dato descubierto. */
+    notice:     3200,
     /** Cambio de escena: cada mitad del fundido y la pausa a pantalla cubierta. */
     sceneFade:  800,
     sceneHold:  300,
@@ -34,8 +51,15 @@ export function applyEase(t: number, ease: Ease): number {
     return CURVES[ease](t);
 }
 
+/** Con tristeza, texto y movimientos tardan esto más. */
+export const SADNESS_DRAG = 1.4;
+
 /** Brillo de los personajes mientras habla la narración (1 = normal). */
 export const NARRATION_SHADE = 0.6;
+
+/** Con dos o más personajes en escena: brillo de quien escucha y tamaño de quien habla. */
+export const LISTENER_SHADE = 0.62;
+export const SPEAKER_SIZE = 1.03;
 
 /** Tras un tirón, una animación avanza como mucho esto en un fotograma. */
 export const MAX_FRAME_MS = 100;

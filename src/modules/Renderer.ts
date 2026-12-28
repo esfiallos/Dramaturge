@@ -12,12 +12,18 @@
 // esperar al final espera `finished`; quien no (`nowait`), sigue.
 
 import { Application, Assets, type Texture } from 'pixi.js';
+import type { FrameStyle, Mood, SplatKind } from '../core/parser/Instruction.ts';
 import { parseDuration } from '../core/duration.ts';
 import { positionToX } from '../core/stagePosition.ts';
 import { createFormatResolver } from './imageFormats.ts';
+import type { Motion } from './stage/ambient.ts';
 import type { CameraState } from './stage/camera.ts';
+import { Card, cardMs, noticeOpacity, type CardContent } from './stage/cards.ts';
 import { Director } from './stage/Director.ts';
+import { SceneFrame } from './stage/frames.ts';
+import { MoodLayer } from './stage/moods.ts';
 import { NARRATION_SHADE, TIMING, type Ease } from './stage/presets.ts';
+import { Splat } from './stage/splats.ts';
 import { Stage, type Entrance, type Placement } from './stage/Stage.ts';
 import { TEXT_SPEEDS, Typewriter, type TextSpeed } from './Typewriter.ts';
 
@@ -64,10 +70,16 @@ export class Renderer {
     readonly #cover      = new Veil(document.getElementById('scene-transition')!);
     readonly #flash      = new Veil(document.createElement('div'));
     readonly #vignette   = new Veil(document.createElement('div'));
+    readonly #notices    = document.createElement('div');
     readonly #indicator  = document.createElement('span');
+
+    #frame: SceneFrame | null = null;
+    /** Marcos y tarjetas en pantalla, también los que están saliendo. */
+    readonly #overlays = new Set<HTMLElement>();
 
     #director!: Director;
     #stage!: Stage;
+    #mood!: MoodLayer;
 
     /** Cambia al limpiar la escena: lo que estaba cargando ya no debe aparecer. */
     #epoch = 0;
@@ -87,13 +99,15 @@ export class Renderer {
 
         this.#director = new Director(this.app.ticker);
         this.#stage    = new Stage(this.app, this.#director);
+        this.#mood     = new MoodLayer(this.app.canvas, this.#stage, this.#director);
 
         this.#indicator.id = 'advance-indicator';
         this.#indicator.textContent = '▼';
         this.#textBox.element.append(this.#indicator);
         this.#vignette.element.id = 'fx-vignette-overlay';
         this.#flash.element.id    = 'fx-flash-overlay';
-        this.#viewport.append(this.#vignette.element, this.#flash.element);
+        this.#notices.id = 'scene-notices';
+        this.#viewport.append(this.#mood.element, this.#vignette.element, this.#flash.element, this.#notices);
         for (const veil of [this.#textBox, this.#cover, this.#flash, this.#vignette]) veil.apply();
     }
 
@@ -117,11 +131,17 @@ export class Renderer {
         this.#epoch++;
         this.#director.cancelAll();
         this.#stage.clear();
+        this.#mood.clear();
+        this.#typewriter.drag = 1;
         this.#typewriter.clear();
         this.#nameEl.textContent = '';
         this.#instantText = false;
         this.#setIndicator(false);
         for (const veil of [this.#textBox, this.#flash, this.#vignette]) veil.set(0);
+        for (const element of this.#overlays) element.remove();
+        this.#overlays.clear();
+        this.#notices.replaceChildren();
+        this.#frame = null;
         if (!keepCover) this.#cover.set(0);
     }
 
@@ -129,9 +149,20 @@ export class Renderer {
 
     /** @param target nombre sin extensión en `assets/bg/` */
     async changeBackground(target: string, effect = 'fade', time?: string | number): Promise<Playing> {
+        const turns = effect === 'page';
+        const ms = turns || effect === 'fade' || effect === 'dissolve'
+            ? parseDuration(time, (turns ? TIMING.page : TIMING.background) * this.#stage.drag) : 0;
+        // Antes de cargar: así la página se lleva también a quien salga a la vez.
+        const page = turns && ms > 0 && this.#cover.opacity === 0 ? this.#stage.holdPage() : null;
         const texture = await this.#load(`${import.meta.env.BASE_URL}assets/bg/${target}`, 'Fondo');
-        if (!texture) return STILL;
-        const ms = effect === 'fade' || effect === 'dissolve' ? parseDuration(time, TIMING.background) : 0;
+        if (!texture) {
+            page?.drop();
+            return STILL;
+        }
+        if (page) {
+            await this.#stage.setBackground(texture, 0);
+            return { finished: page.turn(ms) };
+        }
 
         // Con la pantalla cubierta, el fondo se coloca y es el telón quien lo descubre.
         if (this.#cover.opacity > 0) {
@@ -139,6 +170,11 @@ export class Renderer {
             return { finished: this.#reveal(ms) };
         }
         return { finished: this.#stage.setBackground(texture, ms) };
+    }
+
+    /** Movimiento continuo del fondo; null lo detiene. No hay final que esperar. */
+    setBackgroundMotion(motion: Motion | null, instant = false): void {
+        this.#stage.setMotion(motion, instant);
     }
 
     async renderSprite(actor: string, path: string, position: string, options: SpriteOptions = {}): Promise<Playing> {
@@ -183,7 +219,7 @@ export class Renderer {
 
     // ── Cámara y efectos ───────────────────────────────────────────────────
 
-    async moveCamera(goal: Partial<CameraState>, ms: number = TIMING.camera, ease: Ease = 'ease-in-out'): Promise<Playing> {
+    async moveCamera(goal: Partial<CameraState>, ms: number = TIMING.camera * this.#stage.drag, ease: Ease = 'ease-in-out'): Promise<Playing> {
         return { finished: this.#stage.moveCamera(goal, ms, ease) };
     }
 
@@ -203,6 +239,89 @@ export class Renderer {
 
     async fxVignette(active: boolean, ms: number = TIMING.vignette): Promise<Playing> {
         return { finished: this.#fade(this.#vignette, active ? 1 : 0, ms, 'ease-in-out') };
+    }
+
+    /** Mancha la pantalla `ms` milisegundos sin detener la historia; un clic no la borra. 0 no la muestra. */
+    async fxSplat(kind: SplatKind, amount = 0.5, ms: number = TIMING.splat): Promise<Playing> {
+        if (ms === 0) return STILL;
+        const splat = new Splat(kind, amount, ms);
+        this.#mount(splat.element);
+        const stop = this.#director.loop((seconds) => {
+            if (splat.step(seconds)) return;
+            stop();
+            this.#unmount(splat.element);
+        });
+        return STILL;
+    }
+
+    /** Emoción que tiñe la escena hasta cambiarla; null vuelve a la calma. */
+    async setMood(mood: Mood | null, ms?: number): Promise<Playing> {
+        this.#mood.set(mood, ms);
+        this.#typewriter.drag = this.#stage.drag;
+        return STILL;
+    }
+
+    // ── Marcos, tarjetas y avisos ──────────────────────────────────────────
+
+    /** Rodea la escena con un marco; el anterior se va a la vez. null lo quita. */
+    async setFrame(style: FrameStyle | null, ms: number = TIMING.frame): Promise<Playing> {
+        if ((this.#frame?.style ?? null) === style) return STILL;
+        const leaving = this.#frame;
+        this.#frame = style && new SceneFrame(style);
+        if (this.#frame) this.#mount(this.#frame.element);
+        return { finished: Promise.all([
+            leaving && this.#show(leaving, 0, ms, 'ease-in').then(() => this.#unmount(leaving.element)),
+            this.#frame && this.#show(this.#frame, 1, ms, 'ease-out'),
+        ]) };
+    }
+
+    /** Tarjeta de presentación: entra, se deja leer y sale. `ms`: cuánto se ve; 0 no la muestra. */
+    async showCard(content: CardContent, ms: number = cardMs(content)): Promise<Playing> {
+        if (ms === 0) return STILL;
+        const epoch = this.#epoch;
+        await this.#reveal();
+        if (epoch !== this.#epoch) return STILL;
+        const card = new Card(content);
+        this.#mount(card.element);
+        const play = async () => {
+            await this.#show(card, 1, TIMING.cardIn, 'ease-out');
+            if (epoch === this.#epoch) await this.#director.wait(ms);
+            if (epoch === this.#epoch) await this.#show(card, 0, TIMING.cardOut, 'ease-in');
+            this.#unmount(card.element);
+        };
+        return { finished: play() };
+    }
+
+    /** Aviso breve que no detiene la historia. Va en un bucle para que un clic no lo borre. */
+    showNotice(text: string): void {
+        const element = document.createElement('p');
+        element.className = 'scene-notice';
+        element.setAttribute('role', 'status');
+        element.textContent = text;
+        element.style.opacity = '0';
+        this.#notices.append(element);
+        let ms = 0;
+        const stop = this.#director.loop((seconds) => {
+            ms += seconds * 1000;
+            element.style.opacity = String(noticeOpacity(ms));
+            if (ms < TIMING.notice) return;
+            stop();
+            element.remove();
+        });
+    }
+
+    #mount(element: HTMLElement): void {
+        this.#overlays.add(element);
+        this.#viewport.append(element);
+    }
+
+    #unmount(element: HTMLElement): void {
+        this.#overlays.delete(element);
+        element.remove();
+    }
+
+    #show(piece: SceneFrame | Card, shown: number, ms: number, ease: Ease): Promise<void> {
+        return this.#director.to(piece as { shown: number }, 'alpha', { shown }, ms, ease, piece.apply);
     }
 
     // ── Telón entre escenas ────────────────────────────────────────────────
@@ -236,9 +355,10 @@ export class Renderer {
      * Muestra una línea. Se resuelve cuando empieza a escribirse; `onDone` avisa
      * al terminar. El cuadro solo se funde si estaba oculto o cambia de forma.
      *
-     * @param name nombre del personaje; null en la narración
+     * @param name  nombre del personaje; null en la narración
+     * @param actor su ID, para destacarlo entre los que están en escena
      */
-    async typewriter(name: string | null, text: string, onDone: () => void): Promise<void> {
+    async typewriter(name: string | null, text: string, onDone: () => void, actor: string | null = null): Promise<void> {
         const epoch     = this.#epoch;
         const instant   = this.#instantText;
         const narration = !name;
@@ -254,6 +374,7 @@ export class Renderer {
         this.#typewriter.clear();
         this.#nameEl.textContent = name ?? '';
         this.applyNarrationMode(narration, instant ? 0 : TIMING.shade);
+        this.#stage.focus(actor, instant ? 0 : TIMING.shade);
         await this.#fade(this.#textBox, 1, ms, 'ease-in-out');
         if (epoch !== this.#epoch) return;
 
@@ -275,6 +396,7 @@ export class Renderer {
     async hideTextBox(ms: number = TIMING.textBox): Promise<void> {
         if (this.#textBox.opacity === 0) return;
         const epoch = this.#epoch;
+        this.#stage.focus(null, ms);
         await Promise.all([
             this.#fade(this.#textBox, 0, ms, 'ease-in-out'),
             this.#stage.shadeActors(1, ms),

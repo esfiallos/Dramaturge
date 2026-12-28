@@ -1,5 +1,7 @@
 // src/core/State.ts
 
+import type { FrameStyle, Mood } from './parser/Instruction.ts';
+
 // ─── Tipos ────────────────────────────────────────────────────────────────────
 
 /** Valor de un flag de historia tras parsear `set flag.key = value`. */
@@ -59,6 +61,12 @@ export interface VisualState {
     bgm: ActiveBgmState | null;
     camera?: CameraSnapshot;
     vignette?: boolean;
+    /** Movimiento continuo del fondo. Ausente = quieto. */
+    motion?: 'drift' | 'sway';
+    /** Marco alrededor de la escena. Ausente = ninguno. */
+    frame?: FrameStyle;
+    /** Emoción que tiñe la escena. Ausente = calma. */
+    mood?: Mood;
 }
 
 /** Snapshot plano de una partida: lo que se serializa a Dexie o a JSON. */
@@ -76,6 +84,10 @@ export interface GameStateSnapshot {
     answeredPuzzle?: string | null;
     /** Pistas abiertas de cada acertijo. */
     hintsOpened?: Record<string, number>;
+    /** Personajes ya presentados, en orden: tienen ficha. */
+    met?: string[];
+    /** Datos descubiertos de sus fichas: `valeria.secreto`. */
+    revealed?: string[];
     visualState: VisualState;
     savedAt: number | null;
     playTime: number;
@@ -155,6 +167,9 @@ export class GameState {
     /** Pistas abiertas de cada acertijo: volver a entrar no las devuelve gratis. */
     hintsOpened: Record<string, number>;
 
+    met: string[];
+    revealed: string[];
+
     // ── Preferencias persistentes ──────────────────────────────────────────
 
     audioSettings: AudioSettings;
@@ -180,6 +195,8 @@ export class GameState {
         this.score         = snapshot.score         ?? 0;
         this.answeredPuzzle = snapshot.answeredPuzzle ?? null;
         this.hintsOpened   = snapshot.hintsOpened   ?? {};
+        this.met           = [...snapshot.met ?? []];
+        this.revealed      = [...snapshot.revealed ?? []];
         this.savedAt       = snapshot.savedAt       ?? null;
         this.playTime      = snapshot.playTime      ?? 0;
 
@@ -196,6 +213,9 @@ export class GameState {
             bgm:     snapshot.visualState?.bgm     ?? null,
             ...(snapshot.visualState?.camera && { camera: { ...snapshot.visualState.camera } }),
             ...(snapshot.visualState?.vignette && { vignette: true }),
+            ...(snapshot.visualState?.motion && { motion: snapshot.visualState.motion }),
+            ...(snapshot.visualState?.frame && { frame: snapshot.visualState.frame }),
+            ...(snapshot.visualState?.mood && { mood: snapshot.visualState.mood }),
         };
     }
 
@@ -215,6 +235,22 @@ export class GameState {
 
     hasItem(itemKey: string): boolean {
         return this.inventory.includes(itemKey);
+    }
+
+    // ── Fichas ─────────────────────────────────────────────────────────────
+
+    /** El personaje ya tiene ficha. */
+    meet(actor: string): void {
+        if (!this.met.includes(actor)) this.met.push(actor);
+    }
+
+    /** Descubre un dato. False si ya se sabía. */
+    reveal(actor: string, fact: string): boolean {
+        this.meet(actor);
+        const key = `${actor}.${fact}`;
+        if (this.revealed.includes(key)) return false;
+        this.revealed.push(key);
+        return true;
     }
 
     // ── Puntaje ────────────────────────────────────────────────────────────
@@ -258,6 +294,8 @@ export class GameState {
             score:         this.score,
             answeredPuzzle: this.answeredPuzzle,
             hintsOpened:   { ...this.hintsOpened },
+            met:           [...this.met],
+            revealed:      [...this.revealed],
             audioSettings: { ...this.audioSettings },
             visualState: {
                 bg:      this.visualState.bg,
@@ -266,6 +304,9 @@ export class GameState {
                 bgm:     this.visualState.bgm ? { ...this.visualState.bgm } : null,
                 ...(this.visualState.camera && { camera: { ...this.visualState.camera } }),
                 ...(this.visualState.vignette && { vignette: true }),
+                ...(this.visualState.motion && { motion: this.visualState.motion }),
+                ...(this.visualState.frame && { frame: this.visualState.frame }),
+                ...(this.visualState.mood && { mood: this.visualState.mood }),
             },
             savedAt:  this.savedAt,
             playTime: this.playTime,
@@ -287,6 +328,8 @@ export class GameState {
         this.score         = 0;
         this.answeredPuzzle = null;
         this.hintsOpened   = {};
+        this.met           = [];
+        this.revealed      = [];
         this.visualState   = { bg: null, sprites: {}, mode: null, bgm: null };
         this.savedAt       = null;
         this.playTime      = 0;

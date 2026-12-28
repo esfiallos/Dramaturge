@@ -9,8 +9,13 @@ import { applyEase, MAX_FRAME_MS, type Ease } from './presets.ts';
 
 export class Director {
     readonly #tweener: Tweener;
+    readonly #ticker: TickerLike;
+    readonly #now: () => number;
+    readonly #loops = new Set<() => void>();
 
-    constructor(ticker: TickerLike, now?: () => number) {
+    constructor(ticker: TickerLike, now: () => number = () => performance.now()) {
+        this.#ticker = ticker;
+        this.#now = now;
         this.#tweener = createTweener(ticker, now, { maxFrameMs: MAX_FRAME_MS });
     }
 
@@ -42,6 +47,27 @@ export class Director {
         return this.#tweener.tween({}, 'time', ms, () => {});
     }
 
+    /**
+     * Movimiento sin final (un fondo que se mece). Un clic no lo completa; salir de la escena sí lo detiene.
+     * `step` recibe los segundos desde el fotograma anterior. Devuelve cómo detenerlo.
+     */
+    loop(step: (seconds: number) => void): () => void {
+        let last = this.#now();
+        const tick = () => {
+            const time = this.#now();
+            const elapsed = Math.min(time - last, MAX_FRAME_MS);
+            last = time;
+            step(elapsed / 1000);
+        };
+        const stop = () => {
+            this.#ticker.remove(tick);
+            this.#loops.delete(stop);
+        };
+        this.#ticker.add(tick);
+        this.#loops.add(stop);
+        return stop;
+    }
+
     /** Detiene lo que esté animando a un objeto (antes de destruirlo). */
     release(target: object): void {
         this.#tweener.cancel(target);
@@ -55,5 +81,6 @@ export class Director {
     /** Detiene todo donde esté; las esperas pendientes continúan. */
     cancelAll(): void {
         this.#tweener.cancelAll();
+        for (const stop of [...this.#loops]) stop();
     }
 }

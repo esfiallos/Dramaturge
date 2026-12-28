@@ -15,6 +15,8 @@ export const GROUPS: { id: Group; label: string; icon: IconName }[] = [
 ];
 export const groupIcon = (group: Group) => GROUPS.find(({ id }) => id === group)!.icon;
 
+export const commandIcon = ({ id, group }: Command): IconName => (id === 'title' ? 'title' : groupIcon(group));
+
 /** Comandos que se ofrecen, en orden. */
 export const OFFERED = COMMANDS.filter(({ hidden }) => !hidden);
 
@@ -64,21 +66,23 @@ export function menuButton(content: string, items: MenuItem[], className = ''): 
     return wrapper;
 }
 
-export function mountInsertBar(container: HTMLElement, onInsert: (command: Command) => void): void {
-    const direct = (command: Command, name: IconName) => {
-        const button = document.createElement('button');
-        button.type = 'button';
-        button.title = command.help;
-        button.innerHTML = `${icon(name)}${command.label}`;
-        button.addEventListener('click', () => onInsert(command));
-        return button;
+export function mountInsertBar(container: HTMLElement, onInsert: (command: Command) => void, onCast: () => void, onVoice: () => void): void {
+    const button = (label: string, help: string, name: IconName, run: () => void): HTMLElement => {
+        const element = document.createElement('button');
+        element.type = 'button';
+        element.title = help;
+        element.innerHTML = `${icon(name)}${label}`;
+        element.addEventListener('click', run);
+        return element;
     };
     for (const group of GROUPS) {
         const commands = OFFERED.filter((command) => command.group === group.id);
-        const elements = group.id === 'text' || commands.length === 1
-            ? commands.map((command) => direct(command, group.icon))
+        const elements = group.id === 'text' || group.id === 'note' || commands.length === 1
+            ? commands.map((command) => button(command.label, command.help, commandIcon(command), () => onInsert(command)))
             : [menuButton(`${icon(group.icon)}${group.label} ▾`,
                 commands.map((command) => ({ label: command.label, help: command.help, run: () => onInsert(command) })))];
+        if (group.id === 'actor') elements.unshift(button('Reparto', 'Elegir quién participa en la escena.', group.icon, onCast));
+        if (group.id === 'text') elements.push(button('Voz', 'Poner voz al diálogo del cursor, o al último antes de él.', 'mic', onVoice));
         elements.forEach((element) => { element.dataset.group = group.id; });
         container.append(...elements);
     }

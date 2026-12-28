@@ -1,11 +1,11 @@
 // @ts-nocheck — corre en Node; el proyecto no incluye sus tipos.
 // dev/server/projectFiles.js — plugin de Vite, solo en `npm run dev`:
 // el editor lista, abre y guarda escenas en public/scripts/, acertijos en public/puzzles/
-// guarda los personajes en public/characters.json, y sube imágenes y voces a public/assets/.
+// guarda los personajes y los lugares en public/characters.json y public/places.json, y sube imágenes y voces a public/assets/.
 
 import { createHash } from 'node:crypto';
 import { mkdir, readdir, readFile, realpath, unlink, writeFile } from 'node:fs/promises';
-import { dirname, join, resolve, sep } from 'node:path';
+import { dirname, join, relative, resolve, sep } from 'node:path';
 
 export const API = '/__taller';
 const MAX_BYTES = 2_000_000;
@@ -18,7 +18,7 @@ const SCENE_PATH = /^[\w-]+(?:\/[\w-]+)*$/;
 
 const PUZZLE_ID = /^\w+$/;
 const IMAGE_NAME = /^[\w-]+\.(png|jpg|jpeg|webp)$/;
-const SPRITE_NAME = /^[\w-]+\/[\w-]+\.(png|jpg|jpeg|webp)$/;
+const SPRITE_NAME = /^(?:[\w-]+\/)+[\w-]+\.(png|jpg|jpeg|webp)$/;
 const VOICE_NAME = /^(\w+)\.(mp3|ogg|wav|webm|m4a)$/;
 const IMAGES = ['.webp', '.png', '.jpg', '.jpeg'];
 const AUDIO = ['.mp3', '.ogg', '.wav', '.webm', '.m4a'];
@@ -42,6 +42,8 @@ function isAudio(bytes, extension) {
     }
 }
 
+/** `goto` sin fundido: la escena siguiente conserva lo que hay en pantalla. */
+const PLAIN_GOTO = /^[ \t]*goto\s+([\w/]+)(?![\w/]|\s+fade:(?:black|white))/gm;
 /** `actor:pose "texto" [voz]`, también con el texto en varias líneas. */
 const VOICED_LINE = /^[ \t]*(\w+):\w+\s+"(?:[^"\\]|\\.)*"[ \t]*\[(\w+)\]/gm;
 
@@ -64,6 +66,13 @@ async function list(folder, extensions, keepExtension = false) {
         .filter((name) => extensions.some((extension) => name.toLowerCase().endsWith(extension)))
         .map((name) => (keepExtension ? name : name.replace(/\.\w+$/, '')));
     return [...new Set(found)].sort();
+}
+
+/** Carpetas dentro de otra, a cualquier profundidad y aunque estén vacías. */
+async function listFolders(root) {
+    const entries = await readdir(root, { recursive: true, withFileTypes: true }).catch(() => []);
+    return entries.filter((entry) => entry.isDirectory())
+        .map(({ parentPath, name }) => relative(root, join(parentPath, name)).split(sep).join('/')).sort();
 }
 
 async function readBytes(request, limit, tooBig) {
@@ -102,12 +111,13 @@ export function createHandler(publicDir) {
     const sprites = resolve(publicDir, 'assets/sprites');
     const voices  = resolve(publicDir, 'assets/audio/voice');
     const characters = resolve(publicDir, 'characters.json');
+    const places     = resolve(publicDir, 'places.json');
 
     /** Ruta del archivo, o error si un enlace simbólico lo saca de su carpeta. */
     async function inside(root, name) {
         const file = join(root, name);
         const realRoot = await realpath(root).catch(() => root);
-        for (const candidate of [file, dirname(file)]) {
+        for (let candidate = file; candidate.length > root.length; candidate = dirname(candidate)) {
             const real = await realpath(candidate).catch(() => null);
             if (real && real !== realRoot && !real.startsWith(realRoot + sep)) throw new RequestError(400, 'Ruta fuera de su carpeta.');
         }
@@ -163,12 +173,17 @@ export function createHandler(publicDir) {
         try { JSON.parse(text); } catch { throw new RequestError(400, 'El acertijo no es un JSON válido.'); }
     };
 
-    const assertCharacters = (text) => {
+    /** Lista de elementos con ID propio. */
+    const assertList = (what, isValid) => (text) => {
         let list;
         try { list = JSON.parse(text); } catch { /* se avisa abajo */ }
-        const valid = Array.isArray(list) && list.every((item) => PUZZLE_ID.test(item?.id ?? '') && Array.isArray(item.poses));
-        if (!valid) throw new RequestError(400, 'La lista de personajes no es válida.');
-        if (new Set(list.map(({ id }) => id)).size < list.length) throw new RequestError(400, 'Hay dos personajes con el mismo ID.');
+        const valid = Array.isArray(list) && list.every((item) => PUZZLE_ID.test(item?.id ?? '') && isValid(item));
+        if (!valid) throw new RequestError(400, `La lista de ${what} no es válida.`);
+        if (new Set(list.map(({ id }) => id)).size < list.length) throw new RequestError(400, `Hay dos ${what} con el mismo ID.`);
+    };
+    const openList = async (file) => {
+        const text = await read(file);
+        return { text: text ?? '[]', version: text === null ? null : versionOf(text) };
     };
 
     async function sceneTexts() {
@@ -186,6 +201,7 @@ export function createHandler(publicDir) {
 
     const routes = {
         'GET /content': async () => ({
+            continued:   [...new Set((await sceneTexts()).flatMap(({ text }) => [...text.matchAll(PLAIN_GOTO)].map(([, target]) => target)))],
             scenes:      await list(scripts, ['.dan']),
             backgrounds: await list(join(publicDir, 'assets/bg'), IMAGES),
             music:       await list(join(publicDir, 'assets/audio/bgm'), AUDIO),
@@ -194,6 +210,7 @@ export function createHandler(publicDir) {
             images:      (await Promise.all(['puzzles', 'bg', 'cg'].map(async (folder) =>
                 (await list(join(publicDir, 'assets', folder), IMAGES, true)).map((name) => `${folder}/${name}`)))).flat(),
             sprites:     await list(sprites, IMAGES),
+            spriteFolders: await listFolders(sprites),
             voices:      await list(voices, AUDIO, true),
             /** Qué voz nombra cada diálogo de cada escena. */
             voiceUses:   (await sceneTexts()).flatMap(({ scene, text }) =>
@@ -225,11 +242,17 @@ export function createHandler(publicDir) {
             return { scenes: uses };
         },
 
-        'GET /characters': async () => {
-            const text = await read(characters);
-            return { text: text ?? '[]', version: text === null ? null : versionOf(text) };
+        'GET /characters': () => openList(characters),
+        'PUT /characters': async (_path, request) => save(characters, request, assertList('personajes', ({ poses }) => Array.isArray(poses))),
+        'GET /places': () => openList(places),
+        'PUT /places': async (_path, request) => save(places, request, assertList('lugares', ({ name, backgrounds = [] }) =>
+            typeof name === 'string' && name !== '' && Array.isArray(backgrounds) && backgrounds.every((background) => typeof background === 'string'))),
+        /** Escenas que presentan el lugar. */
+        'GET /place-uses': async (id) => {
+            if (!PUZZLE_ID.test(id ?? '')) throw new RequestError(400, 'ID no válido.');
+            const names = new RegExp(`^\\s*card\\s+place\\s+${id}(?!\\w)`, 'm');
+            return { scenes: (await sceneTexts()).filter(({ text }) => names.test(text)).map(({ scene }) => scene) };
         },
-        'PUT /characters': async (_path, request) => save(characters, request, assertCharacters),
         /** Escenas y acertijos que nombran al personaje, y con qué poses. */
         'GET /character-uses': async (id) => {
             if (!PUZZLE_ID.test(id ?? '')) throw new RequestError(400, 'ID no válido.');
@@ -237,7 +260,8 @@ export function createHandler(publicDir) {
             for (const { scene, text } of await sceneTexts()) {
                 const code = text.replace(/^\s*#.*$/gm, '').replace(/"(?:[^"\\]|\\.)*"/g, '""');
                 if (!new RegExp(`\\b${id}\\b`).test(code)) continue;
-                scenes.push({ scene, poses: [...new Set([...code.matchAll(new RegExp(`\\b${id}:(\\w+)`, 'g'))].map(([, pose]) => pose))] });
+                const named = (pattern) => [...new Set([...code.matchAll(new RegExp(pattern, 'gm'))].map(([, name]) => name))];
+                scenes.push({ scene, poses: named(`\\b${id}:(\\w+)`), facts: named(`^\\s*reveal\\s+${id}\\.(\\w+)`) });
             }
             const hosted = [];
             for (const puzzle of await list(puzzles, ['.json'])) {
@@ -246,6 +270,13 @@ export function createHandler(publicDir) {
             return { scenes, puzzles: hosted };
         },
 
+        'PUT /sprite-folder': async (path) => {
+            if (!SCENE_PATH.test(path ?? '')) throw new RequestError(400, 'Carpeta no válida: usa letras sin tilde, números, guiones y / para las subcarpetas.');
+            const same = (name) => name.toLowerCase() === path.toLowerCase(); // Windows no distingue mayúsculas
+            if ((await listFolders(sprites)).some(same)) throw new RequestError(409, `Ya existe la carpeta ${path}.`);
+            await mkdir(await inside(sprites, path), { recursive: true });
+            return {};
+        },
         'PUT /sprite': async (name, request) => {
             const extension = SPRITE_NAME.exec(name ?? '')?.[1];
             if (!extension) throw new RequestError(400, 'Imagen no válida: PNG, JPG o WebP, con letras, números y guiones en el nombre.');

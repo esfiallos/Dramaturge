@@ -105,6 +105,7 @@ Node.js 20.19+ o 22.12+ (requisito de Vite 7). Sin otras dependencias de sistema
 | `src/core/lang/` | — | Catálogo de comandos · formato canónico · avisos de contenido inexistente · «Probar desde aquí» |
 | `src/core/database/db.ts` | `db` | Schema Dexie v3 tipado (`CgEntry`…) · tablas: characters · saves · gallery |
 | `public/characters.json` | — | Personajes y sus poses · se edita en `/dev/characters.html` · lo lee `src/core/content.ts` |
+| `public/places.json` | — | Lugares, sus fondos y su tarjeta (`card place`) · se editan en `/dev/places.html` |
 | `src/modules/Renderer.ts` | `Renderer` | Lo que se ve en la escena: cuadro de texto, fundidos, efectos · letterbox 16:9 |
 | `src/modules/stage/` | `Director` · `Stage` | Reproducción de animaciones · fondo, personajes y cámara (PixiJS v8) · tiempos por defecto |
 | `src/modules/Typewriter.ts` | `Typewriter` | Texto carácter a carácter con pausas en la puntuación |
@@ -120,6 +121,7 @@ Node.js 20.19+ o 22.12+ (requisito de Vite 7). Sin otras dependencias de sistema
 |---|---|---|
 | `editor.html` / `editor.ts`, `editor/` | `/dev/editor.html` | Editor de guiones: escritura visual o código · fichas · menú `/` · guarda en `public/scripts/` · revisión · vista previa · guion de voces (CSV) |
 | `characters.html` / `characters.ts` | `/dev/characters.html` | Personajes: subir imágenes, elegir poses, revisión de errores y guardado en el proyecto |
+| `places.html` / `places.ts` | `/dev/places.html` | Lugares: nombre, frase de su tarjeta y fondos de cada uno |
 | `canvas.html` / `canvas.js` | `/dev/canvas.html` | Vista previa de una escena; la usa el editor y se puede abrir aparte |
 | `debug.html` / `debug.js` | `/dev/debug.html` | Consola de estado del engine en tiempo real |
 
@@ -299,6 +301,7 @@ Ver [`docs/ARQUITECTURA.md`](docs/ARQUITECTURA.md) para el schema completo y reg
 |---|---|
 | `/dev/editor.html` | Editor de scripts `.dan` con vista previa, revisión y guion de voces (CSV) |
 | `/dev/characters.html` | Personajes: subir imágenes, elegir poses, revisión de errores y guardado en el proyecto |
+| `/dev/places.html` | Lugares y los fondos de cada uno |
 | `/dev/canvas.html` | Vista previa de una escena; la usa el editor y se puede abrir aparte |
 | `/dev/debug.html` | Consola de estado del engine en tiempo real |
 

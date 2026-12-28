@@ -3,25 +3,32 @@
 import { closest } from '../parser/Diagnostics.ts';
 import type { Diagnostic, Statement } from '../parser/Parser.ts';
 import { SLOT_X } from '../stagePosition.ts';
+import { needsOnStage, stageBefore } from './stage.ts';
 
 /** Lo que hay en el proyecto y el guion puede nombrar. */
 export interface ProjectContent {
-    actors: { id: string; name: string; poses: string[] }[];
+    actors: { id: string; name: string; poses: string[]; facts?: { id: string; label: string }[] }[];
+    /** Lugares que se pueden presentar. */
+    places?: { id: string; name: string }[];
     puzzles: { id: string; title: string }[];
     /** Rutas sin extensión: `cap01/scene_01`. */
     scenes: string[];
     backgrounds: string[];
     music: string[];
     sounds: string[];
+    /** Personajes que pueden seguir en pantalla desde la escena anterior. */
+    carried?: string[];
 }
 
 const AUDIO_EXTENSION = /\.\w+$/;
 
-/** Avisa de personajes, poses, fondos, sonidos, acertijos y escenas que no existen. */
+/** Avisa de lo que no existe en el proyecto y de quien actúa sin estar en escena. */
 export function checkContent(source: string, statements: Statement[], content: ProjectContent): Diagnostic[] {
     const problems: Diagnostic[] = [];
+    const stage = stageBefore(statements, content.carried);
 
-    for (const { instruction, from, fields, line } of statements) {
+    for (const [index, statement] of statements.entries()) {
+        const { instruction, from, fields, line } = statement;
         const lineStart = source.lastIndexOf('\n', from - 1) + 1;
 
         const check = (field: string, value: string | undefined, known: string[], what: string) => {
@@ -63,6 +70,18 @@ export function checkContent(source: string, statements: Statement[], content: P
                     check('target', instruction.target, actorIds, 'El personaje');
                 }
                 break;
+            case 'CARD':
+                checkActor('actor', instruction.actor);
+                break;
+            case 'CARD_PLACE':
+                check('place', instruction.place, (content.places ?? []).map(({ id }) => id), 'El lugar');
+                break;
+            case 'REVEAL': {
+                checkActor('actor', instruction.actor);
+                const actor = content.actors.find(({ id }) => id === instruction.actor);
+                if (actor) check('fact', instruction.fact, (actor.facts ?? []).map(({ id }) => id), `En la ficha de ${actor.name}, el dato`);
+                break;
+            }
             case 'BG_CHANGE':
                 check('target', instruction.target, content.backgrounds, 'El fondo');
                 break;
@@ -77,6 +96,19 @@ export function checkContent(source: string, statements: Statement[], content: P
             case 'GOTO':
                 check('target', instruction.target, content.scenes, 'La escena');
                 break;
+        }
+
+        const needed = needsOnStage(statement, actorIds);
+        const absent = needed !== null && !stage[index].has(needed) && content.actors.find(({ id }) => id === needed);
+        if (absent) {
+            const what = {
+                SPRITE_HIDE: `${absent.name} no puede salir: no está en escena.`,
+                SPRITE_MOVE: `${absent.name} no puede moverse: no está en escena.`,
+            }[instruction.type as string] ?? `La cámara enfoca a ${absent.name}, que no está en escena: mirará al centro.`;
+            problems.push({
+                line: line + 1, column: from - lineStart + 1, severity: 'warning', message: what,
+                suggestion: 'Tiene que entrar antes.', absent: absent.id,
+            });
         }
     }
     return problems;

@@ -9,6 +9,16 @@ export interface PoseDefinition {
     file: string | null;
 }
 
+/** Dato de la ficha de un personaje. */
+export interface CharacterFact {
+    /** Nombre en el guion: `reveal valeria.secreto`. */
+    id: string;
+    label: string;
+    text: string;
+    /** No se lee hasta que el guion lo descubre. */
+    secret?: boolean;
+}
+
 /** Personaje tal como está en `public/characters.json`. */
 export interface CharacterData {
     id: string;
@@ -18,6 +28,11 @@ export interface CharacterData {
     /** Prefijo de archivos de voz, ej: 'VAL_' */
     voicePrefix: string;
     poses: Array<Partial<PoseDefinition> | null>;
+    /** Lo que acompaña a su nombre al presentarlo: «Chef genio». */
+    role?: string;
+    /** Descripción de su ficha. */
+    about?: string;
+    facts?: CharacterFact[];
 }
 
 // ─── Character ────────────────────────────────────────────────────────────────
@@ -45,6 +60,9 @@ export class Character {
     /** Prefijo de archivos de voz, ej: 'VAL_' → 'VAL_001'. */
     readonly voicePrefix: string;
 
+    readonly role: string;
+    readonly facts: readonly CharacterFact[];
+
     /** Poses disponibles para este personaje. */
     readonly #poses: PoseDefinition[];
 
@@ -53,6 +71,8 @@ export class Character {
         this.name        = characterData.name;
         this.basePath    = characterData.basePath;
         this.voicePrefix = characterData.voicePrefix;
+        this.role        = characterData.role ?? '';
+        this.facts       = characterData.facts ?? [];
 
         this.#poses = (characterData.poses ?? []).map((pose) => ({ alias: pose?.alias ?? null, file: pose?.file ?? null }));
     }

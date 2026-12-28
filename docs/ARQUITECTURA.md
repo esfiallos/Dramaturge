@@ -119,10 +119,10 @@ App.start()
 |---|---|
 | `DIALOGUE`, `NARRATE` | El clic del jugador |
 | `PUZZLE` | La resolución y después un clic |
-| `show`, `hide`, `move`, `bg.set`, `camera`, `fx shake`, `fx flash` | El final de su animación, salvo con `nowait` |
+| `show`, `hide`, `move`, `bg.set`, `camera`, `fx shake`, `fx flash`, `card` | El final de su animación, salvo con `nowait` |
 | `PARALLEL` | El final de todas las que contiene |
 | `WAIT` | Su duración (se omite en skip) |
-| Las demás | Nada |
+| Las demás (también `bg.motion`, `frame`, `mood`, `reveal`, `fx splat` y `fx vignette`) | Nada |
 
 `#isAdvancing` es true mientras se ejecutan instrucciones: un clic entonces completa
 las animaciones en marcha en vez de avanzar dos veces.
@@ -249,7 +249,7 @@ dentro de la escena: un clic no podría completarlas ni salir de ella detenerlas
 (El resto de pantallas sí usa CSS.)
 
 - **Una animación por objeto y canal** (`tweens.ts`): empezar otra continúa desde donde iba la anterior.
-- **Ritmo** en `stage/presets.ts`: duraciones por defecto, curvas y brillo en narración.
+- **Ritmo** en `stage/presets.ts`: duraciones por defecto, curvas, brillo en narración y cuánto destaca quien habla.
 - **Entradas y salidas** en `stage/effects.ts`. Un efecto nuevo es un caso ahí.
 - **Cámara** en `stage/camera.ts`: el encuadre se corrige para no enseñar nunca los bordes.
 - **Posiciones en fracciones de pantalla**; `Stage` las pasa a píxeles al pintar.
@@ -351,7 +351,11 @@ Dentro de la pantalla de juego. Las demás pantallas no compiten por z-index:
 | z-index | Elemento | Descripción |
 |---|---|---|
 | 5 | PixiJS canvas | Fondo y sprites |
+| 14 | `#scene-mood` | Luz, destellos y bordes de una emoción |
 | 15 | `#fx-vignette-overlay` | Viñeta de bordes |
+| 16 | `.scene-frame` | Marcos |
+| 17 | `.splat` | Manchas |
+| 18 | `.scene-card` | Tarjetas de presentación |
 | 20 | `#fx-flash-overlay` | Destello de color |
 | 30 | `#click-zone` | Cuadro de texto + área de avance |
 | 35 | `#scene-transition` | Fundido entre escenas |

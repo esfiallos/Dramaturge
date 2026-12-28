@@ -7,6 +7,7 @@ export interface PauseActions {
     onResume(): void;
     onSave(): void;
     onLoad(): void;
+    onCast(): void;
     onBacklog(): void;
     onSettings(): void;
     onExit(): void;
@@ -25,6 +26,7 @@ export class PauseScreen implements Screen {
                 iconButton('play', 'Continuar', actions.onResume, 'btn btn--primary'),
                 iconButton('save', 'Guardar partida', actions.onSave),
                 iconButton('folder', 'Cargar partida', actions.onLoad),
+                iconButton('people', 'Personajes', actions.onCast),
                 iconButton('book', 'Historial', actions.onBacklog),
                 iconButton('gear', 'Ajustes', actions.onSettings),
                 iconButton('home', 'Volver al inicio', actions.onExit, 'btn btn--quiet')));

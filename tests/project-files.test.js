@@ -27,7 +27,14 @@ const save = (path, body, headers) =>
 
 it('lista el contenido del proyecto', async () => {
     expect(await (await fetch(`${base}/content`)).json())
-        .toEqual({ scenes: ['cap01/a'], backgrounds: ['forest'], music: [], sounds: [], images: ['bg/forest.jpg'], puzzles: [], sprites: [], voices: [], voiceUses: [] });
+        .toEqual({ scenes: ['cap01/a'], backgrounds: ['forest'], music: [], sounds: [], images: ['bg/forest.jpg'], puzzles: [], sprites: [], spriteFolders: [], voices: [], voiceUses: [], continued: [] });
+});
+
+it('sabe a qué escenas se llega sin fundido', async () => {
+    const file = join(folder, 'scripts/cap01/saltos.dan');
+    await writeFile(file, 'if flag.a == true\n    goto cap01/b\nendif\n# goto cap01/x\ngoto cap01/c fade:black');
+    expect((await (await fetch(`${base}/content`)).json()).continued).toEqual(['cap01/b']);
+    await writeFile(file, '');
 });
 
 it('guarda conservando los saltos de línea del archivo', async () => {
@@ -113,12 +120,29 @@ it('guarda los personajes en characters.json y rechaza listas rotas', async () =
     for (const bad of [{}, [{ id: 'a b', poses: [] }], [{ id: 'a' }], [ana, ana]]) expect((await put(bad, version)).status).toBe(400);
 });
 
+it('guarda los lugares en places.json y rechaza listas rotas', async () => {
+    const put = (list, version) => fetch(`${base}/places`, { method: 'PUT', body: JSON.stringify({ text: JSON.stringify(list), version }) });
+    const faro = { id: 'faro', name: 'El faro' };
+    expect(await (await fetch(`${base}/places`)).json()).toEqual({ text: '[]', version: null });
+    const { version } = await (await put([faro], null)).json();
+    expect(JSON.parse(await readFile(join(folder, 'places.json'), 'utf8'))).toEqual([faro]);
+    for (const bad of [{}, [{ id: 'a b', name: 'x' }], [{ id: 'a' }], [faro, faro], [{ ...faro, backgrounds: 'forest' }], [{ ...faro, backgrounds: [1] }]]) expect((await put(bad, version)).status).toBe(400);
+});
+
+it('dice qué escenas presentan un lugar', async () => {
+    await writeFile(join(folder, 'scripts/cap01/faro.dan'), 'narrate "Llegan."\n  card place faro 2s');
+    await writeFile(join(folder, 'scripts/cap01/farola.dan'), '# card place faro\ncard place farola');
+    expect(await (await at('place-uses', 'faro')).json()).toEqual({ scenes: ['cap01/faro'] });
+    expect((await at('place-uses', '../x')).status).toBe(400);
+    await Promise.all(['faro', 'farola'].map((name) => rm(join(folder, `scripts/cap01/${name}.dan`))));
+});
+
 it('dice dónde se usa un personaje, sin contar notas ni textos', async () => {
-    await writeFile(join(folder, 'scripts/cap01/eva.dan'), '# eva sale\npawn eva\neva:seria "Hola."\nshow eva:feliz at left');
+    await writeFile(join(folder, 'scripts/cap01/eva.dan'), '# eva sale\npawn eva\neva:seria "Hola."\nshow eva:feliz at left\nreveal eva.miedo');
     await writeFile(join(folder, 'scripts/cap01/no.dan'), '# eva\nnarrate "eva:triste se fue"\npawn evaristo');
     await writeFile(join(folder, 'puzzles/H01.json'), '{"title":"x","host":{"character":"eva"}}');
     expect(await (await at('character-uses', 'eva')).json())
-        .toEqual({ scenes: [{ scene: 'cap01/eva', poses: ['seria', 'feliz'] }], puzzles: ['H01'] });
+        .toEqual({ scenes: [{ scene: 'cap01/eva', poses: ['seria', 'feliz'], facts: ['miedo'] }], puzzles: ['H01'] });
 });
 
 it('sube sprites a la carpeta del personaje sin repetir nombre en otro formato', async () => {
@@ -126,7 +150,16 @@ it('sube sprites a la carpeta del personaje sin repetir nombre en otro formato',
     expect((await at('sprite', 'ana/feliz.png', { method: 'PUT', body: png })).status).toBe(200);
     expect((await content()).sprites).toEqual(['ana/feliz']);
     expect((await at('sprite', 'ana/feliz.webp', { method: 'PUT', body: png })).status).toBe(409);
-    for (const name of ['../a.png', 'a.png', 'a/b/c.png', 'ana/../../x.png']) expect((await at('sprite', name, { method: 'PUT', body: png })).status).toBe(400);
+    expect((await at('sprite', 'ana/gala/feliz.png', { method: 'PUT', body: png })).status).toBe(200);
+    for (const name of ['../a.png', 'a.png', 'a//c.png', 'a/../../c.png', 'ana/../../x.png']) expect((await at('sprite', name, { method: 'PUT', body: png })).status).toBe(400);
+});
+
+it('crea carpetas de sprites, y las lista aunque estén vacías', async () => {
+    const create = async (path) => (await at('sprite-folder', path, { method: 'PUT' })).status;
+    expect(await create('luis/uniforme')).toBe(200);
+    expect((await content()).spriteFolders).toEqual(expect.arrayContaining(['luis', 'luis/uniforme']));
+    expect(await create('Luis')).toBe(409);
+    for (const path of ['', '..', '../fuera', 'luis/../../x', '/luis', 'luis/', 'dos palabras']) expect(await create(path)).toBe(400);
 });
 
 it('guarda, sustituye y borra voces, y sabe qué líneas las usan', async () => {

@@ -86,6 +86,43 @@ export interface BgChangeInstruction extends Base<'BG_CHANGE'>, Timing {
     effect?: string;
 }
 
+/** `bg.motion drift`: el fondo se mueve sin parar hasta `off`. */
+export interface BgMotionInstruction extends Base<'BG_MOTION'> {
+    motion: 'drift' | 'sway' | 'off';
+}
+
+export type FrameStyle = 'cinema' | 'ornate' | 'lace' | 'torn';
+
+/** `frame lace`: marco alrededor de la escena, hasta `off`. */
+export interface FrameInstruction extends Base<'FRAME'> {
+    style: FrameStyle | 'off';
+    time?: string;
+}
+
+export type Mood = 'joy' | 'sadness' | 'anxiety';
+
+/** `mood sadness 3s`: emoción que tiñe la escena, hasta `off`. */
+export interface MoodInstruction extends Base<'MOOD'> {
+    mood: Mood | 'off';
+    time?: string;
+}
+
+/** `card valeria`: presenta a un personaje y abre su ficha. `time`: cuánto se ve. */
+export interface CardInstruction extends Base<'CARD'>, Timing {
+    actor: string;
+}
+
+/** `card place mansion`: presenta un lugar de `public/places.json`. */
+export interface CardPlaceInstruction extends Base<'CARD_PLACE'>, Timing {
+    place: string;
+}
+
+/** `reveal valeria.secreto`: descubre un dato de su ficha. */
+export interface RevealInstruction extends Base<'REVEAL'> {
+    actor: string;
+    fact: string;
+}
+
 /** `audio.bgm play[track_01] 0.4` */
 export interface AudioInstruction extends Base<'AUDIO'> {
     audioType: 'bgm' | 'se';
@@ -170,6 +207,15 @@ export interface FxVignetteInstruction extends Base<'FX_VIGNETTE'> {
     state: 'on' | 'off';
 }
 
+export type SplatKind = 'ink' | 'blood' | 'mud' | 'rain' | 'petals';
+
+/** `fx splat ink 0.8 6s`: la pantalla se mancha un rato. `amount`: de 0 a 1. */
+export interface FxSplatInstruction extends Base<'FX_SPLAT'> {
+    kind: SplatKind;
+    amount?: string;
+    time?: string;
+}
+
 // ─── Estado del juego ─────────────────────────────────────────────────────────
 
 /** `set flag.key = value` — `value` llega como texto y GameState lo convierte. */
@@ -246,6 +292,7 @@ export type StageInstruction =
     | SpriteHideInstruction
     | SpriteMoveInstruction
     | BgChangeInstruction
+    | BgMotionInstruction
     | CameraZoomInstruction
     | CameraPanInstruction
     | CameraRollInstruction
@@ -253,7 +300,12 @@ export type StageInstruction =
     | CameraResetInstruction
     | FxShakeInstruction
     | FxFlashInstruction
-    | FxVignetteInstruction;
+    | FxVignetteInstruction
+    | FxSplatInstruction
+    | MoodInstruction
+    | FrameInstruction
+    | CardInstruction
+    | CardPlaceInstruction;
 
 /** Lo que puede ir dentro de `parallel`. */
 export type ParallelChild = StageInstruction | AudioInstruction;
@@ -272,7 +324,8 @@ export type ExecutableInstruction =
     | SetFlagInstruction
     | InventoryAddInstruction
     | InventoryRemoveInstruction
-    | UnlockInstruction;
+    | UnlockInstruction
+    | RevealInstruction;
 
 /** Resultado del primer pase (match de líneas), antes de compilar los bloques. */
 export type MatchedInstruction =

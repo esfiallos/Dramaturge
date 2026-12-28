@@ -1,0 +1,14 @@
+[
+    {
+        "id": "bosque",
+        "name": "Bosque de Aldric",
+        "caption": "Donde los senderos cambian de sitio"
+    },
+    {
+        "id": "claro",
+        "name": "El claro sin nombre",
+        "backgrounds": [
+            "forest"
+        ]
+    }
+]

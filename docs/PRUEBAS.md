@@ -19,6 +19,7 @@ Se abre el editor de guion. La terminal debe seguir abierta; `Ctrl + C` apaga el
 | Editor de guion | <http://localhost:5173/dev/editor.html> |
 | Editor de acertijos | <http://localhost:5173/dev/puzzles.html> |
 | Personajes | <http://localhost:5173/dev/characters.html> |
+| Lugares | <http://localhost:5173/dev/places.html> |
 | Depurar | <http://localhost:5173/dev/debug.html> |
 | Capítulo de prueba | <http://localhost:5173/?escena=pruebas/acertijos> |
 

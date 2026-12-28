@@ -18,6 +18,19 @@ export function escapeText(text: string): string {
 
 const quote = (text = '') => `"${escapeText(text)}"`;
 
+/** Una nota entre rayas es un título: `# ── La llegada ──`. Sin nada escrito, el cursor va en medio. */
+export const EMPTY_TITLE = '──  ──';
+
+/** Dónde empieza y acaba lo escrito en un título; null si la nota no lo es. Una raya suelta tampoco. */
+export function titleSpan(note: string): { from: number; to: number } | null {
+    if (isRule(note)) return null;
+    const match = /^([=─═-]{2,} ?)(.*?)( ?[=─═-]{2,})?$/.exec(note);
+    return match && { from: match[1].length, to: match[1].length + match[2].length };
+}
+
+/** Solo una raya de adorno: `# ─────`. */
+export const isRule = (note: string) => /^[=─═-]{2,}$/.test(note);
+
 /** `500ms` y `0.50s` → `0.5s`; una duración sin unidad son segundos. */
 export function canonicalDuration(time: string | undefined): string {
     const match = /^(\d+(?:\.\d+)?)(ms|s)?$/.exec(time?.trim() ?? '');
@@ -30,14 +43,15 @@ const words = (...parts: (string | false | undefined)[]) => parts.filter(Boolean
 
 const timing = ({ time, ease, nowait }: Values) =>
     words(time && canonicalDuration(time), ease, nowait && 'nowait');
-const entrance = ({ effect, side }: Values) => words(effect, effect === 'slide' && side);
+const entrance = ({ effect, side }: Values) => words(effect,
+    (effect === 'slide' || (effect === 'sweep' && (side === 'left' || side === 'right'))) && side);
 
 type Writer = (values: Values) => string;
 
 const shake: Writer = (v) => words(`camera shake ${canonicalDuration(v.time)}`, v.intensity, v.nowait && 'nowait');
 
 const WRITERS: Record<Exclude<MatchedInstruction['type'], 'UNKNOWN'> | 'COMMENT', Writer> = {
-    COMMENT:   (v) => words('#', v.text),
+    COMMENT:   (v) => `# ${v.text ?? ''}`,
     DIALOGUE:  (v) => words(`${v.actor}:${v.pose}`, quote(v.text), v.vo && `[${v.vo}]`),
     NARRATE:   (v) => words('narrate', quote(v.text)),
 
@@ -48,6 +62,14 @@ const WRITERS: Record<Exclude<MatchedInstruction['type'], 'UNKNOWN'> | 'COMMENT'
         v.flip && 'flip', v.order, timing(v)),
 
     BG_CHANGE: (v) => words(`bg.set ${v.target}`, v.effect || (v.time && 'fade'), timing({ ...v, ease: undefined })),
+    BG_MOTION: (v) => `bg.motion ${v.motion}`,
+    FRAME:     (v) => words(`frame ${v.style}`, v.time && canonicalDuration(v.time)),
+    MOOD:      (v) => words(`mood ${v.mood}`, v.time && canonicalDuration(v.time)),
+
+    CARD:       (v) => words(`card ${v.actor}`, timing({ ...v, ease: undefined })),
+    CARD_PLACE: (v) => words(`card place ${v.place}`, timing({ ...v, ease: undefined })),
+    REVEAL:     (v) => `reveal ${v.actor}.${v.fact}`,
+
     AUDIO:     (v) => words(`audio.${v.audioType} ${v.action || 'play'}[${v.param}]`, v.vol),
 
     CAMERA_ZOOM:  (v) => words(`camera zoom ${v.zoom}`, v.target && `at ${v.target}`, timing(v)),
@@ -61,6 +83,7 @@ const WRITERS: Record<Exclude<MatchedInstruction['type'], 'UNKNOWN'> | 'COMMENT'
     FX_SHAKE:    shake, // forma antigua
     FX_FLASH:    (v) => `fx flash ${v.color} ${canonicalDuration(v.duration)}`,
     FX_VIGNETTE: (v) => `fx vignette ${v.state}`,
+    FX_SPLAT:    (v) => words(`fx splat ${v.kind}`, v.amount, v.time && canonicalDuration(v.time)),
 
     WAIT:   (v) => `wait ${canonicalDuration(v.duration)}`,
     PUZZLE: (v) => `puzzle ${v.puzzleId} pass:${quote(v.passText)} fail:${quote(v.failText)}`,

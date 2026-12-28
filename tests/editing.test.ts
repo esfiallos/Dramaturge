@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
-    adaptEdit, backspace, beginNarration, enter, insertCommand, outline, remove, setValues, syncCast, type Edit,
+    adaptEdit, backspace, beginNarration, castNews, clampToText, enter, insertCommand, outline, remove, setValues, syncCast, type Edit,
 } from '../dev/editor/editing.ts';
 import { COMMANDS } from '../src/core/lang/commands.ts';
 import type { ProjectContent } from '../src/core/lang/content.ts';
-import { valuesOf } from '../src/core/lang/format.ts';
+import { titleSpan, valuesOf } from '../src/core/lang/format.ts';
 import { startAt } from '../src/core/lang/startAt.ts';
 import { KParser } from '../src/core/parser/Parser.ts';
 
@@ -112,6 +112,40 @@ describe('comandos', () => {
         expect(sync('pawn valeria\nmiki:feliz "a"')).toBe('pawn valeria, miki\nmiki:feliz "a"');
         expect(sync('pawn miki\nmiki:feliz "a"\nnadie:x "b"')).toBeNull();
     });
+});
+
+describe('notas y títulos', () => {
+    const cut = (note: string) => { const span = titleSpan(note); return span && note.slice(span.from, span.to); };
+
+    it('un título va entre rayas; una raya suelta o un guion no lo son', () => {
+        expect(['── La llegada ──', '=== Uno ===', '── Sin cierre', '──  ──'].map(cut)).toEqual(['La llegada', 'Uno', 'Sin cierre', '']);
+        expect(['una nota', '- lista', '──────', '───'].map(cut)).toEqual([null, null, null, null]);
+    });
+    it('se inserta con el cursor entre las rayas', () => {
+        const title = COMMANDS.find(({ id }) => id === 'title')!;
+        expect(show('wait 1s', insertCommand('wait 1s', outline('wait 1s'), 7, title, content))).toBe('wait 1s\n# ── | ──');
+    });
+    it('el cursor no entra en las rayas y pegar varias líneas no lo rompe', () => {
+        const source = '# ── Uno ──';
+        const statements = outline(source);
+        expect([0, 6, 11].map((pos) => clampToText(source, statements, pos))).toEqual([5, 6, 8]);
+        expect(show(source, adaptEdit(source, statements, 8, 8, ' y\ndos'))).toBe('# ── Uno y dos| ──');
+    });
+    it('retroceso quita el título vacío y respeta el escrito', () => {
+        expect(show('# ──  ──', backspace('# ──  ──', outline('# ──  ──'), 5))).toBe('|');
+        expect(show('# ── a ──', backspace('# ── a ──', outline('# ── a ──'), 5))).toBe('# ── |a ──');
+    });
+    it('una nota nueva lleva su espacio', () => {
+        const note = COMMANDS.find(({ id }) => id === 'note')!;
+        expect(show('wait 1s', insertCommand('wait 1s', outline('wait 1s'), 7, note, content))).toBe('wait 1s\n# |');
+    });
+});
+
+it('cuenta los cambios del reparto', () => {
+    expect(castNews([], [], 2)).toBeNull();
+    expect(castNews(['Miki'], [], 3)).toBe('Miki entra en el reparto. Ahora son 3 personajes.');
+    expect(castNews(['Ana', 'Eva'], ['Miki'], 1)).toBe('Ana y Eva entran en el reparto; Miki sale del reparto. Ahora es 1 personaje.');
+    expect(castNews([], ['Miki'], 0)).toBe('Miki sale del reparto. Ya no queda nadie.');
 });
 
 describe('probar desde aquí', () => {

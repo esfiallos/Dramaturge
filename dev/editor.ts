@@ -4,6 +4,7 @@ import { checkContent } from '../src/core/lang/content.ts';
 import { formatScript } from '../src/core/lang/format.ts';
 import { KParser, type Diagnostic } from '../src/core/parser/Parser.ts';
 import { sceneLabel } from '../src/ui/sceneLabel.ts';
+import { createCast, createCastStrip } from './editor/cast.ts';
 import { createScriptEditor, type Mode } from './editor/document.ts';
 import { createFiles } from './editor/files.ts';
 import { createInspector } from './editor/inspector.ts';
@@ -34,11 +35,26 @@ const editor = createScriptEditor({
         }, 300);
     },
     onSelect: selectionChanged,
+    carried,
+    onVoice: (...args) => { if (project) dubbing.onVoice(...args); },
+    onAddVoice: () => { if (project) dubbing.addVoice(); },
 });
+
+/** Si a esta escena se llega sin fundido, cualquiera puede seguir en pantalla. */
+function carried(): string[] {
+    return project?.continued.includes(files.path()) ? project.actors.map(({ id }) => id) : [];
+}
+
+const cast = createCast(editor, () => project!);
+const openCast = () => { if (project) cast.open(); };
+const strip = createCastStrip(byId('cast-strip'), editor, () => project, openCast);
 
 const inspector = createInspector(byId('inspector'), {
     onChange: (statement, values) => editor.setValues(statement, values),
     onRemove: (statement) => editor.remove(statement),
+    onStage: editor.onStage,
+    onEnter: editor.addEntrance,
+    onCast: openCast,
     voiceControls(statement) {
         const line = project && dubbing.lineAt(statement.from);
         return line ? h('div', {},
@@ -46,7 +62,7 @@ const inspector = createInspector(byId('inspector'), {
             dubbing.controls(line)) : null;
     },
 });
-mountInsertBar(byId('insert-bar'), editor.insert);
+mountInsertBar(byId('insert-bar'), editor.insert, openCast, () => { if (project) dubbing.addVoice(); });
 
 function selectionChanged() {
     byId('status-pos').textContent = `Línea ${editor.cursorLine() + 1}`;
@@ -56,12 +72,13 @@ function selectionChanged() {
 // ─── Revisión ─────────────────────────────────────────────────────────────────
 
 function review() {
+    strip.update();
     const text = editor.text();
     const statements = editor.statements();
     const selected = editor.selected();
     const diagnostics: Diagnostic[] = [
         ...parser.analyze(text).diagnostics,
-        ...(project ? checkContent(text, statements, project) : []),
+        ...(project ? checkContent(text, statements, { ...project, carried: carried() }) : []),
     ].sort((a, b) => a.line - b.line || a.column - b.column)
         // Mientras se busca en el menú «/», esa línea aún no es un error.
         .filter(({ line }) => !(selected?.line === line - 1 && text.startsWith('/', selected.from)));
@@ -77,13 +94,18 @@ function review() {
 
     const format = (message: string) => escapeHtml(message).replace(/`([^`]+)`/g, '<code>$1</code>');
     const list = byId('diagnostics-list');
-    list.innerHTML = diagnostics.map(({ severity, line, message, suggestion }) => `
+    list.innerHTML = diagnostics.map(({ severity, line, message, suggestion, absent }, index) => `
         <button type="button" class="diag diag--${severity}">
             <strong>Línea ${line}</strong> ${format(message)}
             ${suggestion ? `<div class="muted">${format(suggestion)}</div>` : ''}
-        </button>`).join('') || '<p class="blank">No hay errores en el guion.</p>';
+        </button>${absent ? `<button type="button" class="btn diag__fix" data-enter="${index}">Que entre antes</button>` : ''}`).join('') || '<p class="blank">No hay errores en el guion.</p>';
     list.querySelectorAll('.diag').forEach((button, index) =>
         button.addEventListener('click', () => editor.goTo(diagnostics[index].line, diagnostics[index].column)));
+    list.querySelectorAll<HTMLElement>('[data-enter]').forEach((button) => button.addEventListener('click', () => {
+        const { line, absent } = diagnostics[Number(button.dataset.enter)];
+        const statement = editor.statements().find((candidate) => candidate.line === line - 1);
+        if (statement) editor.addEntrance(statement, absent!);
+    }));
 }
 
 // ─── Archivos ─────────────────────────────────────────────────────────────────
@@ -92,7 +114,7 @@ const sceneSelect = byId<HTMLSelectElement>('project-scenes');
 
 const files = createFiles({
     getText: editor.text,
-    setText: editor.open,
+    setText(text) { strip.reset(); editor.open(text); },
     onStatus: showStatus,
     onCreated(path) {
         if (project && !project.scenes.includes(path)) project.scenes = [...project.scenes, path].sort();
@@ -220,6 +242,7 @@ async function refreshProject() {
     listScenes();
     review();
     selectionChanged();
+    cast.refresh();
 }
 
 showMode();

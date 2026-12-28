@@ -61,8 +61,9 @@ Usar webp siempre. El renderer también prueba png si webp falla.
 
 Cada grabación es de un diálogo: `valeria:neutral "Texto." [001]` suena con `public/assets/audio/voice/VAL_001.mp3` (también WebM, OGG, M4A o WAV). El prefijo `VAL_` es del personaje; el número lo pone el editor y no se repite entre escenas.
 
-En el editor hay dos sitios para trabajar con ellas:
+En el editor hay tres sitios para trabajar con ellas:
 
+- **El guion:** cada diálogo lleva su voz a la derecha: verde si está grabada (con ▶ para oírla), naranja si falta y «+ Voz» si no tiene. Al pulsarla se elige el siguiente nombre libre, una grabación sin usar, grabar o subir. También con el botón **Voz**, con `/voz` debajo del diálogo o soltando un audio encima.
 - **La ficha de un diálogo:** escuchar, grabar con el micrófono, subir un archivo o quitar la voz.
 - **El botón Doblaje:** todas las líneas de la escena con su estado (*Grabada*, *Falta grabar*, *Sin voz*), con filtros por personaje y por lo que falta.
 
@@ -76,13 +77,24 @@ Las grabaciones que ninguna escena usa salen debajo de la zona de arrastrar, par
 
 ---
 
+## Lugares y fondos
+
+En `/dev/places.html` cada lugar tiene su nombre, la frase de su tarjeta (`card place bosque`) y sus fondos. Se arrastra cada fondo a su lugar, o se elige en su lista; uno solo puede estar en un lugar. Se guarda solo, en `public/places.json`. En el guion, los fondos salen agrupados por lugar.
+
+Las imágenes nuevas se dejan en `public/assets/bg/` y aparecen en **Sin lugar**.
+
+---
+
 ## Personajes
 
 Están en `public/characters.json`, que viaja con el proyecto. Se editan en `/dev/characters.html`; no hay que tocar el archivo ni exportar nada.
 
-1. **Nuevo personaje** y escribir el nombre. El ID, la carpeta y el prefijo de voces se rellenan solos, sin chocar con los que ya hay.
-2. Arrastrar las imágenes al formulario. Se copian a `public/assets/sprites/<carpeta>/` y cada una pasa a ser una pose con el nombre del archivo, que se puede cambiar. También se pueden dejar a mano en la carpeta: aparecen como *Imágenes sin usar*.
+1. **Nuevo personaje** y escribir el nombre. El ID y el prefijo de voces se rellenan solos, sin chocar con los que ya hay. El ID da nombre a su carpeta, `public/assets/sprites/<id>/`, que es solo suya: nadie más ve sus imágenes.
+2. Arrastrar las imágenes al formulario. Se copian a su carpeta y cada una pasa a ser una pose con el nombre del archivo, que se puede cambiar. También se pueden dejar a mano en la carpeta: aparecen como *Imágenes sin usar*.
+   **Nuevo estilo** crea una carpeta dentro de la suya (`valeria/uniforme`), para otra ropa u otra época. Las imágenes van al estilo elegido, y sus poses llevan el nombre delante: `valeria:uniforme_feliz`. En el guion, las poses salen agrupadas por estilo.
 3. Guardar. El personaje queda disponible en el editor y en el juego.
+
+En **Ficha** se escriben el título que sale en su tarjeta (`card valeria`), la descripción y los datos que el jugador lee en Pausa → Personajes. Un dato **secreto** se ve como `???` hasta que el guion lo descubre con la línea que aparece debajo (`reveal valeria.miedo`).
 
 El panel no deja guardar datos que romperían el juego (ID o prefijo repetido, poses sin imagen…) y avisa antes de quitar una pose o un personaje que alguna escena usa. El prefijo queda fijo cuando ya hay grabaciones.
 
@@ -112,7 +124,9 @@ Para escribir y probar escenas sin ejecutar el juego completo: `/dev/editor.html
 - **Escribir:** en una línea vacía, lo que se teclea es narración. Enter tras un diálogo sigue con el mismo personaje; Enter en uno vacío sale de él.
 - **Insertar:** con los botones, o con `/` en una línea vacía (`/zoom`, `/entra`…).
 - **Cambiar datos:** clic en una etiqueta o en un diálogo abre su ficha, con lo que hay en el proyecto.
-- **Automático:** el reparto (`pawn`), las comillas y el cierre de los bloques.
+- **Reparto:** encima de la página se ve siempre cuántos son y quiénes, con su retrato. Al añadir o quitar a alguien se resalta y se avisa. El botón, o pulsar esa tira, abre los personajes con su cara para marcar quién participa, y permite crear uno nuevo. Quien habla o entra se añade solo.
+- **Quién está en escena:** «Mover» y «Sale» ofrecen solo a quien ha entrado. Si no ha entrado, la revisión avisa y «Que entre antes» añade su entrada. Hablar *fuera de escena* es válido y no da aviso.
+- **Automático:** las comillas y el cierre de los bloques.
 - **Guardar** (Ctrl+S) escribe en `public/scripts/`. Si el archivo cambió fuera, pregunta antes.
 - **Probar escena** (Ctrl+Enter) o **desde aquí** (Ctrl+Mayús+Enter), que monta el fondo y los personajes de ese punto. Supone que las condiciones anteriores se cumplieron.
 - **Código** muestra el `.dan` tal cual.
@@ -157,5 +171,6 @@ El archivo no existe en `public/assets/bg/` o el nombre difiere (mayúsculas, ex
 |-----|---------|
 | `/dev/editor.html` | Editor de scripts con preview, exportador de VO |
 | `/dev/characters.html` | Gestión de personajes |
+| `/dev/places.html` | Lugares y sus fondos |
 | `/dev/canvas.html` | Vista del renderer PixiJS con HUD de prueba |
 | `/dev/debug.html` | Consola de estado del engine en tiempo real |

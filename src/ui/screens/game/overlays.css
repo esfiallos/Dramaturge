@@ -1,0 +1,74 @@
+/* Marcos, tarjetas y avisos de la escena. Los crea Renderer; los usa también la vista previa.
+   Van por debajo del cuadro de texto (30). `--shown` va de 0 a 1 y lo anima el Director: aquí no hay transiciones. */
+.scene-frame { position: absolute; inset: 0; z-index: 16; pointer-events: none; overflow: hidden; }
+.scene-frame svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; transform: scale(calc(1.36 - .36 * var(--shown))); }
+
+.scene-frame--cinema i { position: absolute; left: 0; right: 0; height: 12.5%; background: #000; }
+.scene-frame--cinema i:first-child { top: 0; transform: translateY(calc((var(--shown) - 1) * 100%)); }
+.scene-frame--cinema i:last-child { bottom: 0; transform: translateY(calc((1 - var(--shown)) * 100%)); }
+
+.scene-frame--lace svg { fill: #fffaf0; filter: drop-shadow(0 .15rem .25rem rgb(44 33 64 / .45)); }
+.scene-frame--lace .lace__picots { fill: none; stroke: #fffaf0; stroke-width: 2.6; }
+.scene-frame--lace .lace__thread { fill: none; stroke: #cdb9a4; stroke-width: 1.6; stroke-dasharray: 5 4; }
+
+.scene-frame--ornate { opacity: var(--shown); }
+.scene-frame--ornate .ornate__band { fill: #43202f; }
+.scene-frame--ornate .ornate__lines { fill: none; stroke: #e3bd72; stroke-width: 4.5; stroke-linecap: round; filter: drop-shadow(0 2px 2px rgb(44 20 32 / .8)); }
+.scene-frame--ornate .ornate__gem { fill: #a8323e; stroke-width: 3; }
+
+.scene-frame--torn svg { filter: drop-shadow(0 .25rem .45rem rgb(44 33 64 / .6)); }
+.scene-frame--torn .torn__fibre { fill: #fffdf6; }
+.scene-frame--torn .torn__paper { fill: #ead7ba; }
+
+/* Tarjetas */
+.scene-card { position: absolute; z-index: 18; pointer-events: none; opacity: var(--shown); }
+.scene-card p { margin: 0; }
+.scene-card--character {
+    left: 9%; bottom: 15%; isolation: isolate; min-width: 25rem; max-width: 60%; padding: 2.3rem 4rem 2.5rem; color: #4d1626;
+    transform: translateX(calc((var(--shown) - 1) * 5rem));
+}
+.scene-card--character::before {
+    content: ''; position: absolute; inset: 0; z-index: -1; border: 3rem solid transparent;
+    border-image: url('../../styles/art/card.svg') 50 fill / 3rem stretch; filter: drop-shadow(0 .5rem .7rem rgb(44 33 64 / .5));
+}
+.scene-card--character .scene-card__detail { font: 500 1.5rem/1.2 var(--font-body); color: #8a3a4c; }
+.scene-card--character .scene-card__title { font: 700 3.8rem/1.1 var(--font-display); text-wrap: balance; }
+
+.scene-card--place { left: 0; right: 0; top: 27%; padding: 1.7rem 12% 1.9rem; text-align: center; color: #fff3dc; background: linear-gradient(90deg, transparent, rgb(44 33 64 / .88) 22% 78%, transparent); }
+.scene-card--place::before, .scene-card--place::after {
+    content: ''; position: absolute; left: 14%; right: 14%; height: .16rem; transform: scaleX(var(--shown));
+    background: linear-gradient(90deg, transparent, #e3bd72 20% 80%, transparent);
+}
+.scene-card--place::before { top: .55rem; }
+.scene-card--place::after { bottom: .55rem; }
+.scene-card--place .scene-card__title { font: 700 4.2rem/1.1 var(--font-display); letter-spacing: .06em; text-wrap: balance; }
+.scene-card--place .scene-card__detail { margin-top: .4rem; font: italic 400 1.6rem/1.35 var(--font-body); color: #f0dfc6; text-wrap: balance; }
+
+/* Avisos: a la izquierda, bajo el nombre de la escena */
+#scene-notices { position: absolute; left: 1.2rem; top: 4.8rem; z-index: 25; display: grid; gap: .5rem; justify-items: start; pointer-events: none; }
+.scene-notice { padding: .6rem 1.4rem; font: 500 1.2rem/1.25 var(--font-ui); color: var(--paper-light); background: var(--teal-ink); border: 2px solid var(--paper); border-radius: 2rem; }
+
+/* Manchas: por encima de los marcos y por debajo del cuadro de texto. Las mueve stage/splats.ts. */
+.splat { position: absolute; inset: 0; z-index: 17; pointer-events: none; overflow: hidden; }
+.splat svg { width: 100%; height: 100%; }
+.splat__body { fill: var(--splat); }
+.splat__drip { fill: none; stroke: var(--splat); stroke-linecap: round; }
+.splat__shine { fill: none; stroke: rgb(255 255 255 / .3); stroke-width: .06; stroke-linecap: round; }
+.splat--ink { --splat: #15101f; }
+.splat--blood { --splat: #7c0c18; }
+.splat--mud { --splat: #55391f; }
+.splat--mud .splat__shine { stroke: rgb(255 226 180 / .14); }
+.splat--rain .splat__body { fill: rgb(208 226 246 / .3); stroke: rgb(24 36 60 / .4); stroke-width: .09; }
+.splat--rain .splat__shine { fill: rgb(255 255 255 / .85); stroke: none; }
+.splat--petals .splat__body { fill: #f3b5c6; stroke: #d98aa2; stroke-width: .04; }
+.splat--petals .splat__vein { fill: none; stroke: #dd91a8; stroke-width: .05; }
+
+/* Emociones. Las opacidades (--glow, --gloom, --pulse) las pone stage/moods.ts. */
+#scene-mood { position: absolute; inset: 0; z-index: 14; pointer-events: none; overflow: hidden; container-type: size; }
+#scene-mood > div { position: absolute; inset: 0; }
+.mood__glow { opacity: var(--glow, 0); background: radial-gradient(ellipse at 50% -10%, rgb(255 224 150 / .55), rgb(255 190 110 / .16) 55%, transparent 85%); mix-blend-mode: screen; }
+.mood__sparks { opacity: var(--glow, 0); }
+.mood__sparks i { position: absolute; left: 0; top: 0; width: 3.4cqh; height: 3.4cqh; border-radius: 50%; background: radial-gradient(circle, #fff 20%, rgb(255 226 150 / .85) 34%, rgb(255 200 110 / .3) 52%, transparent 70%); }
+.mood__sparks i:nth-child(3n) { width: 5.6cqh; height: 5.6cqh; }
+.mood__gloom { opacity: var(--gloom, 0); background: radial-gradient(ellipse at 50% 42%, transparent 22%, rgb(12 18 36 / .55) 66%, rgb(6 9 20 / .92) 100%); }
+.mood__pulse { opacity: var(--pulse, 0); background: radial-gradient(ellipse at center, transparent 36%, rgb(84 8 24 / .5) 74%, rgb(28 2 10 / .85) 100%); }

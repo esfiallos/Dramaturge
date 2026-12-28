@@ -5,13 +5,14 @@
 import { autocompletion, startCompletion, type CompletionContext, type CompletionResult } from '@codemirror/autocomplete';
 import { defaultKeymap, history, historyKeymap, indentWithTab } from '@codemirror/commands';
 import {
-    Annotation, Compartment, EditorSelection, EditorState, Prec, StateEffect, StateField, type Extension, type Range,
+    Annotation, Compartment, EditorSelection, EditorState, Prec, StateEffect, StateField, Transaction, type Extension, type Range,
 } from '@codemirror/state';
 import {
     Decoration, drawSelection, EditorView, highlightActiveLine, keymap, lineNumbers, WidgetType, type DecorationSet,
 } from '@codemirror/view';
 import { commandFor, type Command, type Names } from '../../src/core/lang/commands.ts';
-import { INDENT, valuesOf } from '../../src/core/lang/format.ts';
+import { INDENT, isRule, titleSpan, valuesOf } from '../../src/core/lang/format.ts';
+import { stageBefore } from '../../src/core/lang/stage.ts';
 import type { Diagnostic, Statement } from '../../src/core/parser/Parser.ts';
 import { icon } from '../../src/ui/icons.ts';
 import { sceneLabel } from '../../src/ui/sceneLabel.ts';
@@ -28,16 +29,24 @@ interface Options {
     mode: Mode;
     onChange: () => void;
     onSelect: () => void;
+    /** Quienes pueden seguir en pantalla desde la escena anterior. */
+    carried: () => string[];
+    /** Voz de un diálogo: abrir su menú, escucharla o ponerle un audio soltado encima. */
+    onVoice: (action: 'menu' | 'play' | 'file', statement: Statement, file?: File) => void;
+    /** «Voz» desde el menú «/». */
+    onAddVoice: () => void;
 }
 
 /** Cambio ya preparado por `editing.ts`: no se vuelve a adaptar. */
 const prepared = Annotation.define<boolean>();
-/** Nombres para mostrar, y si la voz de una línea está grabada. */
-type Labels = Names & { recorded: (actor: string, vo: string) => boolean };
+/** Nombres para mostrar, el archivo de voz de una línea y quién venía de la escena anterior. */
+type Labels = Names & { voice: (actor: string, vo?: string) => { name: string; recorded: boolean }; carried: () => string[];
+    /** Tinta del personaje, de 0 a 5. */
+    tone: (actor: string) => number };
 const setNames    = StateEffect.define<Labels>();
 const setProblems = StateEffect.define<Diagnostic[]>();
 
-const rawNames: Labels = { recorded: () => false, actor: (id) => id, puzzle: (id) => id, scene: (id) => id };
+const rawNames: Labels = { voice: (_actor, vo = '') => ({ name: vo, recorded: false }), carried: () => [], tone: () => 0, actor: (id) => id, puzzle: (id) => id, scene: (id) => id, place: (id) => id, fact: (_actor, id) => id };
 
 const statementsField = StateField.define<Statement[]>({
     create: (state) => editing.outline(state.doc.toString()),
@@ -80,6 +89,48 @@ class ChipWidget extends WidgetType {
     override ignoreEvent() { return false; }
 }
 
+/** Quién habla y con qué pose, como en una obra impresa. */
+class SpeakerWidget extends WidgetType {
+    constructor(readonly name: string, readonly pose: string) { super(); }
+    override eq(other: SpeakerWidget) { return other.name === this.name && other.pose === this.pose; }
+    toDOM() {
+        const speaker = document.createElement('span');
+        speaker.className = 'cm-speaker';
+        speaker.append(Object.assign(document.createElement('strong'), { textContent: this.name }),
+            Object.assign(document.createElement('em'), { textContent: this.pose }));
+        return speaker;
+    }
+    override ignoreEvent() { return false; }
+}
+
+const voiceAction = StateEffect.define<{ action: 'menu' | 'play'; at: number }>();
+
+/** La voz de un diálogo: una anotación en el margen de la página. */
+class VoiceWidget extends WidgetType {
+    constructor(readonly name: string, readonly recorded: boolean) { super(); }
+    override eq(other: VoiceWidget) { return other.name === this.name && other.recorded === this.recorded; }
+    toDOM(view: EditorView) {
+        const { name, recorded } = this;
+        const chip = document.createElement('span');
+        chip.className = 'voice-chip';
+        chip.dataset.state = recorded ? 'ready' : name ? 'pending' : 'none';
+        const button = (action: 'menu' | 'play', content: string, title: string) => {
+            const element = Object.assign(document.createElement('button'), { type: 'button', innerHTML: content, title });
+            element.setAttribute('aria-label', title);
+            element.addEventListener('mousedown', (event) => event.preventDefault()); // el cursor se queda en el texto
+            element.addEventListener('click', () => view.dispatch({ effects: voiceAction.of({ action, at: view.posAtDOM(chip) }) }));
+            chip.append(element);
+            return element;
+        };
+        if (recorded) button('play', icon('play'), `Escuchar ${name}`);
+        button('menu', name && recorded ? '' : icon(name ? 'mic' : 'plus'),
+            name ? `Voz ${name}${recorded ? '' : ', falta grabar'}: cambiarla` : 'Poner voz a este diálogo')
+            .append(name ? `${name}` : 'Voz');
+        return chip;
+    }
+    override ignoreEvent() { return true; }
+}
+
 class PlaceholderWidget extends WidgetType {
     constructor(readonly text: string) { super(); }
     override eq(other: PlaceholderWidget) { return other.text === this.text; }
@@ -108,7 +159,8 @@ function draw(state: EditorState): Drawing {
         marks.push(Decoration.line({ attributes: { ...attributes, class: className, style: `--depth: ${depth}` } }).range(doc.line(number + 1).from));
 
     const covered = new Set<number>();
-    for (const statement of statements) {
+    const stage = stageBefore(statements, names.carried());
+    for (const [index, statement] of statements.entries()) {
         const { instruction, from, to, depth, fields } = statement;
         for (let i = statement.line; i <= statement.endLine; i++) covered.add(i);
         const start = doc.line(statement.line + 1).from;
@@ -117,12 +169,16 @@ function draw(state: EditorState): Drawing {
         if (editing.isText(statement)) {
             const speech = instruction.type === 'DIALOGUE';
             const kind = speech ? 'cm-dialogue' : 'cm-narration';
-            line(statement.line, depth, `${kind}${state}`, instruction.type === 'DIALOGUE'
-                ? {
-                    'data-speaker': names.actor(instruction.actor), 'data-pose': instruction.pose,
-                    'data-voice': !instruction.vo ? '' : `  ·  ${names.recorded(instruction.actor, instruction.vo) ? '♪' : 'falta grabar'} ${instruction.vo}`,
-                } : {});
-            for (let i = statement.line + 1; i <= statement.endLine; i++) line(i, depth, `${kind} cm-continued`);
+            const attributes: Record<string, string> = speech ? { 'data-tone': String(names.tone(instruction.actor)) } : {};
+            line(statement.line, depth, `${kind}${state}`, attributes);
+            for (let i = statement.line + 1; i <= statement.endLine; i++) line(i, depth, `${kind} cm-continued${state}`, attributes);
+            if (speech) {
+                // Sin estar en escena la pose no se ve.
+                const pose = stage[index].has(instruction.actor) ? instruction.pose : 'fuera de escena';
+                marks.push(Decoration.widget({ widget: new SpeakerWidget(names.actor(instruction.actor), pose), side: -2 }).range(start));
+                const { name, recorded } = names.voice(instruction.actor, instruction.vo);
+                marks.push(Decoration.widget({ widget: new VoiceWidget(name, recorded), side: -1 }).range(start));
+            }
             hide(start, fields.text.from);
             hide(fields.text.to, to);
             if (fields.text.from === fields.text.to) {
@@ -145,12 +201,15 @@ function draw(state: EditorState): Drawing {
             for (let i = statement.line + 1; i <= statement.endLine; i++) line(i, depth, 'cm-raw');
         } else if (instruction.type === 'COMMENT') {
             // Las rayas de adorno (`── Título ──`) se ven como un título, y las sueltas como una línea.
-            const begin = editing.noteStart(source, statement);
-            const [, left, text, right] = source.slice(begin, to).match(/^([=─═-]{2,}\s*)?(.*?)(\s*[=─═-]{3,})?$/)!;
-            const isRule = !text && Boolean(left || right);
-            line(statement.line, depth, `cm-note${isRule ? ' cm-rule' : left ? ' cm-heading' : ''}${state}`);
-            hide(start, isRule ? to : begin + (left?.length ?? 0));
-            if (!isRule) hide(to - (right?.length ?? 0), to);
+            const rule = isRule(instruction.text);
+            const title = titleSpan(instruction.text) !== null;
+            const written = editing.noteSpan(source, statement);
+            line(statement.line, depth, `cm-note${rule ? ' cm-rule' : title ? ' cm-heading' : ''}${state}`);
+            hide(start, rule ? to : written.from);
+            if (!rule) hide(written.to, to);
+            if (!rule && written.from === written.to) {
+                marks.push(Decoration.widget({ widget: new PlaceholderWidget(title ? 'Escribe el título…' : 'Escribe la nota…'), side: 1 }).range(written.to));
+            }
         } else {
             line(statement.line, depth, `${source[from] === '/' ? 'cm-slash' : 'cm-raw'}${state}`);
         }
@@ -284,7 +343,7 @@ const writing: Extension = [
 // ─── Modo Código ──────────────────────────────────────────────────────────────
 
 const FIELD_CLASS: Record<string, string> = {
-    actor: 'actor', names: 'actor', pose: 'pose', text: 'string', passText: 'string', failText: 'string', title: 'string',
+    actor: 'actor', fact: 'pose', place: 'pose', names: 'actor', pose: 'pose', text: 'string', passText: 'string', failText: 'string', title: 'string',
     time: 'time', duration: 'time', vo: 'time', key: 'flag', item: 'flag', value: 'bool',
 };
 
@@ -300,7 +359,7 @@ function colour(state: EditorState): DecorationSet {
         if (from < to) marks.push(Decoration.mark({ class: `syn-${name}` }).range(from, to));
     };
     for (const { instruction, from, to, fields } of state.field(statementsField)) {
-        if (instruction.type === 'COMMENT') { mark('comment', from, to); continue; }
+        if (instruction.type === 'COMMENT') { mark(titleSpan(instruction.text) ? 'title' : 'comment', from, to); continue; }
         if (instruction.type === 'UNKNOWN') continue;
         if (instruction.type !== 'DIALOGUE') {
             mark('keyword', from, from + state.sliceDoc(from, to).match(/^\S+/)![0].length);
@@ -328,7 +387,7 @@ export function findCommands(query: string): Command[] {
         .filter(({ rank }) => rank < 3).sort((a, b) => a.rank - b.rank).map(({ command }) => command);
 }
 
-function slashMenu(insert: (command: Command) => void) {
+function slashMenu(insert: (command: Command) => void, addVoice: (view: EditorView) => void) {
     return (completion: CompletionContext): CompletionResult | null => {
         const match = completion.matchBefore(/^\s*\/[\p{L} ]*/u);
         if (!match) return null;
@@ -336,7 +395,10 @@ function slashMenu(insert: (command: Command) => void) {
         return {
             from: match.to - query.length,
             filter: false,
-            options: findCommands(query).map((command) => ({ label: command.label, detail: command.help, apply: () => insert(command) })),
+            options: [
+                ...(query && 'voz'.startsWith(plain(query)) ? [{ label: 'Voz', detail: 'Se pega al diálogo de arriba.', apply: addVoice }] : []),
+                ...findCommands(query).map((command) => ({ label: command.label, detail: command.help, apply: () => insert(command) })),
+            ],
         };
     };
 }
@@ -345,27 +407,56 @@ function slashMenu(insert: (command: Command) => void) {
 
 export type ScriptEditor = ReturnType<typeof createScriptEditor>;
 
-export function createScriptEditor({ parent, text, mode, onChange, onSelect }: Options) {
+export function createScriptEditor({ parent, text, mode, onChange, onSelect, carried, onVoice, onAddVoice }: Options) {
     const modeSlot = new Compartment();
     let content: Pick<Project, 'actors' | 'puzzles' | 'scenes' | 'backgrounds' | 'music' | 'sounds'> =
         { actors: [], puzzles: [], scenes: [], backgrounds: [], music: [], sounds: [] };
     let current = mode;
 
     const insert = (command: Command) => {
-        applyEdit(view, editing.insertCommand(...context(view.state), view.state.selection.main.head, command, content));
+        applyEdit(view, editing.insertCommand(...context(view.state), view.state.selection.main.head, command, { ...content, carried: carried() }));
         view.focus();
     };
 
+    /** Quita lo escrito tras «/» antes de abrir el menú de la voz. */
+    const addVoice = () => {
+        const [source, list] = context(view.state);
+        const typed = editing.statementAt(source, list, view.state.selection.main.head);
+        if (typed) applyEdit(view, editing.remove(source, list, typed), 'delete');
+        onAddVoice();
+    };
+    const dialogueAt = (pos: number) => {
+        const line = view.state.doc.lineAt(pos).number - 1;
+        return statements().find((statement) => statement.instruction.type === 'DIALOGUE' && statement.line <= line && line <= statement.endLine);
+    };
+
     const base: Extension = [
+        // Un audio soltado sobre un diálogo es su voz. Sin esto se pegaría como texto.
+        EditorView.domEventHandlers({
+            drop(event, target) {
+                const file = event.dataTransfer?.files[0];
+                if (!file) return false;
+                event.preventDefault();
+                const pos = target.posAtCoords({ x: event.clientX, y: event.clientY });
+                const statement = pos === null ? undefined : dialogueAt(pos);
+                if (statement) onVoice('file', statement, file);
+                return true;
+            },
+        }),
         statementsField, namesField, problemsField,
         history(), drawSelection(),
-        autocompletion({ override: [slashMenu(insert)], icons: false, maxRenderedOptions: 60 }),
+        autocompletion({ override: [slashMenu(insert, addVoice)], icons: false, maxRenderedOptions: 60 }),
         keymap.of([...defaultKeymap, ...historyKeymap]),
         EditorState.tabSize.of(4),
         EditorView.contentAttributes.of({ 'aria-label': 'Guion', spellcheck: 'true', lang: 'es' }),
         EditorView.updateListener.of((update) => {
             if (update.docChanged) onChange();
             if (update.docChanged || update.selectionSet) onSelect();
+            for (const { effects } of update.transactions) for (const effect of effects) {
+                const statement = effect.is(voiceAction) && dialogueAt(effect.value.at);
+                // Fuera de esta actualización: abrir el menú puede cambiar el guion.
+                if (statement) queueMicrotask(() => onVoice((effect.value as { action: 'menu' | 'play' }).action, statement));
+            }
         }),
     ];
     const createState = (doc: string) =>
@@ -381,6 +472,14 @@ export function createScriptEditor({ parent, text, mode, onChange, onSelect }: O
         text: () => view.state.doc.toString(),
         /** La instrucción donde está el cursor. */
         selected: () => editing.statementAt(...context(view.state), view.state.selection.main.head) ?? null,
+        cursor: () => view.state.selection.main.head,
+        /** Dónde está en pantalla la voz de un diálogo, o su texto en modo Código. */
+        voiceBox(statement: Statement): DOMRect | null {
+            view.dispatch({ effects: EditorView.scrollIntoView(statement.from) });
+            const line = view.domAtPos(statement.from).node;
+            const element = (line instanceof Element ? line : line.parentElement)?.closest('.cm-line');
+            return (element?.querySelector('.voice-chip') ?? element)?.getBoundingClientRect() ?? null;
+        },
         cursorLine: () => view.state.doc.lineAt(view.state.selection.main.head).number - 1,
 
         /** Otro guion: el historial de deshacer empieza de cero. */
@@ -415,9 +514,30 @@ export function createScriptEditor({ parent, text, mode, onChange, onSelect }: O
             if (edit) {
                 view.dispatch({
                     changes: { from: edit.from, to: edit.to, insert: edit.insert },
-                    annotations: prepared.of(true),
+                    // Fuera del historial: si no, deshacer lo quitaría y volvería a ponerse solo, sin avanzar nunca.
+                    annotations: [prepared.of(true), Transaction.addToHistory.of(false)],
                 });
             }
+        },
+        /** Cambia el reparto sin mover el cursor. */
+        setCast(names: string[]) {
+            const edit = editing.setCast(...context(view.state), names);
+            if (edit) {
+                view.dispatch({
+                    changes: { from: edit.from, to: edit.to, insert: edit.insert },
+                    annotations: prepared.of(true), userEvent: 'input.field',
+                });
+            }
+        },
+        /** Quién está en escena justo antes de la instrucción. */
+        onStage: (statement: Statement): ReadonlySet<string> => {
+            const index = statements().findIndex(({ from }) => from === statement.from);
+            return stageBefore(statements(), carried())[Math.max(index, 0)];
+        },
+        /** Pone en escena a `actor` antes de la instrucción, y deja elegida su entrada. */
+        addEntrance(statement: Statement, actor: string) {
+            applyEdit(view, editing.addEntrance(...context(view.state), statement, actor, content));
+            view.focus();
         },
         setMode(next: Mode) {
             current = next;
@@ -434,7 +554,14 @@ export function createScriptEditor({ parent, text, mode, onChange, onSelect }: O
                 actor:  (id) => label(next.actors, id, 'name'),
                 puzzle: (id) => label(next.puzzles, id, 'title'),
                 scene:  sceneLabel,
-                recorded: (actor, vo) => Boolean(takeFor(actor, vo, next)),
+                place:  (id) => label(next.places ?? [], id, 'name'),
+                fact:   (actor, id) => next.actors.find((item) => item.id === actor)?.facts?.find((fact) => fact.id === id)?.label || id,
+                voice: (actor, vo) => {
+                    const file = takeFor(actor, vo, next);
+                    return { name: vo ? file?.replace(/\.\w+$/, '') ?? `${next.voicePrefixes[actor] ?? ''}${vo}` : '', recorded: Boolean(file) };
+                },
+                carried,
+                tone: (id) => Math.max(next.actors.findIndex((actor) => actor.id === id), 0) % 6,
             };
             view.dispatch({ effects: setNames.of(names) });
         },

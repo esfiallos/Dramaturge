@@ -19,6 +19,8 @@ export interface Diagnostic {
     severity: DiagnosticSeverity;
     message: string;
     suggestion?: string;
+    /** Personaje que tendría que haber entrado antes: el editor ofrece añadir su entrada. */
+    absent?: string;
 }
 
 // ─── Instrucciones conocidas ──────────────────────────────────────────────────
@@ -34,12 +36,17 @@ export const KEYWORD_USAGE: Readonly<Record<string, string>> = {
     'end':        '`end`, solo, en su propia línea',
     'narrate':    '`narrate "Texto."`',
     'bg.set':     '`bg.set fondo [efecto] [tiempo]`, por ejemplo `bg.set forest fade 2s`',
+    'bg.motion':  '`bg.motion drift`, `bg.motion sway` o `bg.motion off`',
+    'frame':      '`frame lace`, `frame ornate`, `frame torn`, `frame cinema` o `frame off`',
+    'mood':       '`mood joy`, `mood sadness`, `mood anxiety` o `mood off`, con duración si quieres: `mood sadness 3s`',
+    'card':       '`card valeria` o `card place mansion`, con duración si quieres: `card valeria 4s`',
+    'reveal':     '`reveal valeria.secreto`',
     'audio.bgm':  '`audio.bgm play[pista] [volumen]`',
     'audio.se':   '`audio.se play[efecto] [volumen]`',
     'wait':       '`wait 2s` o `wait 500ms`',
     'puzzle':     '`puzzle P01 pass:"Texto si acierta." fail:"Texto si falla."`',
     'goto':       '`goto carpeta/escena [fade:black|fade:white]`',
-    'fx':         '`fx shake 0.4s`, `fx flash white 0.3s` o `fx vignette on`',
+    'fx':         '`fx shake 0.4s`, `fx flash white 0.3s`, `fx vignette on` o `fx splat ink|blood|mud|rain|petals [cantidad 0–1] [duración]`',
     'set':        '`set flag.nombre = valor`, `set inventory.add ítem` o `set inventory.remove ítem`',
     'unlock':     '`unlock cg_id [title:"Título"]`',
     'if':         '`if flag.nombre == valor`, `if score >= 100` o `if inventory.has ítem`',

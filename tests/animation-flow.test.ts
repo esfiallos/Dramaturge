@@ -27,9 +27,15 @@ function createStage(saveManager: object | null = null) {
         fxShake: vi.fn((..._args: unknown[]) => animate('shake')),
         fxFlash: vi.fn(() => animate('flash')),
         fxVignette: vi.fn(() => animate('vignette')),
+        setFrame: vi.fn((style: string | null, _ms?: number) => animate(`frame ${style}`)),
+        setMood: vi.fn((mood: string | null, _ms?: number) => animate(`mood ${mood}`)),
+        fxSplat: vi.fn((kind: string, _amount?: number, _ms?: number) => animate(`splat ${kind}`)),
+        showCard: vi.fn((content: { title: string }, _ms?: number) => animate(`card ${content.title}`)),
+        showNotice: vi.fn((text: string) => { log.push(`aviso ${text}`); }),
+        setBackgroundMotion: vi.fn((_motion: string | null, _instant?: boolean) => {}),
         updateSprite: vi.fn(() => animate('pose')),
         pause: vi.fn((ms: number) => animate(`wait ${ms}`).then(({ finished }) => finished)),
-        typewriter: vi.fn(async (_name: string | null, text: string, done: () => void) => { log.push(`“${text}”`); done(); }),
+        typewriter: vi.fn(async (_name: string | null, text: string, done: () => void, _actor?: string | null) => { log.push(`“${text}”`); done(); }),
         hideTextBox: vi.fn(async () => {}),
         coverScreen: vi.fn(async () => {}),
         finishAnimations: vi.fn(() => pending.splice(0).forEach(({ end }) => end())),
@@ -37,8 +43,11 @@ function createStage(saveManager: object | null = null) {
         faceHeight: vi.fn(() => 0.7), reorderSprite: vi.fn(), skipTypewriter: vi.fn(), flashTextBox: vi.fn(),
         applyNarrationMode: vi.fn(), activateInstantMode: vi.fn(), setTextSpeed: vi.fn(),
     };
-    const character = (id: string) => ({ id, name: id, basePath: '/s/', voicePrefix: '', poses: [{ alias: 'neutral', file: id }] });
-    const db = { characters: { get: async (id: string) => character(id) } };
+    const character = (id: string) => ({ id, name: id, basePath: '/s/', voicePrefix: '', poses: [{ alias: 'neutral', file: id }], role: 'Guía', facts: [{ id: 'secreto', label: 'Su secreto', text: 'Fue ella.', secret: true }] });
+    const db = {
+        characters: { get: async (id: string) => character(id) },
+        places: { get: async (id: string) => (id === 'faro' ? { id, name: 'El faro' } : undefined) },
+    };
     const audio = { playBGM: vi.fn(), playSE: vi.fn(), playVoice: vi.fn(async (_name: string) => ({ ended: Promise.resolve() })), stopVoice: vi.fn(), preloadVoice: vi.fn(), setVolume: vi.fn() };
     const engine = new Dramaturge(db as never, renderer as never, audio as never, new GameState(), saveManager as never);
     const start = async (script: string) => {
@@ -48,6 +57,102 @@ function createStage(saveManager: object | null = null) {
     };
     return { engine, renderer, audio, log, pending, start };
 }
+
+describe('Fondo vivo', () => {
+    it('no detiene la historia, y se guarda hasta que se apaga', async () => {
+        const { engine, renderer, log, start } = createStage();
+        await start('bg.motion drift\nnarrate "Uno."\nbg.motion off\nnarrate "Dos."');
+        expect(log).toEqual(['“Uno.”']);
+        expect(renderer.setBackgroundMotion).toHaveBeenLastCalledWith('drift', false);
+        const saved = GameState.fromJSON(engine.state.toJSON());
+        expect(saved.visualState.motion).toBe('drift');
+
+        await engine.next();
+        await flush();
+        expect(renderer.setBackgroundMotion).toHaveBeenLastCalledWith(null, false);
+        expect(engine.state.toJSON().visualState).not.toHaveProperty('motion');
+
+        await engine.resumeFromState(saved);
+        expect(renderer.setBackgroundMotion).toHaveBeenLastCalledWith('drift', true);
+    });
+});
+
+describe('Tarjetas, fichas y marcos', () => {
+    it('la tarjeta se espera; desde que empieza, el personaje tiene ficha', async () => {
+        const { engine, renderer, log, pending, start } = createStage();
+        await start('card valeria\ncard place faro 2s\nnarrate "Fin."');
+        expect(log).toEqual(['card valeria']);
+        expect(renderer.showCard).toHaveBeenLastCalledWith({ kind: 'character', title: 'valeria', detail: 'Guía' }, undefined);
+        expect(engine.state.met).toEqual(['valeria']);
+        pending.shift()!.end();
+        await flush();
+        expect(renderer.showCard).toHaveBeenLastCalledWith({ kind: 'place', title: 'El faro', detail: '' }, 2000);
+        pending.shift()!.end();
+        await flush();
+        expect(log.at(-1)).toBe('“Fin.”');
+    });
+
+    it('un dato se descubre una vez, avisa sin detener la historia y se guarda en la partida', async () => {
+        const { engine, log, start } = createStage();
+        await start('reveal valeria.secreto\nreveal valeria.secreto\nreveal valeria.nada\nnarrate "Uno."');
+        expect(log).toEqual(['aviso Nuevo dato de valeria: Su secreto', '“Uno.”']);
+        const saved = GameState.fromJSON(engine.state.toJSON());
+        expect(saved).toMatchObject({ met: ['valeria'], revealed: ['valeria.secreto'] });
+        engine.reset();
+        expect(engine.state).toMatchObject({ met: [], revealed: [] });
+        expect(saved.revealed).toHaveLength(1);
+    });
+
+    it('el marco no detiene la historia, y vuelve al cargar', async () => {
+        const { engine, renderer, log, start } = createStage();
+        await start('frame lace 1s\nnarrate "Uno."\nframe off\nnarrate "Dos."');
+        expect(log).toEqual(['frame lace', '“Uno.”']);
+        const saved = GameState.fromJSON(engine.state.toJSON());
+        await engine.next();
+        await flush();
+        expect(renderer.setFrame).toHaveBeenLastCalledWith(null, undefined);
+        expect(engine.state.toJSON().visualState).not.toHaveProperty('frame');
+        await engine.resumeFromState(saved);
+        expect(renderer.setFrame).toHaveBeenLastCalledWith('lace', 0);
+    });
+
+    it('la emoción no detiene la historia, se guarda y vuelve al cargar', async () => {
+        const { engine, renderer, log, start } = createStage();
+        await start('mood sadness 3s\nnarrate "Uno."\nmood off\nnarrate "Dos."');
+        expect(log).toEqual(['mood sadness', '“Uno.”']);
+        expect(renderer.setMood).toHaveBeenLastCalledWith('sadness', 3000);
+        const saved = GameState.fromJSON(engine.state.toJSON());
+        await engine.next();
+        await flush();
+        expect(renderer.setMood).toHaveBeenLastCalledWith(null, undefined);
+        expect(engine.state.toJSON().visualState).not.toHaveProperty('mood');
+        await engine.resumeFromState(saved);
+        expect(renderer.setMood).toHaveBeenLastCalledWith('sadness', 0);
+    });
+
+    it('una mancha no detiene la historia ni retira el cuadro', async () => {
+        const { renderer, log, start } = createStage();
+        await start('fx splat ink\nfx splat blood 0.8 2s\nnarrate "Uno."');
+        expect(log).toEqual(['splat ink', 'splat blood', '“Uno.”']);
+        expect(renderer.fxSplat.mock.calls).toEqual([['ink', undefined, undefined], ['blood', 0.8, 2000]]);
+        expect(renderer.hideTextBox).not.toHaveBeenCalled();
+    });
+
+    it('el diálogo dice quién habla, y la narración que nadie', async () => {
+        const { engine, renderer, start } = createStage();
+        await start('miki:neutral "Uno."\nnarrate "Dos."');
+        expect(renderer.typewriter.mock.lastCall![3]).toBe('miki');
+        await engine.next();
+        await flush();
+        expect(renderer.typewriter.mock.lastCall![3]).toBeNull();
+    });
+
+    it('un lugar que no existe no detiene la historia', async () => {
+        const { log, start } = createStage();
+        await start('card place nada\nnarrate "Sigue."');
+        expect(log).toEqual(['“Sigue.”']);
+    });
+});
 
 describe('Orden de las animaciones', () => {
     it('cada acción empieza cuando la anterior terminó', async () => {

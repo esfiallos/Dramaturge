@@ -7,14 +7,14 @@
 import { SLOT_X } from '../stagePosition.ts';
 import { TIMING } from '../../modules/stage/presets.ts';
 import type { Statement } from '../parser/Parser.ts';
-import { formatInstruction, INDENT, type Values, type WritableType } from './format.ts';
+import { EMPTY_TITLE, formatInstruction, INDENT, titleSpan, type Values, type WritableType } from './format.ts';
 
 export type Group = 'text' | 'actor' | 'scene' | 'camera' | 'audio' | 'puzzle' | 'logic' | 'note';
 
 /** De dónde salen los valores posibles de un campo. */
 export type FieldKind =
     | 'actor' | 'pose' | 'background' | 'music' | 'sound' | 'puzzle' | 'scene'
-    | 'position' | 'target' | 'choice' | 'toggle' | 'duration' | 'number' | 'line' | 'text' | 'name' | 'voice';
+    | 'position' | 'target' | 'choice' | 'toggle' | 'duration' | 'number' | 'line' | 'text' | 'name' | 'voice' | 'cast' | 'place' | 'fact';
 
 export interface Field {
     key: string;
@@ -38,6 +38,8 @@ export interface Names {
     actor(id: string): string;
     puzzle(id: string): string;
     scene(id: string): string;
+    place(id: string): string;
+    fact(actor: string, id: string): string;
 }
 
 export interface Command {
@@ -67,6 +69,9 @@ const seconds = (ms: number) => `${String(ms / 1000).replace('.', ',')} s`;
 const SLOTS  = { left: 'Izquierda', center: 'Centro', right: 'Derecha' } as const;
 const SIDES  = { left: 'izquierda', right: 'derecha', up: 'arriba', down: 'abajo' } as const;
 const COLORS = { black: 'negro', white: 'blanco' } as const;
+const FRAMES = { lace: 'Encaje', ornate: 'Ornamentado', torn: 'Papel rasgado', cinema: 'Bandas de cine' } as const;
+const MOODS  = { joy: 'Felicidad', sadness: 'Tristeza', anxiety: 'Ansiedad' } as const;
+const SPLATS = { ink: 'Tinta', blood: 'Sangre', mud: 'Barro', rain: 'Lluvia', petals: 'Pétalos' } as const;
 const OPERATORS = { '==': 'es igual a', '!=': 'no es', '>': 'es mayor que', '<': 'es menor que', '>=': 'es al menos', '<=': 'es como mucho' } as const;
 
 const ACTOR: Field = { key: 'actor', label: 'Personaje', kind: 'actor' };
@@ -75,6 +80,7 @@ const POSE:  Field = { key: 'pose', label: 'Pose', kind: 'pose' };
 const duration = (ms: number): Field => ({
     key: 'time', label: 'Duración', kind: 'duration', optional: true, placeholder: `Normal (${seconds(ms)})`,
 });
+const CARD_TIME: Field = { key: 'time', label: 'Se ve durante', kind: 'duration', optional: true, placeholder: 'Según el texto' };
 const NOWAIT: Field = {
     key: 'nowait', label: 'Seguir sin esperar', kind: 'toggle', optional: true,
     help: 'La historia continúa mientras ocurre, sin retirar el cuadro de texto.',
@@ -88,7 +94,10 @@ const entranceFields = (going: boolean): Field[] => [
         key: 'effect', label: 'Animación', kind: 'choice', optional: true, placeholder: 'Fundido',
         options: choice({
             slide: going ? 'Sale por un lado' : 'Entra por un lado', zoom: going ? 'Se encoge' : 'Crece',
-            silhouette: going ? 'Se vuelve sombra' : 'Sombra que toma color', none: 'Sin animación',
+            silhouette: going ? 'Se vuelve sombra' : 'Sombra que toma color',
+            orbs: going ? 'Se deshace en esferas de luz' : 'Esferas de luz que lo forman',
+            sweep: going ? 'Algo cruza y se lo lleva' : 'Algo cruza y lo descubre',
+            paper: going ? 'Gira como un recorte de papel y desaparece' : 'Gira como un recorte de papel', none: 'Sin animación',
         }),
     },
     {
@@ -96,6 +105,16 @@ const entranceFields = (going: boolean): Field[] => [
         options: choice({ left: 'Izquierda', right: 'Derecha', up: 'Arriba', down: 'Abajo' }),
         when: (values) => values.effect === 'slide',
     },
+    {
+        key: 'side', label: 'Viene desde', kind: 'choice', optional: true, placeholder: 'El lado más cercano',
+        options: choice({ left: 'Izquierda', right: 'Derecha' }),
+        when: (values) => values.effect === 'sweep',
+    },
+    // La duración normal depende de la animación.
+    { ...duration(going ? TIMING.exit : TIMING.enter), when: ({ effect }) => effect !== 'orbs' && effect !== 'sweep' && effect !== 'paper' },
+    { ...duration(TIMING.orbs), when: ({ effect }) => effect === 'orbs' },
+    { ...duration(TIMING.sweep), when: ({ effect }) => effect === 'sweep' },
+    { ...duration(TIMING.paper), when: ({ effect }) => effect === 'paper' },
 ];
 const FLAG_KEY: Field = { key: 'key', label: 'Dato', kind: 'name', help: 'Un nombre para recordarlo, sin espacios: miki_confio.' };
 const FLAG_VALUE: Field = { key: 'value', label: 'Valor', kind: 'name', help: 'true (sí), false (no), un número o una palabra.' };
@@ -108,7 +127,7 @@ const join = (...parts: (string | false | undefined)[]) => parts.filter(Boolean)
 const place = (slot = '') => (SLOTS as Record<string, string>)[slot]?.toLowerCase() ?? `${Math.round(Number(slot) * 100)} %`;
 const time  = (value?: string) => value && value.replace(/ms$/, ' ms').replace(/(\d)s$/, '$1 s').replace('.', ',');
 const EFFECT_NAMES: Record<string, string> = {
-    fade: 'fundido', dissolve: 'fundido', slide: 'desliza', zoom: 'zoom', silhouette: 'sombra', none: 'sin animación',
+    fade: 'fundido', dissolve: 'fundido', slide: 'desliza', zoom: 'zoom', silhouette: 'sombra', orbs: 'esferas de luz', sweep: 'barrido', paper: 'recorte de papel', page: 'pasa la página', none: 'sin animación',
 };
 const effect = (v: Values) => v.effect && [EFFECT_NAMES[v.effect] ?? v.effect, v.side && SIDES[v.side as keyof typeof SIDES]].filter(Boolean).join(' ');
 const tail   = (v: Values) => join(time(v.time), v.nowait && 'sin esperar');
@@ -136,13 +155,13 @@ export const COMMANDS: Command[] = [
     {
         id: 'show', type: 'SPRITE_SHOW', group: 'actor', label: 'Entra personaje',
         help: 'Aparece en escena. Si ya estaba, se desplaza y cambia de pose.',
-        fields: [ACTOR, POSE, { key: 'slot', label: 'Dónde', kind: 'position' }, ...entranceFields(false), duration(TIMING.enter), NOWAIT],
+        fields: [ACTOR, POSE, { key: 'slot', label: 'Dónde', kind: 'position' }, ...entranceFields(false), NOWAIT],
         initial: { actor: '', pose: '', slot: 'center' },
         summary: (v, names) => join(`Entra ${names.actor(v.actor!)} (${v.pose})`, place(v.slot), effect(v), tail(v)),
     },
     {
         id: 'hide', type: 'SPRITE_HIDE', group: 'actor', label: 'Sale personaje', help: 'Se va de la escena.',
-        fields: [ACTOR, ...entranceFields(true), duration(TIMING.exit), NOWAIT],
+        fields: [ACTOR, ...entranceFields(true), NOWAIT],
         initial: { actor: '' },
         summary: (v, names) => join(`Sale ${names.actor(v.actor!)}`, effect(v), tail(v)),
     },
@@ -162,9 +181,20 @@ export const COMMANDS: Command[] = [
             v.flip && 'se da la vuelta', v.order && (v.order === 'front' ? 'delante' : 'detrás'), tail(v)),
     },
     {
+        id: 'card', type: 'CARD', group: 'actor', label: 'Presentar personaje',
+        help: 'Una tarjeta con su nombre y su título. Desde entonces su ficha se puede leer en la pausa.',
+        fields: [ACTOR, CARD_TIME, NOWAIT], initial: { actor: '' },
+        summary: (v, names) => join(`Presenta a ${names.actor(v.actor!)}`, tail(v)),
+    },
+    {
+        id: 'reveal', type: 'REVEAL', group: 'actor', label: 'Descubrir un dato', help: 'Lo añade a la ficha del personaje y avisa al jugador.',
+        fields: [ACTOR, { key: 'fact', label: 'Dato', kind: 'fact', help: 'Los datos se escriben en Personajes, en su ficha.' }], initial: { actor: '', fact: '' },
+        summary: (v, names) => `Descubre de ${names.actor(v.actor!)}: ${names.fact(v.actor!, v.fact!)}`,
+    },
+    {
         id: 'pawn', type: 'PAWN_LOAD', group: 'actor', label: 'Reparto', hidden: true,
-        help: 'Personajes de la escena. El editor lo mantiene al día.',
-        fields: [{ key: 'names', label: 'Personajes', kind: 'line' }], initial: { names: '' },
+        help: 'Quién participa en la escena. Quien habla o entra se añade solo.',
+        fields: [{ key: 'names', label: 'Personajes', kind: 'cast' }], initial: { names: '' },
         summary: (v, names) => `Reparto: ${v.names!.split(',').map((id) => names.actor(id.trim())).join(', ')}`,
     },
 
@@ -173,11 +203,45 @@ export const COMMANDS: Command[] = [
         id: 'background', type: 'BG_CHANGE', group: 'scene', label: 'Fondo', help: 'Cambia el lugar.',
         fields: [
             { key: 'target', label: 'Fondo', kind: 'background' },
-            { key: 'effect', label: 'Transición', kind: 'choice', optional: true, placeholder: 'Fundido', options: choice({ none: 'De golpe' }) },
-            { ...duration(TIMING.background), when: (values) => values.effect !== 'none' }, NOWAIT,
+            { key: 'effect', label: 'Transición', kind: 'choice', optional: true, placeholder: 'Fundido', options: choice({ page: 'Pasar la página', none: 'De golpe' }) },
+            { ...duration(TIMING.background), when: ({ effect }) => effect !== 'none' && effect !== 'page' },
+            { ...duration(TIMING.page), when: ({ effect }) => effect === 'page' }, NOWAIT,
         ],
         initial: { target: '' },
         summary: (v) => join(`Fondo: ${v.target}`, effect(v), tail(v)),
+    },
+    {
+        id: 'motion', type: 'BG_MOTION', group: 'scene', label: 'Fondo vivo', help: 'El fondo se mueve despacio hasta que lo detengas o cambie la escena con fundido.',
+        fields: [{ key: 'motion', label: 'Movimiento', kind: 'choice', options: choice({ drift: 'Deriva lenta', sway: 'Vaivén, como en un barco', off: 'Detenerlo' }) }],
+        initial: { motion: 'drift' },
+        summary: (v) => (v.motion === 'off' ? 'El fondo se detiene' : `Fondo vivo: ${v.motion === 'sway' ? 'vaivén' : 'deriva lenta'}`),
+    },
+    {
+        id: 'place', type: 'CARD_PLACE', group: 'scene', label: 'Presentar lugar', help: 'Una tarjeta con el nombre del lugar y una frase.',
+        fields: [{ key: 'place', label: 'Lugar', kind: 'place', help: 'Los lugares se escriben en su propia página, «Lugares».' }, CARD_TIME, NOWAIT], initial: { place: '' },
+        summary: (v, names) => join(`Presenta el lugar: ${names.place(v.place!)}`, tail(v)),
+    },
+    {
+        id: 'frame', type: 'FRAME', group: 'scene', label: 'Marco', help: 'Rodea la escena hasta que lo quites o cambie la escena con fundido.',
+        fields: [{ key: 'style', label: 'Marco', kind: 'choice', options: choice({ ...FRAMES, off: 'Quitarlo' }) }, duration(TIMING.frame)],
+        initial: { style: 'lace' },
+        summary: (v) => join(v.style === 'off' ? 'Quita el marco' : `Marco: ${FRAMES[v.style as keyof typeof FRAMES]?.toLowerCase()}`, time(v.time)),
+    },
+    {
+        id: 'mood', type: 'MOOD', group: 'scene', label: 'Emoción', help: 'Cambia la luz y el pulso de la escena hasta que la quites o cambie la escena con fundido.',
+        fields: [{ key: 'mood', label: 'Emoción', kind: 'choice', options: choice({ ...MOODS, off: 'Volver a la calma' }) }, { ...duration(TIMING.mood), label: 'Tarda en notarse' }],
+        initial: { mood: 'joy' },
+        summary: (v) => join(v.mood === 'off' ? 'Vuelve la calma' : `Emoción: ${MOODS[v.mood as keyof typeof MOODS]?.toLowerCase()}`, time(v.time)),
+    },
+    {
+        id: 'splat', type: 'FX_SPLAT', group: 'scene', label: 'Mancha', help: 'Algo salpica la pantalla, escurre y se va. No tapa el cuadro de texto ni detiene la historia.',
+        fields: [
+            { key: 'kind', label: 'De qué', kind: 'choice', options: choice(SPLATS) },
+            { key: 'amount', label: 'Cantidad', kind: 'number', optional: true, placeholder: 'Media (0,5)', min: 0, max: 1, step: 0.1, help: '0 son unas gotas; 1 cubre casi todo.' },
+            { ...duration(TIMING.splat), label: 'Se ve durante' },
+        ],
+        initial: { kind: 'ink' },
+        summary: (v) => join(`Mancha de ${SPLATS[v.kind as keyof typeof SPLATS]?.toLowerCase()}`, v.amount && `cantidad ${v.amount.replace('.', ',')}`, time(v.time)),
     },
     {
         id: 'wait', type: 'WAIT', group: 'scene', label: 'Pausa', help: 'Un silencio, sin cuadro de texto.',
@@ -321,6 +385,7 @@ export const COMMANDS: Command[] = [
         summary: (v, names) => join(`Ir a ${names.scene(v.target!)}`, v.fadeColor && `fundido a ${COLORS[v.fadeColor as keyof typeof COLORS]}`),
     },
 
+    { id: 'title', type: 'COMMENT', group: 'note', label: 'Título', help: 'Separa las partes de la escena. El jugador no lo ve.', fields: [], initial: { text: EMPTY_TITLE }, summary: () => 'Título' },
     { id: 'note', type: 'COMMENT', group: 'note', label: 'Nota', help: 'Un apunte para ti. El jugador no lo ve.', fields: [], initial: { text: '' }, summary: () => 'Nota' },
 ];
 
@@ -328,6 +393,7 @@ export const COMMANDS: Command[] = [
 export function commandFor(instruction: Statement['instruction']): Command | null {
     const { type } = instruction;
     if (type === 'AUDIO') return COMMANDS.find(({ id }) => id === (instruction.audioType === 'bgm' ? 'music' : 'sound'))!;
+    if (type === 'COMMENT') return COMMANDS.find(({ id }) => id === (titleSpan(instruction.text) ? 'title' : 'note'))!;
     // `fx shake` es la forma antigua de `camera shake`.
     if (type === 'FX_SHAKE') return COMMANDS.find(({ id }) => id === 'shake')!;
     return COMMANDS.find((command) => command.type === type) ?? null;

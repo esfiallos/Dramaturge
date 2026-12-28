@@ -1,7 +1,7 @@
 // dev/characters/rules.ts — qué hace válido a un personaje, y los datos que se deducen solos.
 // Funciones puras, con tests en tests/characters.test.ts.
 
-import type { CharacterData } from '../../src/core/models/Character.ts';
+import type { CharacterData, CharacterFact } from '../../src/core/models/Character.ts';
 import { SLOT_X } from '../../src/core/stagePosition.ts';
 import type { Project } from '../project.ts';
 import { toName } from '../shared/drop.ts';
@@ -9,7 +9,7 @@ import { toName } from '../shared/drop.ts';
 export const SPRITES = '/assets/sprites/';
 
 export interface PoseDraft { alias: string; file: string }
-/** `field`: `name`, `id`, `folder`, `voicePrefix`, `poses` o `poses.0`. */
+/** `field`: `name`, `id`, `voicePrefix`, `poses`, `poses.0` o `facts.0`. */
 export interface Problem { field: string; message: string }
 
 type Known = Pick<Project, 'characters' | 'voices' | 'sprites'>;
@@ -24,12 +24,45 @@ export const pathOf = (folder: string) => (folder.startsWith('/') ? folder : `${
 /** Nombres de imagen de una carpeta, sin extensión. */
 export const imagesIn = (folder: string, sprites: string[]) =>
     sprites.filter((path) => path.startsWith(`${folder}/`)).map((path) => path.slice(folder.length + 1));
-/** Las carpetas que ya hay. */
-export const folders = (sprites: string[]) =>
-    [...new Set(sprites.filter((path) => path.includes('/')).map((path) => path.slice(0, path.lastIndexOf('/'))))];
+
+/** Estilos de un personaje: las subcarpetas de la suya. `valeria/uniforme` → `uniforme`. */
+export const stylesIn = (folder: string, folders: string[]) => imagesIn(folder, folders);
+/** Estilo de una imagen: `uniforme/feliz` → `uniforme`. Vacío: la carpeta del personaje. */
+export const styleOf = (file: string) => file.slice(0, Math.max(file.lastIndexOf('/'), 0));
+/** Nombre de carpeta para un estilo: `De gala` → `de_gala`. */
+export const styleName = (text: string) => toName(text, /[^\w-]/g).toLowerCase();
+/** Por qué no se puede crear ese estilo, o null. */
+export function styleProblem(text: string, styles: string[]): string | null {
+    const name = styleName(text);
+    if (!name) return 'Escribe un nombre, con alguna letra o número.';
+    return styles.some((style) => same(style, name)) ? 'Ya tiene un estilo con ese nombre.' : null;
+}
+
+/** De quién es ya esa carpeta, una de dentro o la que la contiene. */
+export function ownerOf(folder: string, others: CharacterData[]): CharacterData | undefined {
+    const inside = (a: string, b: string) => `${a}/`.toLowerCase().startsWith(`${b}/`.toLowerCase());
+    return others.find(({ basePath }) => inside(folder, folderOf(basePath)) || inside(folderOf(basePath), folder));
+}
 
 export const takesWith = (prefix: string, voices: string[]) =>
     (prefix ? voices.filter((name) => new RegExp(`^${prefix}[^_]+\\.\\w+$`, 'i').test(name)) : []);
+
+/** ID de guion a partir de un nombre, sin repetir. */
+export function idFrom(name: string, taken: string[]): string {
+    const base = toName(name).toLowerCase().replace(/^_+|_+$/g, '');
+    let id = base;
+    for (let count = 2; base && taken.includes(id); count++) id = `${base}_${count}`;
+    return id;
+}
+
+/** Lo que se guarda de la ficha: sin campos vacíos. */
+export function dossierOf(role: string, about: string, facts: CharacterFact[]): Pick<CharacterData, 'role' | 'about' | 'facts'> {
+    const written = facts.map(({ id, label, text, secret }) => 
+        ({ id, label: label.trim(), text: text.trim(), ...(secret && { secret }) }));
+    return {
+        ...(role.trim() && { role: role.trim() }), ...(about.trim() && { about: about.trim() }), ...(written.length && { facts: written }),
+    };
+}
 
 /** ID y prefijo de voces a partir del nombre, sin repetir los que ya hay. */
 export function derive(name: string, others: CharacterData[]): { id: string; voicePrefix: string } {
@@ -48,7 +81,7 @@ export function derive(name: string, others: CharacterData[]): { id: string; voi
 
 /** Nombre de pose a partir del archivo: `v_feliz` y `valeria-feliz` → `feliz`. */
 export function aliasFor(file: string, id: string, taken: string[]): string {
-    const clean = toName(withoutExtension(file).replace(/-/g, '_')).toLowerCase();
+    const clean = toName(withoutExtension(file).replace(/[-/]/g, '_')).toLowerCase();
     const short = clean.startsWith(`${id}_`) ? clean.slice(id.length + 1) : clean.replace(/^[a-z]_(?=.)/, '');
     let alias = short;
     for (let count = 2; taken.includes(alias); count++) alias = `${short}_${count}`;
@@ -66,6 +99,11 @@ export function problemsOf(draft: CharacterData, original: CharacterData | null,
     if (!/^\w+$/.test(id)) add('id', 'Solo letras sin tilde, números y guion bajo.');
     else if (id in SLOT_X) add('id', `«${id}» es un sitio del escenario: elige otro.`);
     else if (others.some((other) => same(other.id, id))) add('id', 'Ya hay un personaje con este ID.');
+    else if (!original) {
+        // La carpeta de uno nuevo sale de su ID: no puede ser la de otro.
+        const owner = ownerOf(folderOf(draft.basePath), others);
+        if (owner) add('id', `La carpeta ${folderOf(draft.basePath)} ya es de ${owner.name}: elige otro ID.`);
+    }
 
     if (!/^\w+$/.test(voicePrefix)) add('voicePrefix', 'Solo letras sin tilde, números y guion bajo.');
     else {
@@ -77,7 +115,6 @@ export function problemsOf(draft: CharacterData, original: CharacterData | null,
         add('voicePrefix', `Hay ${takes === 1 ? '1 grabación' : `${takes} grabaciones`} con ${original!.voicePrefix}: si lo cambias, dejarían de sonar.`);
     }
 
-    if (!/^\/.*\/$/.test(draft.basePath)) add('folder', 'Elige una carpeta.');
     const folder = folderOf(draft.basePath);
     const images = imagesIn(folder, sprites);
     if (draft.poses.length === 0) add('poses', 'Añade al menos una pose: sin ninguna, no puede salir en escena.');
@@ -89,6 +126,10 @@ export function problemsOf(draft: CharacterData, original: CharacterData | null,
         else if (draft.poses.findIndex((other) => other!.alias === alias) < index) add(field, `Ya hay otra pose «${alias}».`);
         else if (!file) add(field, 'Elige su imagen.');
         else if (!folder.startsWith('/') && !images.includes(withoutExtension(file))) add(field, `No existe la imagen «${file}» en la carpeta ${folder}.`);
+    });
+    draft.facts?.forEach(({ id, label, text }, index) => {
+        if (!label || !id) add(`facts.${index}`, 'Ponle un nombre a este dato.');
+        else if (!text) add(`facts.${index}`, 'Escribe lo que leerá el jugador.');
     });
     return problems;
 }
