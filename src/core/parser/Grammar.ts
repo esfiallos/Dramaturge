@@ -82,6 +82,19 @@ export const KDN_GRAMMAR = {
     // bg.motion drift  |  bg.motion sway  |  bg.motion off
     BG_MOTION: /^bg\.motion\s+(?<motion>drift|sway|off)$/,
 
+    // frame lace  |  frame cinema 1s  |  frame off
+    FRAME: new RegExp(String.raw`^frame\s+(?<style>cinema|ornate|lace|torn|off)\b(?:\s+(?<time>${TIME})\b)?`),
+
+    // ── Presentaciones y fichas ───────────────────────────────────────────────
+    // card valeria  |  card valeria 4s nowait
+    CARD: new RegExp(String.raw`^card\s+(?<actor>[a-zA-Z_]\w*)(?:\s+(?<time>${TIME})\b)?(?:\s+(?<nowait>nowait)\b)?`),
+
+    // card place mansion 4s
+    CARD_PLACE: new RegExp(String.raw`^card\s+place\s+(?<place>[a-zA-Z_]\w*)(?:\s+(?<time>${TIME})\b)?(?:\s+(?<nowait>nowait)\b)?`),
+
+    // reveal valeria.secreto
+    REVEAL: /^reveal\s+(?<actor>\w+)\.(?<fact>\w+)/,
+
     // ── Audio ─────────────────────────────────────────────────────────────────
     // audio.bgm play[track_01]
     // audio.bgm play[track_01] vol:0.4

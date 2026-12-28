@@ -4,7 +4,7 @@
 
 import { commandFor, COMMANDS, newCommandText, type Command } from '../../src/core/lang/commands.ts';
 import type { ProjectContent } from '../../src/core/lang/content.ts';
-import { escapeText, formatInstruction, INDENT, valuesOf, type Values } from '../../src/core/lang/format.ts';
+import { EMPTY_TITLE, escapeText, formatInstruction, INDENT, titleSpan, valuesOf, type Values } from '../../src/core/lang/format.ts';
 import { stageBefore } from '../../src/core/lang/stage.ts';
 import { KParser, type Statement } from '../../src/core/parser/Parser.ts';
 
@@ -48,14 +48,19 @@ export function statementAt(source: string, statements: Statement[], pos: number
 export function clampToText(source: string, statements: Statement[], pos: number): number {
     const statement = statementAt(source, statements, pos);
     if (isText(statement)) return Math.min(Math.max(pos, statement.fields.text.from), statement.fields.text.to);
-    if (isNote(statement)) return Math.max(pos, noteStart(source, statement!));
+    if (isNote(statement)) {
+        const { from, to } = noteSpan(source, statement!);
+        return Math.min(Math.max(pos, from), to);
+    }
     if (isAction(statement)) return lineEnd(source, statement.to);
     return pos;
 }
 
-/** Tras `# `. */
-export function noteStart(source: string, { from }: Statement): number {
-    return from + (source[from + 1] === ' ' ? 2 : 1);
+/** Lo escrito en una nota, tras `# `, o en un título, entre sus rayas. */
+export function noteSpan(source: string, { from, to }: Statement): { from: number; to: number } {
+    const start = from + (source[from + 1] === ' ' ? 2 : 1);
+    const title = titleSpan(source.slice(start, to));
+    return title ? { from: start + title.from, to: start + title.to } : { from: start, to: Math.max(start, to) };
 }
 
 /** Profundidad de una línea nueva detrás de esta instrucción. */
@@ -118,6 +123,12 @@ export function adaptEdit(source: string, statements: Statement[], from: number,
             .map((line, i, all) => indent + textLine(source, first, line + (i === all.length - 1 ? tail : ''), false));
         const output = head + source.slice(text.to, first.to) + '\n' + lines.join('\n');
         return { from, to: first.to, insert: output, cursor: from + output.length - tail.length - 1 };
+    }
+
+    // Una nota es una sola línea.
+    if (isNote(first) && first === last && from >= noteSpan(source, first!).from) {
+        const line = insert.replace(/\s*\n\s*/g, ' ');
+        return { from, to, insert: line, cursor: from + line.length };
     }
 
     const text = escapeText(insert.replace(/\s*\n\s*/g, ' '));
@@ -207,9 +218,10 @@ export function backspace(source: string, statements: Statement[], pos: number):
         return { from: line - 1, to: lineEnd(source, pos), insert: '', cursor: clampToText(source, statements, line - 1) };
     }
     if (isAction(statement)) return remove(source, statements, statement);
-    if (isNote(statement) && pos <= noteStart(source, statement!)) {
+    if (isNote(statement) && pos <= noteSpan(source, statement!).from) {
         const from = lineStart(source, statement!.from);
-        return source.slice(noteStart(source, statement!), statement!.to).trim()
+        const written = noteSpan(source, statement!);
+        return source.slice(written.from, written.to).trim()
             ? { from: pos, to: pos, insert: '', cursor: pos }
             : { from, to: statement!.to, insert: '', cursor: from };
     }
@@ -307,6 +319,13 @@ export function initialValues(command: Command, before: Statement[], content: Pr
         else if (kind === 'sound')  values[key] = pick(content.sounds);
         else if (kind === 'puzzle') values[key] = pick(content.puzzles.map(({ id }) => id));
         else if (kind === 'scene')  values[key] = pick(content.scenes);
+        else if (kind === 'place')  values[key] = pick((content.places ?? []).map(({ id }) => id));
+        else if (kind === 'fact') {
+            // El primero que la escena aún no haya descubierto.
+            const facts = (content.actors.find(({ id }) => id === values.actor)?.facts ?? []).map(({ id }) => id);
+            const told = used.flatMap((i) => (i.type === 'REVEAL' && i.actor === values.actor ? [i.fact] : []));
+            values[key] = pick(facts.filter((id) => !told.includes(id)));
+        }
     }
     return values;
 }
@@ -326,7 +345,8 @@ export function insertCommand(
     const insert = (replaces ? '' : '\n') + block;
     const start  = from + insert.length - block.length + indent.length;
     const firstLineEnd = start + (block.indexOf('\n') === -1 ? block.length : block.indexOf('\n')) - indent.length;
-    const cursor = command.type === 'DIALOGUE' || command.type === 'NARRATE' ? firstLineEnd - 1 : firstLineEnd;
+    const typed = { dialogue: 1, narrate: 1, title: EMPTY_TITLE.length / 2 }[command.id] ?? 0;
+    const cursor = firstLineEnd - typed;
     return { from, to, insert, cursor };
 }
 
@@ -349,6 +369,20 @@ export const actorsIn = (statements: Statement[]): Set<string> => new Set(statem
     (instruction.type === 'DIALOGUE' || instruction.type === 'SPRITE_SHOW' ? [instruction.actor] : [])));
 export const castOf = (statements: Statement[]): string[] => [...new Set(statements.flatMap(({ instruction }) =>
     (instruction.type === 'PAWN_LOAD' ? instruction.names : [])))];
+
+const listNames = new Intl.ListFormat('es');
+export const people = (count: number) => (count === 1 ? '1 personaje' : `${count} personajes`);
+
+/** Qué cambió en el reparto, para contarlo. Null si nada. */
+export function castNews(added: string[], removed: string[], total: number): string | null {
+    const say = (names: string[], one: string, many: string) => names.length && `${listNames.format(names)} ${names.length === 1 ? one : many} del reparto`;
+    const parts = [
+        added.length && `${listNames.format(added)} ${added.length === 1 ? 'entra' : 'entran'} en el reparto`,
+        say(removed, 'sale', 'salen'),
+    ].filter(Boolean);
+    if (!parts.length) return null;
+    return `${parts.join('; ')}. ${total ? `Ahora ${total === 1 ? 'es' : 'son'} ${people(total)}` : 'Ya no queda nadie'}.`;
+}
 
 /** Deja solo lo que cambia: así deshacer no pisa otros cambios de la misma línea. */
 function tighten(source: string, { from, to, insert, cursor }: Edit): Edit {

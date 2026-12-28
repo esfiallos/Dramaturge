@@ -29,8 +29,7 @@
                     <label class="field">ID para el guion<input data-field="id" placeholder="valeria" autocomplete="off" spellcheck="false"><small class="problem" role="alert"></small></label>
                 </div>
                 <div class="field-row">
-                    <div class="field field--action"><label for="folder">Carpeta de imágenes</label><select id="folder" data-field="folder"></select>
-                        <button type="button" class="btn btn--icon" id="btn-folder" data-icon="plus" title="Nueva carpeta" aria-label="Nueva carpeta"></button><small class="problem" role="alert"></small></div>
+                    <div class="field">Su carpeta de imágenes<output id="folder" class="folder"></output><small id="folder-note" class="muted"></small></div>
                     <label class="field">Prefijo de voces<input data-field="voicePrefix" placeholder="VAL_" autocomplete="off" spellcheck="false"><small class="problem" role="alert"></small></label>
                 </div>
                 <fieldset>
@@ -38,12 +37,24 @@
                     <p class="muted">La primera es la que se usa al añadir al personaje a una escena.</p>
                     <div id="poses-list"></div>
                     <small class="problem" data-problem="poses" role="alert"></small>
+                    <div>
+                        <p><strong>Estilos.</strong> Cada uno es una carpeta dentro de la suya: otra ropa, otra época… Elige dónde van las imágenes.</p>
+                        <div id="styles" role="group" aria-label="Estilos"></div>
+                    </div>
                     <div id="spare" hidden>
-                        <p><strong>Imágenes de la carpeta sin usar.</strong> Pulsa una para añadirla.</p>
+                        <p><strong>Imágenes de este estilo sin usar.</strong> Pulsa una para añadirla.</p>
                         <div id="spare-list"></div>
                     </div>
-                    <label class="drop" id="drop">Arrastra aquí imágenes PNG, JPG o WebP, o <u>elígelas</u>. Cada una será una pose.
+                    <label class="drop" id="drop">Arrastra aquí imágenes PNG, JPG o WebP, o <u>elígelas</u>. Irán a <code id="drop-folder"></code> y cada una será una pose.
                         <input type="file" id="sprite-files" accept=".png,.jpg,.jpeg,.webp" multiple></label>
+                </fieldset>
+                <fieldset>
+                    <legend>Ficha</legend>
+                    <p class="muted">Lo que se lee en su tarjeta (<code>card</code>) y en Pausa → Personajes, cuando la historia ya lo ha presentado.</p>
+                    <label class="field">Título<input data-field="role" placeholder="Cocinera del faro" autocomplete="off"></label>
+                    <label class="field">Descripción<textarea data-field="about" rows="3" placeholder="Lo que cualquiera sabría al conocerla."></textarea></label>
+                    <div id="facts-list"></div>
+                    <button type="button" class="btn" id="btn-fact" data-icon="plus">Añadir dato</button>
                 </fieldset>
             </div>
             <div class="dialog__actions">

@@ -17,6 +17,27 @@
                 "alias": "sorpresa",
                 "file": "v_surprised"
             }
+        ],
+        "role": "Guardiana del bosque",
+        "about": "Conoce cada sendero y no se fía de quien no saluda al entrar.",
+        "facts": [
+            {
+                "id": "edad",
+                "label": "Edad",
+                "text": "Diecinueve años, aunque dice que el bosque cuenta de otra forma."
+            },
+            {
+                "id": "miedo",
+                "label": "Su miedo",
+                "text": "No soporta el silencio: por eso habla con los árboles.",
+                "secret": true
+            },
+            {
+                "id": "secreto",
+                "label": "Su secreto",
+                "text": "Ella escondió la llave de la mansión.",
+                "secret": true
+            }
         ]
     },
     {
@@ -32,6 +53,21 @@
             {
                 "alias": "feliz",
                 "file": "m_happy"
+            }
+        ],
+        "role": "Aprendiz de todo",
+        "about": "Pregunta primero y mira después.",
+        "facts": [
+            {
+                "id": "sueno",
+                "label": "Su sueño",
+                "text": "Dibujar un mapa sin huecos."
+            },
+            {
+                "id": "deuda",
+                "label": "Una deuda",
+                "text": "Le debe un favor a Valeria, y todavía no se lo ha contado.",
+                "secret": true
             }
         ]
     },
@@ -57,6 +93,8 @@
                 "alias": "explica",
                 "file": "d_explains"
             }
-        ]
+        ],
+        "role": "Mente impaciente",
+        "about": "Resuelve acertijos con más gusto que modales."
     }
 ]

@@ -4,6 +4,7 @@
 // que los buscan al construirse: esta pantalla debe estar en el DOM antes que ellos.
 
 import './game.css';
+import './overlays.css';
 import { iconButton } from '../../components/sheet.ts';
 import { h } from '../../dom.ts';
 import type { Screen } from '../../ScreenManager.ts';

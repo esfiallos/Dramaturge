@@ -1,0 +1,18 @@
+#place-list { flex: 1; overflow-y: auto; display: grid; gap: 1rem; align-content: start; padding: .3rem 1.25rem 2rem; }
+.place { overflow: visible; }
+.place.is-over { border-color: var(--teal); box-shadow: 0 0 0 3px var(--teal-wash); }
+.place__head { display: grid; grid-template-columns: minmax(12rem, 1fr) minmax(14rem, 1.6fr) 15rem auto; gap: .3rem 1rem; align-items: end; padding: 1rem; border-bottom: 1.5px solid var(--line); }
+.place__head h2 { grid-column: 1 / -1; font: 700 1.5rem/1.1 var(--font-display); }
+.place__head label { display: grid; gap: .2rem; color: var(--ink-soft); }
+.place__head input { width: 100%; min-width: 0; min-height: 40px; padding: .3rem .75rem; font: 400 1rem var(--font-ui); color: var(--ink); background: var(--paper-light); border: 1.5px solid var(--line); border-radius: .6rem; }
+.place__head input.place__name { font: 700 1.3rem var(--font-display); }
+.place__head code { align-self: center; margin-top: 1.4rem; font: .85rem var(--font-code); color: var(--ink-soft); overflow-wrap: anywhere; }
+.place__backgrounds { display: flex; flex-wrap: wrap; gap: 1rem; padding: 1rem; }
+.place__backgrounds .blank { width: 100%; border: 2px dashed var(--line); border-radius: .8rem; }
+.bg { width: 14rem; padding: .5rem; background: var(--paper-light); border: 1.5px solid var(--line); border-radius: .8rem; }
+.bg[draggable="true"] { cursor: grab; }
+.bg.is-dragging { opacity: .45; }
+.bg img, .bg__missing { display: grid; place-items: center; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; color: var(--danger); background: var(--paper-deep); border-radius: .5rem; }
+.bg strong { display: block; margin: .4rem .1rem; overflow-wrap: anywhere; }
+.bg select { width: 100%; min-height: 34px; padding: .2rem .5rem; font: 400 .95rem var(--font-ui); color: var(--ink); background: var(--paper); border: 1.5px solid var(--line); border-radius: .5rem; }
+@media (max-width: 760px) { .place__head { grid-template-columns: 1fr auto; } .place__head label { grid-column: 1 / -1; } .place__head code { margin: 0; } }

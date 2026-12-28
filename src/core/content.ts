@@ -1,39 +1,56 @@
 // src/core/content.ts — lo que el motor lee de la novela y de la partida.
 //
-// Los personajes son un archivo del proyecto, `public/characters.json`, que se
-// edita en /dev/characters.html. La tabla `characters` de la DB ya no se usa.
+// Los personajes y los lugares son archivos del proyecto: `public/characters.json`,
+// que se edita en /dev/characters.html, y `public/places.json`, en /dev/places.html.
+// La tabla `characters` de la DB ya no se usa.
 
 import { db, type DramaturgeDB } from './database/db.ts';
 import type { CharacterData } from './models/Character.ts';
 
+/** Lugar que se puede presentar con `card place`. */
+export interface PlaceData {
+    id: string;
+    name: string;
+    /** Frase bajo el nombre. */
+    caption?: string;
+    /** Sus fondos, sin extensión. Solo los usa el taller, para clasificarlos. */
+    backgrounds?: string[];
+}
+
 /** De dónde salen los datos que necesita el motor. */
 export interface GameContent {
     characters: { get(id: string): Promise<CharacterData | undefined> };
+    places: { get(id: string): Promise<PlaceData | undefined> };
     gallery: Pick<DramaturgeDB['gallery'], 'get' | 'put'>;
 }
 
-async function fetchCharacters(): Promise<CharacterData[]> {
-    const response = await fetch(`${import.meta.env.BASE_URL}characters.json`);
-    if (!response.ok) throw new Error('No se pudo leer public/characters.json.');
+const readFile = async (file: string) => {
+    const response = await fetch(`${import.meta.env.BASE_URL}${file}`);
+    if (!response.ok) throw new Error(`No se pudo leer public/${file}.`);
     return response.json();
+};
+
+/** Lista que se lee una vez. Si falla, la próxima petición lo vuelve a intentar. */
+function table<T extends { id: string }>(load: () => Promise<T[]>) {
+    let items: Promise<T[]> | null = null;
+    return {
+        async get(id: string): Promise<T | undefined> {
+            items ??= load();
+            try {
+                return (await items).find((item) => item.id === id);
+            } catch (error) {
+                items = null;
+                console.error('[Contenido]', error);
+                return undefined;
+            }
+        },
+    };
 }
 
-/** Lee los personajes una vez. Si falla, la próxima petición lo vuelve a intentar. */
-export function createContent(load = fetchCharacters): GameContent {
-    let characters: Promise<CharacterData[]> | null = null;
+export function createContent(): GameContent {
     return {
-        characters: {
-            async get(id) {
-                characters ??= load();
-                try {
-                    return (await characters).find((character) => character.id === id);
-                } catch (error) {
-                    characters = null;
-                    console.error('[Personajes]', error);
-                    return undefined;
-                }
-            },
-        },
-        gallery: db.gallery,
+        characters: table<CharacterData>(() => readFile('characters.json')),
+        places:     table<PlaceData>(() => readFile('places.json')),
+        gallery:    db.gallery,
     };
 }

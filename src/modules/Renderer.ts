@@ -12,12 +12,15 @@
 // esperar al final espera `finished`; quien no (`nowait`), sigue.
 
 import { Application, Assets, type Texture } from 'pixi.js';
+import type { FrameStyle } from '../core/parser/Instruction.ts';
 import { parseDuration } from '../core/duration.ts';
 import { positionToX } from '../core/stagePosition.ts';
 import { createFormatResolver } from './imageFormats.ts';
 import type { Motion } from './stage/ambient.ts';
 import type { CameraState } from './stage/camera.ts';
+import { Card, cardMs, noticeOpacity, type CardContent } from './stage/cards.ts';
 import { Director } from './stage/Director.ts';
+import { SceneFrame } from './stage/frames.ts';
 import { NARRATION_SHADE, TIMING, type Ease } from './stage/presets.ts';
 import { Stage, type Entrance, type Placement } from './stage/Stage.ts';
 import { TEXT_SPEEDS, Typewriter, type TextSpeed } from './Typewriter.ts';
@@ -65,7 +68,12 @@ export class Renderer {
     readonly #cover      = new Veil(document.getElementById('scene-transition')!);
     readonly #flash      = new Veil(document.createElement('div'));
     readonly #vignette   = new Veil(document.createElement('div'));
+    readonly #notices    = document.createElement('div');
     readonly #indicator  = document.createElement('span');
+
+    #frame: SceneFrame | null = null;
+    /** Marcos y tarjetas en pantalla, también los que están saliendo. */
+    readonly #overlays = new Set<HTMLElement>();
 
     #director!: Director;
     #stage!: Stage;
@@ -94,7 +102,8 @@ export class Renderer {
         this.#textBox.element.append(this.#indicator);
         this.#vignette.element.id = 'fx-vignette-overlay';
         this.#flash.element.id    = 'fx-flash-overlay';
-        this.#viewport.append(this.#vignette.element, this.#flash.element);
+        this.#notices.id = 'scene-notices';
+        this.#viewport.append(this.#vignette.element, this.#flash.element, this.#notices);
         for (const veil of [this.#textBox, this.#cover, this.#flash, this.#vignette]) veil.apply();
     }
 
@@ -123,6 +132,10 @@ export class Renderer {
         this.#instantText = false;
         this.#setIndicator(false);
         for (const veil of [this.#textBox, this.#flash, this.#vignette]) veil.set(0);
+        for (const element of this.#overlays) element.remove();
+        this.#overlays.clear();
+        this.#notices.replaceChildren();
+        this.#frame = null;
         if (!keepCover) this.#cover.set(0);
     }
 
@@ -209,6 +222,69 @@ export class Renderer {
 
     async fxVignette(active: boolean, ms: number = TIMING.vignette): Promise<Playing> {
         return { finished: this.#fade(this.#vignette, active ? 1 : 0, ms, 'ease-in-out') };
+    }
+
+    // ── Marcos, tarjetas y avisos ──────────────────────────────────────────
+
+    /** Rodea la escena con un marco; el anterior se va a la vez. null lo quita. */
+    async setFrame(style: FrameStyle | null, ms: number = TIMING.frame): Promise<Playing> {
+        if ((this.#frame?.style ?? null) === style) return STILL;
+        const leaving = this.#frame;
+        this.#frame = style && new SceneFrame(style);
+        if (this.#frame) this.#mount(this.#frame.element);
+        return { finished: Promise.all([
+            leaving && this.#show(leaving, 0, ms, 'ease-in').then(() => this.#unmount(leaving.element)),
+            this.#frame && this.#show(this.#frame, 1, ms, 'ease-out'),
+        ]) };
+    }
+
+    /** Tarjeta de presentación: entra, se deja leer y sale. `ms`: cuánto se ve; 0 no la muestra. */
+    async showCard(content: CardContent, ms: number = cardMs(content)): Promise<Playing> {
+        if (ms === 0) return STILL;
+        const epoch = this.#epoch;
+        await this.#reveal();
+        if (epoch !== this.#epoch) return STILL;
+        const card = new Card(content);
+        this.#mount(card.element);
+        const play = async () => {
+            await this.#show(card, 1, TIMING.cardIn, 'ease-out');
+            if (epoch === this.#epoch) await this.#director.wait(ms);
+            if (epoch === this.#epoch) await this.#show(card, 0, TIMING.cardOut, 'ease-in');
+            this.#unmount(card.element);
+        };
+        return { finished: play() };
+    }
+
+    /** Aviso breve que no detiene la historia. Va en un bucle para que un clic no lo borre. */
+    showNotice(text: string): void {
+        const element = document.createElement('p');
+        element.className = 'scene-notice';
+        element.setAttribute('role', 'status');
+        element.textContent = text;
+        element.style.opacity = '0';
+        this.#notices.append(element);
+        let ms = 0;
+        const stop = this.#director.loop((seconds) => {
+            ms += seconds * 1000;
+            element.style.opacity = String(noticeOpacity(ms));
+            if (ms < TIMING.notice) return;
+            stop();
+            element.remove();
+        });
+    }
+
+    #mount(element: HTMLElement): void {
+        this.#overlays.add(element);
+        this.#viewport.append(element);
+    }
+
+    #unmount(element: HTMLElement): void {
+        this.#overlays.delete(element);
+        element.remove();
+    }
+
+    #show(piece: SceneFrame | Card, shown: number, ms: number, ease: Ease): Promise<void> {
+        return this.#director.to(piece as { shown: number }, 'alpha', { shown }, ms, ease, piece.apply);
     }
 
     // ── Telón entre escenas ────────────────────────────────────────────────

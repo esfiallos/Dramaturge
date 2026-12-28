@@ -11,7 +11,7 @@ import {
     Decoration, drawSelection, EditorView, highlightActiveLine, keymap, lineNumbers, WidgetType, type DecorationSet,
 } from '@codemirror/view';
 import { commandFor, type Command, type Names } from '../../src/core/lang/commands.ts';
-import { INDENT, valuesOf } from '../../src/core/lang/format.ts';
+import { INDENT, isRule, titleSpan, valuesOf } from '../../src/core/lang/format.ts';
 import { stageBefore } from '../../src/core/lang/stage.ts';
 import type { Diagnostic, Statement } from '../../src/core/parser/Parser.ts';
 import { icon } from '../../src/ui/icons.ts';
@@ -40,11 +40,13 @@ interface Options {
 /** Cambio ya preparado por `editing.ts`: no se vuelve a adaptar. */
 const prepared = Annotation.define<boolean>();
 /** Nombres para mostrar, el archivo de voz de una línea y quién venía de la escena anterior. */
-type Labels = Names & { voice: (actor: string, vo?: string) => { name: string; recorded: boolean }; carried: () => string[] };
+type Labels = Names & { voice: (actor: string, vo?: string) => { name: string; recorded: boolean }; carried: () => string[];
+    /** Tinta del personaje, de 0 a 5. */
+    tone: (actor: string) => number };
 const setNames    = StateEffect.define<Labels>();
 const setProblems = StateEffect.define<Diagnostic[]>();
 
-const rawNames: Labels = { voice: (_actor, vo = '') => ({ name: vo, recorded: false }), carried: () => [], actor: (id) => id, puzzle: (id) => id, scene: (id) => id };
+const rawNames: Labels = { voice: (_actor, vo = '') => ({ name: vo, recorded: false }), carried: () => [], tone: () => 0, actor: (id) => id, puzzle: (id) => id, scene: (id) => id, place: (id) => id, fact: (_actor, id) => id };
 
 const statementsField = StateField.define<Statement[]>({
     create: (state) => editing.outline(state.doc.toString()),
@@ -87,9 +89,23 @@ class ChipWidget extends WidgetType {
     override ignoreEvent() { return false; }
 }
 
+/** Quién habla y con qué pose, como en una obra impresa. */
+class SpeakerWidget extends WidgetType {
+    constructor(readonly name: string, readonly pose: string) { super(); }
+    override eq(other: SpeakerWidget) { return other.name === this.name && other.pose === this.pose; }
+    toDOM() {
+        const speaker = document.createElement('span');
+        speaker.className = 'cm-speaker';
+        speaker.append(Object.assign(document.createElement('strong'), { textContent: this.name }),
+            Object.assign(document.createElement('em'), { textContent: this.pose }));
+        return speaker;
+    }
+    override ignoreEvent() { return false; }
+}
+
 const voiceAction = StateEffect.define<{ action: 'menu' | 'play'; at: number }>();
 
-/** La voz, pegada a la cabecera de su diálogo. */
+/** La voz de un diálogo: una anotación en el margen de la página. */
 class VoiceWidget extends WidgetType {
     constructor(readonly name: string, readonly recorded: boolean) { super(); }
     override eq(other: VoiceWidget) { return other.name === this.name && other.recorded === this.recorded; }
@@ -109,7 +125,7 @@ class VoiceWidget extends WidgetType {
         if (recorded) button('play', icon('play'), `Escuchar ${name}`);
         button('menu', name && recorded ? '' : icon(name ? 'mic' : 'plus'),
             name ? `Voz ${name}${recorded ? '' : ', falta grabar'}: cambiarla` : 'Poner voz a este diálogo')
-            .append(name ? `${name}${recorded ? '' : ' · falta grabar'}` : 'Voz');
+            .append(name ? `${name}` : 'Voz');
         return chip;
     }
     override ignoreEvent() { return true; }
@@ -153,14 +169,13 @@ function draw(state: EditorState): Drawing {
         if (editing.isText(statement)) {
             const speech = instruction.type === 'DIALOGUE';
             const kind = speech ? 'cm-dialogue' : 'cm-narration';
-            line(statement.line, depth, `${kind}${state}`, instruction.type === 'DIALOGUE'
-                ? {
-                    'data-speaker': names.actor(instruction.actor),
-                    // Sin estar en escena la pose no se ve.
-                    'data-pose': stage[index].has(instruction.actor) ? instruction.pose : 'fuera de escena',
-                } : {});
-            for (let i = statement.line + 1; i <= statement.endLine; i++) line(i, depth, `${kind} cm-continued`);
+            const attributes: Record<string, string> = speech ? { 'data-tone': String(names.tone(instruction.actor)) } : {};
+            line(statement.line, depth, `${kind}${state}`, attributes);
+            for (let i = statement.line + 1; i <= statement.endLine; i++) line(i, depth, `${kind} cm-continued${state}`, attributes);
             if (speech) {
+                // Sin estar en escena la pose no se ve.
+                const pose = stage[index].has(instruction.actor) ? instruction.pose : 'fuera de escena';
+                marks.push(Decoration.widget({ widget: new SpeakerWidget(names.actor(instruction.actor), pose), side: -2 }).range(start));
                 const { name, recorded } = names.voice(instruction.actor, instruction.vo);
                 marks.push(Decoration.widget({ widget: new VoiceWidget(name, recorded), side: -1 }).range(start));
             }
@@ -186,12 +201,15 @@ function draw(state: EditorState): Drawing {
             for (let i = statement.line + 1; i <= statement.endLine; i++) line(i, depth, 'cm-raw');
         } else if (instruction.type === 'COMMENT') {
             // Las rayas de adorno (`── Título ──`) se ven como un título, y las sueltas como una línea.
-            const begin = editing.noteStart(source, statement);
-            const [, left, text, right] = source.slice(begin, to).match(/^([=─═-]{2,}\s*)?(.*?)(\s*[=─═-]{3,})?$/)!;
-            const isRule = !text && Boolean(left || right);
-            line(statement.line, depth, `cm-note${isRule ? ' cm-rule' : left ? ' cm-heading' : ''}${state}`);
-            hide(start, isRule ? to : begin + (left?.length ?? 0));
-            if (!isRule) hide(to - (right?.length ?? 0), to);
+            const rule = isRule(instruction.text);
+            const title = titleSpan(instruction.text) !== null;
+            const written = editing.noteSpan(source, statement);
+            line(statement.line, depth, `cm-note${rule ? ' cm-rule' : title ? ' cm-heading' : ''}${state}`);
+            hide(start, rule ? to : written.from);
+            if (!rule) hide(written.to, to);
+            if (!rule && written.from === written.to) {
+                marks.push(Decoration.widget({ widget: new PlaceholderWidget(title ? 'Escribe el título…' : 'Escribe la nota…'), side: 1 }).range(written.to));
+            }
         } else {
             line(statement.line, depth, `${source[from] === '/' ? 'cm-slash' : 'cm-raw'}${state}`);
         }
@@ -325,7 +343,7 @@ const writing: Extension = [
 // ─── Modo Código ──────────────────────────────────────────────────────────────
 
 const FIELD_CLASS: Record<string, string> = {
-    actor: 'actor', names: 'actor', pose: 'pose', text: 'string', passText: 'string', failText: 'string', title: 'string',
+    actor: 'actor', fact: 'pose', place: 'pose', names: 'actor', pose: 'pose', text: 'string', passText: 'string', failText: 'string', title: 'string',
     time: 'time', duration: 'time', vo: 'time', key: 'flag', item: 'flag', value: 'bool',
 };
 
@@ -341,7 +359,7 @@ function colour(state: EditorState): DecorationSet {
         if (from < to) marks.push(Decoration.mark({ class: `syn-${name}` }).range(from, to));
     };
     for (const { instruction, from, to, fields } of state.field(statementsField)) {
-        if (instruction.type === 'COMMENT') { mark('comment', from, to); continue; }
+        if (instruction.type === 'COMMENT') { mark(titleSpan(instruction.text) ? 'title' : 'comment', from, to); continue; }
         if (instruction.type === 'UNKNOWN') continue;
         if (instruction.type !== 'DIALOGUE') {
             mark('keyword', from, from + state.sliceDoc(from, to).match(/^\S+/)![0].length);
@@ -536,11 +554,14 @@ export function createScriptEditor({ parent, text, mode, onChange, onSelect, car
                 actor:  (id) => label(next.actors, id, 'name'),
                 puzzle: (id) => label(next.puzzles, id, 'title'),
                 scene:  sceneLabel,
+                place:  (id) => label(next.places ?? [], id, 'name'),
+                fact:   (actor, id) => next.actors.find((item) => item.id === actor)?.facts?.find((fact) => fact.id === id)?.label || id,
                 voice: (actor, vo) => {
                     const file = takeFor(actor, vo, next);
                     return { name: vo ? file?.replace(/\.\w+$/, '') ?? `${next.voicePrefixes[actor] ?? ''}${vo}` : '', recorded: Boolean(file) };
                 },
                 carried,
+                tone: (id) => Math.max(next.actors.findIndex((actor) => actor.id === id), 0) % 6,
             };
             view.dispatch({ effects: setNames.of(names) });
         },

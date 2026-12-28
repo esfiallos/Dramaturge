@@ -91,6 +91,30 @@ export interface BgMotionInstruction extends Base<'BG_MOTION'> {
     motion: 'drift' | 'sway' | 'off';
 }
 
+export type FrameStyle = 'cinema' | 'ornate' | 'lace' | 'torn';
+
+/** `frame lace`: marco alrededor de la escena, hasta `off`. */
+export interface FrameInstruction extends Base<'FRAME'> {
+    style: FrameStyle | 'off';
+    time?: string;
+}
+
+/** `card valeria`: presenta a un personaje y abre su ficha. `time`: cuánto se ve. */
+export interface CardInstruction extends Base<'CARD'>, Timing {
+    actor: string;
+}
+
+/** `card place mansion`: presenta un lugar de `public/places.json`. */
+export interface CardPlaceInstruction extends Base<'CARD_PLACE'>, Timing {
+    place: string;
+}
+
+/** `reveal valeria.secreto`: descubre un dato de su ficha. */
+export interface RevealInstruction extends Base<'REVEAL'> {
+    actor: string;
+    fact: string;
+}
+
 /** `audio.bgm play[track_01] 0.4` */
 export interface AudioInstruction extends Base<'AUDIO'> {
     audioType: 'bgm' | 'se';
@@ -259,7 +283,10 @@ export type StageInstruction =
     | CameraResetInstruction
     | FxShakeInstruction
     | FxFlashInstruction
-    | FxVignetteInstruction;
+    | FxVignetteInstruction
+    | FrameInstruction
+    | CardInstruction
+    | CardPlaceInstruction;
 
 /** Lo que puede ir dentro de `parallel`. */
 export type ParallelChild = StageInstruction | AudioInstruction;
@@ -278,7 +305,8 @@ export type ExecutableInstruction =
     | SetFlagInstruction
     | InventoryAddInstruction
     | InventoryRemoveInstruction
-    | UnlockInstruction;
+    | UnlockInstruction
+    | RevealInstruction;
 
 /** Resultado del primer pase (match de líneas), antes de compilar los bloques. */
 export type MatchedInstruction =

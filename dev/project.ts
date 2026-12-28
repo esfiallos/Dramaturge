@@ -1,5 +1,6 @@
 // dev/project.ts — lo que hay en el proyecto: personajes, acertijos, escenas y recursos.
 
+import type { PlaceData } from '../src/core/content.ts';
 import type { ProjectContent } from '../src/core/lang/content.ts';
 import type { CharacterData } from '../src/core/models/Character.ts';
 
@@ -9,6 +10,7 @@ export interface Project extends ProjectContent {
     /** Prefijo de los archivos de voz de cada personaje. */
     voicePrefixes: Record<string, string>;
     characters: CharacterData[];
+    places: PlaceData[];
     /** Archivos de voz, con extensión. */
     voices: string[];
     /** Qué voz nombra cada diálogo de las escenas guardadas. */
@@ -37,15 +39,17 @@ async function request<T>(path: string, options?: RequestInit): Promise<T> {
 }
 
 export async function loadProject(): Promise<Project> {
-    const [files, { characters }] = await Promise.all([
-        request<Omit<Project, 'actors' | 'voicePrefixes' | 'characters'>>('/content'),
+    const [files, { characters }, { places }] = await Promise.all([
+        request<Omit<Project, 'actors' | 'voicePrefixes' | 'characters' | 'places'>>('/content'),
         openCharacters(),
+        openPlaces(),
     ]);
     return {
         ...files,
         characters,
-        actors: characters.map(({ id, name, poses }) => ({
-            id, name, poses: (poses ?? []).filter((pose) => pose?.alias && pose.file).map(({ alias }) => alias),
+        places,
+        actors: characters.map(({ id, name, poses, facts }) => ({
+            id, name, facts, poses: (poses ?? []).filter((pose) => pose?.alias && pose.file).map(({ alias }) => alias),
         })),
         voicePrefixes: Object.fromEntries(characters.map(({ id, voicePrefix }) => [id, voicePrefix ?? ''])),
     };
@@ -79,9 +83,18 @@ export async function openCharacters(): Promise<CharacterFile> {
 }
 export const saveCharacters = (characters: CharacterData[], version: string | null) =>
     request<{ version: string }>('/characters', json('PUT', { text: `${JSON.stringify(characters, null, 4)}\n`, version }));
+/** `public/places.json`. */
+export async function openPlaces(): Promise<{ places: PlaceData[]; version: string | null }> {
+    const { text, version } = await request<{ text: string; version: string | null }>('/places');
+    return { places: JSON.parse(text), version };
+}
+export const savePlaces = (places: PlaceData[], version: string | null) =>
+    request<{ version: string }>('/places', json('PUT', { text: `${JSON.stringify(places, null, 4)}\n`, version }));
+/** Escenas que presentan el lugar. */
+export const placeUses = async (id: string) => (await request<{ scenes: string[] }>(at('place-uses', id))).scenes;
 /** Dónde se nombra a un personaje. */
 export const characterUses = (id: string) =>
-    request<{ scenes: { scene: string; poses: string[] }[]; puzzles: string[] }>(at('character-uses', id));
+    request<{ scenes: { scene: string; poses: string[]; facts: string[] }[]; puzzles: string[] }>(at('character-uses', id));
 /** Crea una carpeta en `public/assets/sprites/`. */
 export const createSpriteFolder = (path: string) => request(at('sprite-folder', path), { method: 'PUT' });
 /** Sube una imagen a `public/assets/sprites/<carpeta>/`. */

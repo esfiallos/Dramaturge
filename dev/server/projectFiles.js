@@ -1,7 +1,7 @@
 // @ts-nocheck — corre en Node; el proyecto no incluye sus tipos.
 // dev/server/projectFiles.js — plugin de Vite, solo en `npm run dev`:
 // el editor lista, abre y guarda escenas en public/scripts/, acertijos en public/puzzles/
-// guarda los personajes en public/characters.json, y sube imágenes y voces a public/assets/.
+// guarda los personajes y los lugares en public/characters.json y public/places.json, y sube imágenes y voces a public/assets/.
 
 import { createHash } from 'node:crypto';
 import { mkdir, readdir, readFile, realpath, unlink, writeFile } from 'node:fs/promises';
@@ -111,6 +111,7 @@ export function createHandler(publicDir) {
     const sprites = resolve(publicDir, 'assets/sprites');
     const voices  = resolve(publicDir, 'assets/audio/voice');
     const characters = resolve(publicDir, 'characters.json');
+    const places     = resolve(publicDir, 'places.json');
 
     /** Ruta del archivo, o error si un enlace simbólico lo saca de su carpeta. */
     async function inside(root, name) {
@@ -172,12 +173,17 @@ export function createHandler(publicDir) {
         try { JSON.parse(text); } catch { throw new RequestError(400, 'El acertijo no es un JSON válido.'); }
     };
 
-    const assertCharacters = (text) => {
+    /** Lista de elementos con ID propio. */
+    const assertList = (what, isValid) => (text) => {
         let list;
         try { list = JSON.parse(text); } catch { /* se avisa abajo */ }
-        const valid = Array.isArray(list) && list.every((item) => PUZZLE_ID.test(item?.id ?? '') && Array.isArray(item.poses));
-        if (!valid) throw new RequestError(400, 'La lista de personajes no es válida.');
-        if (new Set(list.map(({ id }) => id)).size < list.length) throw new RequestError(400, 'Hay dos personajes con el mismo ID.');
+        const valid = Array.isArray(list) && list.every((item) => PUZZLE_ID.test(item?.id ?? '') && isValid(item));
+        if (!valid) throw new RequestError(400, `La lista de ${what} no es válida.`);
+        if (new Set(list.map(({ id }) => id)).size < list.length) throw new RequestError(400, `Hay dos ${what} con el mismo ID.`);
+    };
+    const openList = async (file) => {
+        const text = await read(file);
+        return { text: text ?? '[]', version: text === null ? null : versionOf(text) };
     };
 
     async function sceneTexts() {
@@ -236,11 +242,17 @@ export function createHandler(publicDir) {
             return { scenes: uses };
         },
 
-        'GET /characters': async () => {
-            const text = await read(characters);
-            return { text: text ?? '[]', version: text === null ? null : versionOf(text) };
+        'GET /characters': () => openList(characters),
+        'PUT /characters': async (_path, request) => save(characters, request, assertList('personajes', ({ poses }) => Array.isArray(poses))),
+        'GET /places': () => openList(places),
+        'PUT /places': async (_path, request) => save(places, request, assertList('lugares', ({ name, backgrounds = [] }) =>
+            typeof name === 'string' && name !== '' && Array.isArray(backgrounds) && backgrounds.every((background) => typeof background === 'string'))),
+        /** Escenas que presentan el lugar. */
+        'GET /place-uses': async (id) => {
+            if (!PUZZLE_ID.test(id ?? '')) throw new RequestError(400, 'ID no válido.');
+            const names = new RegExp(`^\\s*card\\s+place\\s+${id}(?!\\w)`, 'm');
+            return { scenes: (await sceneTexts()).filter(({ text }) => names.test(text)).map(({ scene }) => scene) };
         },
-        'PUT /characters': async (_path, request) => save(characters, request, assertCharacters),
         /** Escenas y acertijos que nombran al personaje, y con qué poses. */
         'GET /character-uses': async (id) => {
             if (!PUZZLE_ID.test(id ?? '')) throw new RequestError(400, 'ID no válido.');
@@ -248,7 +260,8 @@ export function createHandler(publicDir) {
             for (const { scene, text } of await sceneTexts()) {
                 const code = text.replace(/^\s*#.*$/gm, '').replace(/"(?:[^"\\]|\\.)*"/g, '""');
                 if (!new RegExp(`\\b${id}\\b`).test(code)) continue;
-                scenes.push({ scene, poses: [...new Set([...code.matchAll(new RegExp(`\\b${id}:(\\w+)`, 'g'))].map(([, pose]) => pose))] });
+                const named = (pattern) => [...new Set([...code.matchAll(new RegExp(pattern, 'gm'))].map(([, name]) => name))];
+                scenes.push({ scene, poses: named(`\\b${id}:(\\w+)`), facts: named(`^\\s*reveal\\s+${id}\\.(\\w+)`) });
             }
             const hosted = [];
             for (const puzzle of await list(puzzles, ['.json'])) {

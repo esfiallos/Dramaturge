@@ -1,0 +1,21 @@
+.screen--cast .cast__body { display: grid; grid-template-columns: 14rem 1fr; gap: 2rem; height: 100%; min-height: 0; }
+.screen--cast .cast__body > .empty { grid-column: 1 / -1; }
+.screen--cast .cast__list { display: grid; gap: .6rem; align-content: start; overflow-y: auto; padding: .3rem; }
+.screen--cast .cast__tab { display: grid; grid-template-columns: 3.6rem 1fr; gap: .8rem; align-items: center; min-height: 4.4rem; padding: .3rem .8rem .3rem .3rem; text-align: left; font: 500 1.2rem/1.15 var(--font-ui); color: var(--ink); background: var(--paper-light); border: 2px solid var(--line); border-radius: .8rem; cursor: pointer; overflow-wrap: anywhere; }
+.screen--cast .cast__tab span { grid-column: 2; }
+.screen--cast .cast__tab img { width: 3.6rem; height: 3.6rem; object-fit: cover; object-position: top; border-radius: .5rem; background: linear-gradient(#b9a5d8, #f2c4b8); }
+.screen--cast .cast__tab:hover { border-color: var(--teal); }
+.screen--cast .cast__tab[aria-pressed="true"] { background: var(--teal-wash); border-color: var(--teal); }
+.screen--cast .cast__file { display: grid; grid-template-columns: 15rem 1fr; gap: 1.8rem; align-items: start; overflow-y: auto; padding: .3rem; }
+.screen--cast .cast__portrait { position: sticky; top: 0; height: 25rem; overflow: hidden; background: linear-gradient(#b9a5d8, #f2c4b8); border: 2px solid var(--wood); border-radius: .8rem; }
+.screen--cast .cast__portrait img { width: 100%; height: 100%; object-fit: cover; object-position: top; }
+.screen--cast .cast__role { font: 500 1.3rem/1.2 var(--font-body); color: #8a3a4c; }
+.screen--cast h2 { font: 700 2.8rem/1.1 var(--font-display); }
+.screen--cast .cast__about { margin-top: .8rem; max-width: 60ch; font: 400 1.35rem/1.5 var(--font-body); white-space: pre-line; }
+.screen--cast dl { display: grid; margin-top: 1rem; border-top: 1px solid var(--line); }
+.screen--cast dl > div { padding: .7rem 0; border-bottom: 1px solid var(--line); }
+.screen--cast dt { font: 700 1.15rem/1.3 var(--font-ui); }
+.screen--cast dd { font: 400 1.25rem/1.45 var(--font-body); white-space: pre-line; }
+.screen--cast .cast__unknown { color: var(--ink-soft); }
+.screen--cast .cast__unknown dd { font-style: italic; }
+.screen--cast .cast__missing { margin-top: .8rem; color: var(--ink-soft); }

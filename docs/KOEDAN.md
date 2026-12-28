@@ -1,6 +1,6 @@
 # Koedan — Referencia del lenguaje
 
-Koedan es el lenguaje de scripting de Dramaturge. Los archivos tienen extensión `.dan` y viven en `public/scripts/`. Una instrucción por línea. Las líneas vacías y las que empiezan con `#` son comentarios ignorados por el parser.
+Koedan es el lenguaje de scripting de Dramaturge. Los archivos tienen extensión `.dan` y viven en `public/scripts/`. Una instrucción por línea. Las líneas vacías y las que empiezan con `#` son comentarios ignorados por el parser. Un comentario entre rayas, `# ── La llegada ──`, es un **título**: el editor lo muestra como tal para separar las partes de la escena.
 
 **No hace falta aprenderlo para escribir.** El editor (`/dev/editor.html`) muestra el guion como un documento y escribe Koedan por debajo; esta referencia describe lo que guarda y lo que se ve en su modo *Código*.
 
@@ -154,6 +154,39 @@ bg.motion off
 ```
 
 `drift` lo desplaza y acerca muy despacio; `sway` lo mece, como en un barco. No detiene la historia: sigue hasta `off` o hasta un `goto` con fundido, y se conserva al cambiar de fondo.
+
+### Marcos
+
+```
+frame lace
+frame ornate 1.5s
+frame torn
+frame cinema
+frame off
+```
+
+Rodea la escena: `lace`, encaje; `ornate`, ornamentado; `torn`, papel rasgado; `cinema`, bandas negras. Queda por debajo del cuadro de texto y no detiene la historia. Sigue hasta `off` o hasta un `goto` con fundido, y se guarda con la partida. Al pedir otro, el anterior se va a la vez.
+
+### Presentar a un personaje o un lugar
+
+```
+card valeria
+card valeria 4s
+card place mansion
+card place mansion 3s nowait
+```
+
+Una tarjeta que entra, se deja leer y sale. El tiempo es lo que se ve; sin él, depende de cuánto haya que leer. Un clic adelanta cada paso. El título de un personaje se escribe en su ficha, en `/dev/characters.html`, y los lugares, en `/dev/places.html`.
+
+Desde que se le presenta, el personaje tiene ficha en Pausa → Personajes.
+
+### Descubrir un dato
+
+```
+reveal valeria.secreto
+```
+
+Enseña en la ficha de Valeria el dato `secreto` y avisa al jugador sin detener la historia. Hasta entonces se lee `???`. Los descubrimientos son de cada partida: una nueva empieza sin ninguno. Si aún no se había presentado, también abre su ficha.
 
 ### Música de fondo
 

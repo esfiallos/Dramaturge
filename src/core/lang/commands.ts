@@ -7,14 +7,14 @@
 import { SLOT_X } from '../stagePosition.ts';
 import { TIMING } from '../../modules/stage/presets.ts';
 import type { Statement } from '../parser/Parser.ts';
-import { formatInstruction, INDENT, type Values, type WritableType } from './format.ts';
+import { EMPTY_TITLE, formatInstruction, INDENT, titleSpan, type Values, type WritableType } from './format.ts';
 
 export type Group = 'text' | 'actor' | 'scene' | 'camera' | 'audio' | 'puzzle' | 'logic' | 'note';
 
 /** De dónde salen los valores posibles de un campo. */
 export type FieldKind =
     | 'actor' | 'pose' | 'background' | 'music' | 'sound' | 'puzzle' | 'scene'
-    | 'position' | 'target' | 'choice' | 'toggle' | 'duration' | 'number' | 'line' | 'text' | 'name' | 'voice' | 'cast';
+    | 'position' | 'target' | 'choice' | 'toggle' | 'duration' | 'number' | 'line' | 'text' | 'name' | 'voice' | 'cast' | 'place' | 'fact';
 
 export interface Field {
     key: string;
@@ -38,6 +38,8 @@ export interface Names {
     actor(id: string): string;
     puzzle(id: string): string;
     scene(id: string): string;
+    place(id: string): string;
+    fact(actor: string, id: string): string;
 }
 
 export interface Command {
@@ -67,6 +69,7 @@ const seconds = (ms: number) => `${String(ms / 1000).replace('.', ',')} s`;
 const SLOTS  = { left: 'Izquierda', center: 'Centro', right: 'Derecha' } as const;
 const SIDES  = { left: 'izquierda', right: 'derecha', up: 'arriba', down: 'abajo' } as const;
 const COLORS = { black: 'negro', white: 'blanco' } as const;
+const FRAMES = { lace: 'Encaje', ornate: 'Ornamentado', torn: 'Papel rasgado', cinema: 'Bandas de cine' } as const;
 const OPERATORS = { '==': 'es igual a', '!=': 'no es', '>': 'es mayor que', '<': 'es menor que', '>=': 'es al menos', '<=': 'es como mucho' } as const;
 
 const ACTOR: Field = { key: 'actor', label: 'Personaje', kind: 'actor' };
@@ -75,6 +78,7 @@ const POSE:  Field = { key: 'pose', label: 'Pose', kind: 'pose' };
 const duration = (ms: number): Field => ({
     key: 'time', label: 'Duración', kind: 'duration', optional: true, placeholder: `Normal (${seconds(ms)})`,
 });
+const CARD_TIME: Field = { key: 'time', label: 'Se ve durante', kind: 'duration', optional: true, placeholder: 'Según el texto' };
 const NOWAIT: Field = {
     key: 'nowait', label: 'Seguir sin esperar', kind: 'toggle', optional: true,
     help: 'La historia continúa mientras ocurre, sin retirar el cuadro de texto.',
@@ -173,6 +177,17 @@ export const COMMANDS: Command[] = [
             v.flip && 'se da la vuelta', v.order && (v.order === 'front' ? 'delante' : 'detrás'), tail(v)),
     },
     {
+        id: 'card', type: 'CARD', group: 'actor', label: 'Presentar personaje',
+        help: 'Una tarjeta con su nombre y su título. Desde entonces su ficha se puede leer en la pausa.',
+        fields: [ACTOR, CARD_TIME, NOWAIT], initial: { actor: '' },
+        summary: (v, names) => join(`Presenta a ${names.actor(v.actor!)}`, tail(v)),
+    },
+    {
+        id: 'reveal', type: 'REVEAL', group: 'actor', label: 'Descubrir un dato', help: 'Lo añade a la ficha del personaje y avisa al jugador.',
+        fields: [ACTOR, { key: 'fact', label: 'Dato', kind: 'fact', help: 'Los datos se escriben en Personajes, en su ficha.' }], initial: { actor: '', fact: '' },
+        summary: (v, names) => `Descubre de ${names.actor(v.actor!)}: ${names.fact(v.actor!, v.fact!)}`,
+    },
+    {
         id: 'pawn', type: 'PAWN_LOAD', group: 'actor', label: 'Reparto', hidden: true,
         help: 'Quién participa en la escena. Quien habla o entra se añade solo.',
         fields: [{ key: 'names', label: 'Personajes', kind: 'cast' }], initial: { names: '' },
@@ -195,6 +210,17 @@ export const COMMANDS: Command[] = [
         fields: [{ key: 'motion', label: 'Movimiento', kind: 'choice', options: choice({ drift: 'Deriva lenta', sway: 'Vaivén, como en un barco', off: 'Detenerlo' }) }],
         initial: { motion: 'drift' },
         summary: (v) => (v.motion === 'off' ? 'El fondo se detiene' : `Fondo vivo: ${v.motion === 'sway' ? 'vaivén' : 'deriva lenta'}`),
+    },
+    {
+        id: 'place', type: 'CARD_PLACE', group: 'scene', label: 'Presentar lugar', help: 'Una tarjeta con el nombre del lugar y una frase.',
+        fields: [{ key: 'place', label: 'Lugar', kind: 'place', help: 'Los lugares se escriben en su propia página, «Lugares».' }, CARD_TIME, NOWAIT], initial: { place: '' },
+        summary: (v, names) => join(`Presenta el lugar: ${names.place(v.place!)}`, tail(v)),
+    },
+    {
+        id: 'frame', type: 'FRAME', group: 'scene', label: 'Marco', help: 'Rodea la escena hasta que lo quites o cambie la escena con fundido.',
+        fields: [{ key: 'style', label: 'Marco', kind: 'choice', options: choice({ ...FRAMES, off: 'Quitarlo' }) }, duration(TIMING.frame)],
+        initial: { style: 'lace' },
+        summary: (v) => join(v.style === 'off' ? 'Quita el marco' : `Marco: ${FRAMES[v.style as keyof typeof FRAMES]?.toLowerCase()}`, time(v.time)),
     },
     {
         id: 'wait', type: 'WAIT', group: 'scene', label: 'Pausa', help: 'Un silencio, sin cuadro de texto.',
@@ -338,6 +364,7 @@ export const COMMANDS: Command[] = [
         summary: (v, names) => join(`Ir a ${names.scene(v.target!)}`, v.fadeColor && `fundido a ${COLORS[v.fadeColor as keyof typeof COLORS]}`),
     },
 
+    { id: 'title', type: 'COMMENT', group: 'note', label: 'Título', help: 'Separa las partes de la escena. El jugador no lo ve.', fields: [], initial: { text: EMPTY_TITLE }, summary: () => 'Título' },
     { id: 'note', type: 'COMMENT', group: 'note', label: 'Nota', help: 'Un apunte para ti. El jugador no lo ve.', fields: [], initial: { text: '' }, summary: () => 'Nota' },
 ];
 
@@ -345,6 +372,7 @@ export const COMMANDS: Command[] = [
 export function commandFor(instruction: Statement['instruction']): Command | null {
     const { type } = instruction;
     if (type === 'AUDIO') return COMMANDS.find(({ id }) => id === (instruction.audioType === 'bgm' ? 'music' : 'sound'))!;
+    if (type === 'COMMENT') return COMMANDS.find(({ id }) => id === (titleSpan(instruction.text) ? 'title' : 'note'))!;
     // `fx shake` es la forma antigua de `camera shake`.
     if (type === 'FX_SHAKE') return COMMANDS.find(({ id }) => id === 'shake')!;
     return COMMANDS.find((command) => command.type === type) ?? null;

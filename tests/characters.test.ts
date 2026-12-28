@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { aliasFor, derive, folderProblem, imagesIn, problemsOf } from '../dev/characters/rules.ts';
+import { aliasFor, derive, dossierOf, idFrom, imagesIn, ownerOf, problemsOf, styleName, styleOf, styleProblem, stylesIn } from '../dev/characters/rules.ts';
 import type { CharacterData } from '../src/core/models/Character.ts';
 
 const valeria: CharacterData = {
@@ -21,14 +21,30 @@ describe('datos que se deducen', () => {
         expect(aliasFor('valeria-Feliz.png', 'valeria', [])).toBe('feliz');
         expect(aliasFor('feliz', 'ana', ['feliz'])).toBe('feliz_2');
     });
+    it('ID de un dato o un lugar, sin repetir', () => {
+        expect(idFrom('Su niñez', [])).toBe('su_ninez');
+        expect(idFrom('La mansión', ['la_mansion'])).toBe('la_mansion_2');
+        expect(idFrom('¿?', [])).toBe('');
+    });
+    it('la ficha vacía no se guarda', () => {
+        expect(dossierOf(' ', '', [])).toEqual({});
+        expect(dossierOf('Guía', '', [{ id: 'a', label: ' A ', text: 'b', secret: false }])).toEqual({ role: 'Guía', facts: [{ id: 'a', label: 'A', text: 'b' }] });
+    });
     it('las imágenes de una subcarpeta también sirven de pose', () => {
         expect(imagesIn('ana', ['ana/feliz', 'ana/gala/feliz', 'anabel/x'])).toEqual(['feliz', 'gala/feliz']);
         expect(aliasFor('gala/feliz', 'ana', [])).toBe('gala_feliz');
     });
-    it('carpetas nuevas: nombre válido y sin repetir', () => {
-        expect(folderProblem('ana/gala', ['ana'])).toBeNull();
-        expect(folderProblem('Ana', ['ana'])).toContain('Ya existe');
-        for (const path of ['', '/ana', 'ana/', '../x', 'mi ropa']) expect(folderProblem(path, [])).toContain('Usa letras');
+    it('los estilos son las carpetas de dentro de la suya', () => {
+        expect(stylesIn('ana', ['ana', 'ana/gala', 'anabel', 'anabel/gala', 'v'])).toEqual(['gala']);
+        expect(['feliz', 'gala/feliz'].map(styleOf)).toEqual(['', 'gala']);
+        expect(styleName('De Gálá')).toBe('de_gala');
+        expect(styleProblem('Gala', ['gala'])).toContain('Ya tiene');
+        expect(styleProblem('../', [])).toContain('Escribe');
+        expect(styleProblem('Invierno', ['gala'])).toBeNull();
+    });
+    it('una carpeta tiene un solo dueño, también sus subcarpetas', () => {
+        expect(['v', 'V/gala'].map((folder) => ownerOf(folder, [valeria])?.id)).toEqual(['valeria', 'valeria']);
+        expect(ownerOf('va', [valeria])).toBeUndefined();
     });
 });
 
@@ -37,8 +53,14 @@ describe('revisión de un personaje', () => {
         expect(fields(ana)).toEqual([]);
         expect(fields(valeria, valeria)).toEqual([]);
     });
+    it('señala los datos a medio escribir', () => {
+        expect(fields({ ...ana, facts: [{ id: 'a', label: 'A', text: 'b' }, { id: '', label: '', text: 'b' }, { id: 'c', label: 'C', text: '' }] })).toEqual(['facts.1', 'facts.2']);
+    });
     it('no deja repetir ID ni prefijo, aunque cambien las mayúsculas', () => {
         expect(fields({ ...ana, id: 'Valeria', voicePrefix: 'val_' })).toEqual(['id', 'voicePrefix']);
+    });
+    it('no deja que uno nuevo se quede con la carpeta de otro', () => {
+        expect(fields({ ...ana, id: 'v', basePath: '/assets/sprites/v/', poses: [{ alias: 'a', file: 'v_idle' }] })).toEqual(['id']);
     });
     it('no deja usar como ID un sitio del escenario', () => expect(fields({ ...ana, id: 'left' })).toEqual(['id']));
     it('no deja cambiar el prefijo si ya hay grabaciones', () => {

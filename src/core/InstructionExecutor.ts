@@ -80,6 +80,9 @@ function compare(left: unknown, op: ComparisonOp, right: unknown): boolean {
 
 // ─── InstructionExecutor ──────────────────────────────────────────────────────
 
+/** Se posan mientras la historia sigue. */
+const AMBIENT: ReadonlySet<string> = new Set<ParallelChild['type']>(['AUDIO', 'FX_VIGNETTE', 'BG_MOTION', 'FRAME']);
+
 /** Altura de la cara si el Renderer no la conoce. */
 const USUAL_FACE_HEIGHT = 0.6;
 
@@ -197,6 +200,9 @@ export class InstructionExecutor {
         FX_SHAKE:    (instruction) => this.#perform(instruction),
         FX_FLASH:    (instruction) => this.#perform(instruction),
         FX_VIGNETTE: (instruction) => this.#perform(instruction),
+        FRAME:       (instruction) => this.#perform(instruction),
+        CARD:        (instruction) => this.#perform(instruction),
+        CARD_PLACE:  (instruction) => this.#perform(instruction),
         PARALLEL:    (instruction) => this.#perform(...instruction.children),
 
         WAIT: async (instruction) => {
@@ -250,6 +256,18 @@ export class InstructionExecutor {
             return 'next';
         },
 
+        REVEAL: async (instruction) => {
+            const epoch     = this.#epoch;
+            const character = await this.#getOrLoadCharacter(instruction.actor);
+            if (!character || epoch !== this.#epoch) return 'next';
+            const fact = character.facts.find(({ id }) => id === instruction.fact);
+            if (!fact) console.warn(`[Executor] reveal: "${instruction.actor}" no tiene el dato "${instruction.fact}".`);
+            else if (this.#hooks.getState().reveal(character.id, fact.id) && !this.#hooks.getSkipMode()) {
+                this.#renderer.showNotice(`Nuevo dato de ${character.name}: ${fact.label}`);
+            }
+            return 'next';
+        },
+
         UNLOCK: async (instruction) => {
             await this.#unlockGalleryCg(instruction);
             return 'next';
@@ -286,9 +304,7 @@ export class InstructionExecutor {
      */
     async #perform(...instructions: ParallelChild[]): Promise<DispatchResult> {
         const epoch = this.#epoch;
-        // La viñeta y el fondo vivo son ambiente: la historia sigue.
-        const waits = (instruction: ParallelChild) => instruction.type !== 'FX_VIGNETTE' && instruction.type !== 'BG_MOTION'
-            && instruction.type !== 'AUDIO' && !('nowait' in instruction && instruction.nowait);
+        const waits = (instruction: ParallelChild) => !AMBIENT.has(instruction.type) && !('nowait' in instruction && instruction.nowait);
         if (instructions.some(waits)) await this.#renderer.hideTextBox(this.#ms(undefined));
         if (epoch !== this.#epoch) return 'next';
 
@@ -365,7 +381,30 @@ export class InstructionExecutor {
             case 'FX_VIGNETTE':
                 visualState.vignette = instruction.state === 'on';
                 return this.#renderer.fxVignette(visualState.vignette);
+
+            case 'FRAME':
+                visualState.frame = instruction.style === 'off' ? undefined : instruction.style;
+                return this.#renderer.setFrame(visualState.frame ?? null, this.#ms(instruction.time));
+
+            case 'CARD':
+                return this.#presentCharacter(instruction);
+
+            case 'CARD_PLACE': {
+                const epoch = this.#epoch;
+                const place = await this.#content.places?.get(instruction.place);
+                if (!place) console.warn(`[Executor] card: el lugar "${instruction.place}" no existe.`);
+                if (!place || epoch !== this.#epoch) return;
+                return this.#renderer.showCard({ kind: 'place', title: place.name, detail: place.caption ?? '' }, this.#ms(instruction.time));
+            }
         }
+    }
+
+    async #presentCharacter(instruction: InstructionOf<'CARD'>): Promise<Started> {
+        const epoch     = this.#epoch;
+        const character = await this.#getOrLoadCharacter(instruction.actor);
+        if (!character || epoch !== this.#epoch) return;
+        this.#hooks.getState().meet(character.id);
+        return this.#renderer.showCard({ kind: 'character', title: character.name, detail: character.role }, this.#ms(instruction.time));
     }
 
     async #showCharacter(instruction: InstructionOf<'SPRITE_SHOW'>): Promise<Started> {

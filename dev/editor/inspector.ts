@@ -8,9 +8,11 @@ import { SLOT_X } from '../../src/core/stagePosition.ts';
 import { icon } from '../../src/ui/icons.ts';
 import { sceneLabel } from '../../src/ui/sceneLabel.ts';
 import type { Project } from '../project.ts';
+import { styleOf } from '../characters/rules.ts';
+import { groupBackgrounds } from '../places/rules.ts';
 import { toName } from '../shared/drop.ts';
 import { escapeHtml } from '../shared/shell.js';
-import { groupIcon } from './toolbar.ts';
+import { commandIcon } from './toolbar.ts';
 
 type Option = { value: string; label: string; group?: string };
 
@@ -53,12 +55,22 @@ export function createInspector(container: HTMLElement, { onChange, onRemove, vo
         const actors = actorOptions();
         switch (field.kind) {
             case 'actor':      return actors;
-            case 'pose':       return plain(project.actors.find(({ id }) => id === values.actor)?.poses ?? []);
-            case 'background': return plain(project.backgrounds);
+            case 'pose': {
+                // Por estilos, si el personaje tiene alguno.
+                const files = new Map(project.characters.find(({ id }) => id === values.actor)?.poses.map((pose) => [pose?.alias, pose?.file ?? '']));
+                const options = plain(project.actors.find(({ id }) => id === values.actor)?.poses ?? []).map((option) => ({ ...option, group: styleOf(files.get(option.value) ?? '') }));
+                return options.some(({ group }) => group) ? options.map((option) => ({ ...option, group: option.group || 'Base' })) : plain(options.map(({ value }) => value));
+            }
+            // Por lugares, si alguno tiene fondos.
+            case 'background': return groupBackgrounds(project.places, project.backgrounds).flatMap(({ place, backgrounds }, _i, groups) =>
+                plain(backgrounds.filter(({ missing }) => !missing).map(({ name }) => name))
+                    .map((option) => ({ ...option, group: groups.some((other) => other.place && other.backgrounds.length) ? place?.name ?? 'Sin lugar' : undefined })));
             case 'music':      return plain(project.music);
             case 'sound':      return plain(project.sounds);
             case 'puzzle':     return project.puzzles.map(({ id, title }) => ({ value: id, label: `${id}: ${title}` }));
             case 'scene':      return project.scenes.map((path) => ({ value: path, label: sceneLabel(path) }));
+            case 'place':      return (project.places ?? []).map(({ id, name }) => ({ value: id, label: name }));
+            case 'fact':       return (project.actors.find(({ id }) => id === values.actor)?.facts ?? []).map(({ id, label }) => ({ value: id, label: label || id }));
             case 'position':   return [...PLACES, { value: CUSTOM, label: 'Otro sitio…' }];
             case 'target':     return [...actors, ...PLACES, { value: CUSTOM, label: 'Otro sitio…' }];
             default:           return field.options ?? [];
@@ -111,7 +123,7 @@ export function createInspector(container: HTMLElement, { onChange, onRemove, vo
         const groups = [...new Set(options.map(({ group }) => group))];
         const select = `<select ${attributes}>${empty}${groups.map((group) => {
             const items = options.filter((option) => option.group === group).map(item).join('');
-            return group ? `<optgroup label="${group}">${items}</optgroup>` : items;
+            return group ? `<optgroup label="${escapeHtml(group)}">${items}</optgroup>` : items;
         }).join('')}</select>`;
         return custom
             ? `${select}<span class="unit"><input type="range" min="0" max="100" value="${Math.round(Number(value) * 100)}" data-key="${field.key}" data-percent aria-label="${field.label}: distancia desde la izquierda"> <output>${Math.round(Number(value) * 100)} %</output></span>`
@@ -124,6 +136,14 @@ export function createInspector(container: HTMLElement, { onChange, onRemove, vo
         return `<div class="links">
             ${exists ? `<a class="btn" target="dan-puzzles" href="/dev/puzzles.html?id=${encodeURIComponent(id!)}">${icon('pen')}Editar ${escapeHtml(id)}</a>` : ''}
             <a class="btn" target="dan-puzzles" href="/dev/puzzles.html?new">${icon('plus')}Crear acertijo</a></div>`;
+    }
+
+    /** Lo que dice una tarjeta o un dato se escribe en Personajes o en Lugares. */
+    function dossierLink(command: string, { actor = '' }: Values): string {
+        const link = (page: string, query: string, label: string) => `<div class="links"><a class="btn" target="dan-${page}" href="/dev/${page}.html${query}">${icon('pen')}${label}</a></div>`;
+        if (command === 'place') return link('places', '', 'Editar los lugares');
+        if (command === 'background') return link('places', '', 'Clasificar los fondos');
+        return command === 'card' || command === 'reveal' ? link('characters', `?id=${encodeURIComponent(actor)}`, 'Editar su ficha') : '';
     }
 
     /** Quien actúa y no está a la vista: por qué, y cómo hacerlo entrar. */
@@ -164,7 +184,7 @@ export function createInspector(container: HTMLElement, { onChange, onRemove, vo
         const away = absence(statement!);
 
         container.innerHTML = `
-            <h2><span class="tag" data-group="${command.group}">${icon(groupIcon(command.group))}${command.label}</span>
+            <h2><span class="tag" data-group="${command.group}">${icon(commandIcon(command))}${command.label}</span>
                 <button type="button" class="btn btn--icon btn--danger" data-remove aria-label="Quitar" title="Quitar del guion">${icon('trash')}</button></h2>
             <div class="card">
                 <p class="muted">${escapeHtml(command.help)}</p>
@@ -175,6 +195,7 @@ export function createInspector(container: HTMLElement, { onChange, onRemove, vo
                         <div>${control(field, values)}
                         ${field.help ? `<small id="campo-${field.key}-ayuda">${escapeHtml(field.help)}</small>` : ''}</div>
                     </div>`).join('')}
+                ${dossierLink(command.id, values)}
                 ${command.id === 'puzzle' ? puzzleLinks(values.puzzleId) : ''}
             </div>`;
         showVoice();
@@ -219,6 +240,8 @@ export function createInspector(container: HTMLElement, { onChange, onRemove, vo
         if (field.key === 'actor') {
             const poses = project.actors.find(({ id }) => id === value)?.poses ?? [];
             if ('pose' in values && !poses.includes(values.pose!)) values.pose = poses[0] ?? values.pose;
+            const facts = (project.actors.find(({ id }) => id === value)?.facts ?? []).map(({ id }) => id);
+            if ('fact' in values && !facts.includes(values.fact!)) values.fact = facts[0] ?? values.fact;
         }
         onChange(current, values);
         if (field.kind === 'voice') showVoice();

@@ -6,6 +6,7 @@ import type {
     ComparisonOp,
     CondJumpInstruction,
     Ease,
+    FrameStyle,
     Instruction,
     JumpInstruction,
     MatchedInstruction,
@@ -241,6 +242,12 @@ const PARSE_RULES: ParseRule[] = [
         target: g.target, effect: g.effect, time: g.time, ...(g.nowait && { nowait: true }),
     })),
     rule('BG_MOTION', KDN_GRAMMAR.BG_MOTION, g => ({ motion: g.motion as 'drift' | 'sway' | 'off' })),
+    rule('FRAME', KDN_GRAMMAR.FRAME, g => ({ style: g.style as FrameStyle | 'off', ...(g.time && { time: g.time }) })),
+
+    // ── Presentaciones y fichas — `card place x` antes que `card x` ────────
+    rule('CARD_PLACE', KDN_GRAMMAR.CARD_PLACE, g => ({ place: g.place, ...timing(g) })),
+    rule('CARD',       KDN_GRAMMAR.CARD,       g => ({ actor: g.actor, ...timing(g) })),
+    rule('REVEAL',     KDN_GRAMMAR.REVEAL,     g => ({ actor: g.actor, fact: g.fact })),
     rule('AUDIO', KDN_GRAMMAR.AUDIO_COMMAND, g => ({
         audioType: g.audioType as 'bgm' | 'se', action: g.action, param: g.param, vol: g.vol,
     })),
@@ -281,7 +288,7 @@ const PARSE_RULES: ParseRule[] = [
 const PARALLEL_CHILDREN: ReadonlySet<string> = new Set<ParallelChild['type']>([
     'SPRITE_SHOW', 'SPRITE_HIDE', 'SPRITE_MOVE', 'BG_CHANGE', 'BG_MOTION', 'AUDIO',
     'CAMERA_ZOOM', 'CAMERA_PAN', 'CAMERA_ROLL', 'CAMERA_SHAKE', 'CAMERA_RESET',
-    'FX_SHAKE', 'FX_FLASH', 'FX_VIGNETTE',
+    'FX_SHAKE', 'FX_FLASH', 'FX_VIGNETTE', 'FRAME', 'CARD', 'CARD_PLACE',
 ]);
 
 // ─── KParser ──────────────────────────────────────────────────────────────────

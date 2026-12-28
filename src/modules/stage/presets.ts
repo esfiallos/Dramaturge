@@ -18,6 +18,14 @@ export const TIMING = Object.freeze({
     textBox:    250,
     shade:      300,
     vignette:   600,
+    frame:      900,
+    /** Tarjetas: entrada, salida, y lo que se ven según las letras que tengan. */
+    cardIn:     500,
+    cardOut:    400,
+    cardBase:   2000,
+    cardLetter: 45,
+    /** Aviso de dato descubierto. */
+    notice:     3200,
     /** Cambio de escena: cada mitad del fundido y la pausa a pantalla cubierta. */
     sceneFade:  800,
     sceneHold:  300,

@@ -26,6 +26,9 @@ Motor propio de novela visual (misterio, aventura, mundo fantástico). **Dramatu
 | Editor: dibujo / qué hace cada tecla y cambio / ficha / guardar | `dev/editor/document.ts` / `editing.ts` (puro, con tests) / `inspector.ts` / `files.ts` y `dev/server/` |
 | Quién está en escena en cada punto del guion / panel «Reparto» | `src/core/lang/stage.ts` / `dev/editor/cast.ts` |
 | Duraciones y curvas de las animaciones | `src/modules/stage/presets.ts` |
+| Marcos / tarjetas y avisos / su CSS | `src/modules/stage/frames.ts` / `cards.ts` / `src/ui/screens/game/overlays.css` |
+| Fichas: pantalla / datos | `src/ui/screens/cast/` / `public/characters.json` |
+| Lugares y sus fondos: datos / página (`/dev/places.html`) y sus reglas | `public/places.json` / `dev/places.ts`, `dev/places/rules.ts` |
 | Esferas y barrido / fondo vivo y parallax | `src/modules/stage/veils.ts` / `ambient.ts` |
 | Personajes, fondo, cámara / cuadro de texto y fundidos | `src/modules/stage/` / `src/modules/Renderer.ts`, `Typewriter.ts` |
 | Herramientas de desarrollo | `dev/` (piezas comunes en `dev/shared/`) |

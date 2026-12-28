@@ -27,6 +27,9 @@ function createStage(saveManager: object | null = null) {
         fxShake: vi.fn((..._args: unknown[]) => animate('shake')),
         fxFlash: vi.fn(() => animate('flash')),
         fxVignette: vi.fn(() => animate('vignette')),
+        setFrame: vi.fn((style: string | null, _ms?: number) => animate(`frame ${style}`)),
+        showCard: vi.fn((content: { title: string }, _ms?: number) => animate(`card ${content.title}`)),
+        showNotice: vi.fn((text: string) => { log.push(`aviso ${text}`); }),
         setBackgroundMotion: vi.fn((_motion: string | null, _instant?: boolean) => {}),
         updateSprite: vi.fn(() => animate('pose')),
         pause: vi.fn((ms: number) => animate(`wait ${ms}`).then(({ finished }) => finished)),
@@ -38,8 +41,11 @@ function createStage(saveManager: object | null = null) {
         faceHeight: vi.fn(() => 0.7), reorderSprite: vi.fn(), skipTypewriter: vi.fn(), flashTextBox: vi.fn(),
         applyNarrationMode: vi.fn(), activateInstantMode: vi.fn(), setTextSpeed: vi.fn(),
     };
-    const character = (id: string) => ({ id, name: id, basePath: '/s/', voicePrefix: '', poses: [{ alias: 'neutral', file: id }] });
-    const db = { characters: { get: async (id: string) => character(id) } };
+    const character = (id: string) => ({ id, name: id, basePath: '/s/', voicePrefix: '', poses: [{ alias: 'neutral', file: id }], role: 'Guía', facts: [{ id: 'secreto', label: 'Su secreto', text: 'Fue ella.', secret: true }] });
+    const db = {
+        characters: { get: async (id: string) => character(id) },
+        places: { get: async (id: string) => (id === 'faro' ? { id, name: 'El faro' } : undefined) },
+    };
     const audio = { playBGM: vi.fn(), playSE: vi.fn(), playVoice: vi.fn(async (_name: string) => ({ ended: Promise.resolve() })), stopVoice: vi.fn(), preloadVoice: vi.fn(), setVolume: vi.fn() };
     const engine = new Dramaturge(db as never, renderer as never, audio as never, new GameState(), saveManager as never);
     const start = async (script: string) => {
@@ -66,6 +72,52 @@ describe('Fondo vivo', () => {
 
         await engine.resumeFromState(saved);
         expect(renderer.setBackgroundMotion).toHaveBeenLastCalledWith('drift', true);
+    });
+});
+
+describe('Tarjetas, fichas y marcos', () => {
+    it('la tarjeta se espera; desde que empieza, el personaje tiene ficha', async () => {
+        const { engine, renderer, log, pending, start } = createStage();
+        await start('card valeria\ncard place faro 2s\nnarrate "Fin."');
+        expect(log).toEqual(['card valeria']);
+        expect(renderer.showCard).toHaveBeenLastCalledWith({ kind: 'character', title: 'valeria', detail: 'Guía' }, undefined);
+        expect(engine.state.met).toEqual(['valeria']);
+        pending.shift()!.end();
+        await flush();
+        expect(renderer.showCard).toHaveBeenLastCalledWith({ kind: 'place', title: 'El faro', detail: '' }, 2000);
+        pending.shift()!.end();
+        await flush();
+        expect(log.at(-1)).toBe('“Fin.”');
+    });
+
+    it('un dato se descubre una vez, avisa sin detener la historia y se guarda en la partida', async () => {
+        const { engine, log, start } = createStage();
+        await start('reveal valeria.secreto\nreveal valeria.secreto\nreveal valeria.nada\nnarrate "Uno."');
+        expect(log).toEqual(['aviso Nuevo dato de valeria: Su secreto', '“Uno.”']);
+        const saved = GameState.fromJSON(engine.state.toJSON());
+        expect(saved).toMatchObject({ met: ['valeria'], revealed: ['valeria.secreto'] });
+        engine.reset();
+        expect(engine.state).toMatchObject({ met: [], revealed: [] });
+        expect(saved.revealed).toHaveLength(1);
+    });
+
+    it('el marco no detiene la historia, y vuelve al cargar', async () => {
+        const { engine, renderer, log, start } = createStage();
+        await start('frame lace 1s\nnarrate "Uno."\nframe off\nnarrate "Dos."');
+        expect(log).toEqual(['frame lace', '“Uno.”']);
+        const saved = GameState.fromJSON(engine.state.toJSON());
+        await engine.next();
+        await flush();
+        expect(renderer.setFrame).toHaveBeenLastCalledWith(null, undefined);
+        expect(engine.state.toJSON().visualState).not.toHaveProperty('frame');
+        await engine.resumeFromState(saved);
+        expect(renderer.setFrame).toHaveBeenLastCalledWith('lace', 0);
+    });
+
+    it('un lugar que no existe no detiene la historia', async () => {
+        const { log, start } = createStage();
+        await start('card place nada\nnarrate "Sigue."');
+        expect(log).toEqual(['“Sigue.”']);
     });
 });
 

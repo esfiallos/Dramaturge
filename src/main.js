@@ -39,7 +39,7 @@ async function start() {
     await renderer.init();
     // «Jugar escena» del editor abre /?escena=cap01/scene_02.
     const scene = import.meta.env.DEV ? new URLSearchParams(location.search).get('escena') : null;
-    await app.start({ engine, saveManager, sceneManager, puzzleSystem, audio }, scene);
+    await app.start({ content, engine, saveManager, sceneManager, puzzleSystem, audio }, scene);
 }
 
 start();

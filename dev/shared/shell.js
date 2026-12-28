@@ -8,6 +8,7 @@ const PAGES = [
     { id: 'editor',     label: 'Guion',      icon: 'pen',    href: '/dev/editor.html' },
     { id: 'puzzles',    label: 'Acertijos',  icon: 'puzzle', href: '/dev/puzzles.html' },
     { id: 'characters', label: 'Personajes', icon: 'people', href: '/dev/characters.html' },
+    { id: 'places',     label: 'Lugares',    icon: 'image',  href: '/dev/places.html' },
     { id: 'debug',      label: 'Depurar',    icon: 'bug',    href: '/dev/debug.html' },
 ];
 

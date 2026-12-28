@@ -15,6 +15,8 @@ export const GROUPS: { id: Group; label: string; icon: IconName }[] = [
 ];
 export const groupIcon = (group: Group) => GROUPS.find(({ id }) => id === group)!.icon;
 
+export const commandIcon = ({ id, group }: Command): IconName => (id === 'title' ? 'title' : groupIcon(group));
+
 /** Comandos que se ofrecen, en orden. */
 export const OFFERED = COMMANDS.filter(({ hidden }) => !hidden);
 
@@ -75,8 +77,8 @@ export function mountInsertBar(container: HTMLElement, onInsert: (command: Comma
     };
     for (const group of GROUPS) {
         const commands = OFFERED.filter((command) => command.group === group.id);
-        const elements = group.id === 'text' || commands.length === 1
-            ? commands.map((command) => button(command.label, command.help, group.icon, () => onInsert(command)))
+        const elements = group.id === 'text' || group.id === 'note' || commands.length === 1
+            ? commands.map((command) => button(command.label, command.help, commandIcon(command), () => onInsert(command)))
             : [menuButton(`${icon(group.icon)}${group.label} ▾`,
                 commands.map((command) => ({ label: command.label, help: command.help, run: () => onInsert(command) })))];
         if (group.id === 'actor') elements.unshift(button('Reparto', 'Elegir quién participa en la escena.', group.icon, onCast));

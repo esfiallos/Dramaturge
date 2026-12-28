@@ -1,0 +1,59 @@
+# Capítulo de prueba: tarjetas, fichas y marcos, junto con las esferas, el barrido y el fondo vivo.
+# Después de cada parte, abre Pausa > Personajes para ver cómo cambian las fichas.
+
+pawn valeria, miki
+
+# ── Llegada: bandas de cine y presentación del lugar ──
+bg.set forest fade 2s
+bg.motion drift
+frame cinema
+card place bosque
+narrate "Dicen que este bosque solo deja pasar a quien sabe su nombre."
+
+# ── Valeria se presenta ──
+show valeria:neutral at 0.68 orbs
+valeria:neutral "Alto. Nadie cruza sin decir quién es."
+frame off
+camera zoom 1.35 at valeria 1s
+card valeria
+valeria:neutral "Ahora ya sabes quién soy yo. Te toca."
+camera reset 0.8s
+
+# ── Miki, con el marco de encaje ──
+show miki:neutral at 0.3 sweep right
+miki:feliz "¡Miki! Vengo a dibujar el mapa."
+frame lace
+card miki
+miki:feliz "Qué elegante. ¿Siempre recibes así a la gente?"
+valeria:sorpresa "Solo a quien me hace reír."
+
+# ── Se descubre un dato sin detener la historia ──
+frame ornate
+valeria:triste "Cuando todo calla, no puedo dormir. Por eso hablo con los árboles."
+reveal valeria.miedo
+miki:neutral "No lo sabía. Lo apunto."
+reveal miki.deuda
+miki:neutral "Yo también tengo algo que contarte. Otro día."
+
+# ── Papel rasgado: el tono cambia ──
+fx flash white 0.4s
+frame torn 0.6s
+bg.motion sway
+narrate "La página se rasga justo donde estaba escrita la verdad."
+parallel
+    camera shake 0.5s
+    fx vignette on
+end
+valeria:triste "La llave de la mansión no se perdió. La escondí yo."
+reveal valeria.secreto
+
+# ── Otro lugar, sin frase, y con el marco puesto ──
+hide miki orbs
+hide valeria sweep left
+fx vignette off
+bg.motion off
+frame ornate
+card place claro 3s
+narrate "Abre Pausa y entra en Personajes: las dos fichas están completas."
+frame off
+narrate "Fin de la prueba."

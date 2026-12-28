@@ -7,7 +7,9 @@ import { needsOnStage, stageBefore } from './stage.ts';
 
 /** Lo que hay en el proyecto y el guion puede nombrar. */
 export interface ProjectContent {
-    actors: { id: string; name: string; poses: string[] }[];
+    actors: { id: string; name: string; poses: string[]; facts?: { id: string; label: string }[] }[];
+    /** Lugares que se pueden presentar. */
+    places?: { id: string; name: string }[];
     puzzles: { id: string; title: string }[];
     /** Rutas sin extensión: `cap01/scene_01`. */
     scenes: string[];
@@ -68,6 +70,18 @@ export function checkContent(source: string, statements: Statement[], content: P
                     check('target', instruction.target, actorIds, 'El personaje');
                 }
                 break;
+            case 'CARD':
+                checkActor('actor', instruction.actor);
+                break;
+            case 'CARD_PLACE':
+                check('place', instruction.place, (content.places ?? []).map(({ id }) => id), 'El lugar');
+                break;
+            case 'REVEAL': {
+                checkActor('actor', instruction.actor);
+                const actor = content.actors.find(({ id }) => id === instruction.actor);
+                if (actor) check('fact', instruction.fact, (actor.facts ?? []).map(({ id }) => id), `En la ficha de ${actor.name}, el dato`);
+                break;
+            }
             case 'BG_CHANGE':
                 check('target', instruction.target, content.backgrounds, 'El fondo');
                 break;

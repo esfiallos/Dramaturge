@@ -120,12 +120,29 @@ it('guarda los personajes en characters.json y rechaza listas rotas', async () =
     for (const bad of [{}, [{ id: 'a b', poses: [] }], [{ id: 'a' }], [ana, ana]]) expect((await put(bad, version)).status).toBe(400);
 });
 
+it('guarda los lugares en places.json y rechaza listas rotas', async () => {
+    const put = (list, version) => fetch(`${base}/places`, { method: 'PUT', body: JSON.stringify({ text: JSON.stringify(list), version }) });
+    const faro = { id: 'faro', name: 'El faro' };
+    expect(await (await fetch(`${base}/places`)).json()).toEqual({ text: '[]', version: null });
+    const { version } = await (await put([faro], null)).json();
+    expect(JSON.parse(await readFile(join(folder, 'places.json'), 'utf8'))).toEqual([faro]);
+    for (const bad of [{}, [{ id: 'a b', name: 'x' }], [{ id: 'a' }], [faro, faro], [{ ...faro, backgrounds: 'forest' }], [{ ...faro, backgrounds: [1] }]]) expect((await put(bad, version)).status).toBe(400);
+});
+
+it('dice qué escenas presentan un lugar', async () => {
+    await writeFile(join(folder, 'scripts/cap01/faro.dan'), 'narrate "Llegan."\n  card place faro 2s');
+    await writeFile(join(folder, 'scripts/cap01/farola.dan'), '# card place faro\ncard place farola');
+    expect(await (await at('place-uses', 'faro')).json()).toEqual({ scenes: ['cap01/faro'] });
+    expect((await at('place-uses', '../x')).status).toBe(400);
+    await Promise.all(['faro', 'farola'].map((name) => rm(join(folder, `scripts/cap01/${name}.dan`))));
+});
+
 it('dice dónde se usa un personaje, sin contar notas ni textos', async () => {
-    await writeFile(join(folder, 'scripts/cap01/eva.dan'), '# eva sale\npawn eva\neva:seria "Hola."\nshow eva:feliz at left');
+    await writeFile(join(folder, 'scripts/cap01/eva.dan'), '# eva sale\npawn eva\neva:seria "Hola."\nshow eva:feliz at left\nreveal eva.miedo');
     await writeFile(join(folder, 'scripts/cap01/no.dan'), '# eva\nnarrate "eva:triste se fue"\npawn evaristo');
     await writeFile(join(folder, 'puzzles/H01.json'), '{"title":"x","host":{"character":"eva"}}');
     expect(await (await at('character-uses', 'eva')).json())
-        .toEqual({ scenes: [{ scene: 'cap01/eva', poses: ['seria', 'feliz'] }], puzzles: ['H01'] });
+        .toEqual({ scenes: [{ scene: 'cap01/eva', poses: ['seria', 'feliz'], facts: ['miedo'] }], puzzles: ['H01'] });
 });
 
 it('sube sprites a la carpeta del personaje sin repetir nombre en otro formato', async () => {

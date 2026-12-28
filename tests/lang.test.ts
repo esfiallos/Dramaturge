@@ -62,10 +62,10 @@ describe('formatScript', () => {
 });
 
 describe('catálogo', () => {
-    const FILL: Record<string, string> = { actor: 'valeria', pose: 'neutral', target: 'forest', param: 'track', puzzleId: 'P01', names: 'valeria' };
+    const FILL: Record<string, string> = { actor: 'valeria', pose: 'neutral', target: 'forest', param: 'track', puzzleId: 'P01', names: 'valeria', fact: 'secreto', place: 'mansion' };
     const filled = (values: Record<string, string | undefined>) =>
         Object.fromEntries(Object.entries(values).map(([key, value]) => [key, value || FILL[key] || 'Hola "tú"']));
-    const names = { actor: (id: string) => id, puzzle: (id: string) => id, scene: (id: string) => id };
+    const names = { actor: (id: string) => id, puzzle: (id: string) => id, scene: (id: string) => id, place: (id: string) => id, fact: (_: string, id: string) => id };
 
     it.each(COMMANDS.map((command) => ({ id: command.id, command })))('$id se inserta como Koedan válido', ({ command }) => {
         if (!command.closing && ['ELSE', 'ENDIF', 'END'].includes(command.type)) return;
@@ -108,6 +108,12 @@ describe('checkContent', () => {
     });
     it('acepta lo que existe', () => {
         expect(check('bg.set forest\nshow valeria:neutral at left\ncamera zoom 1.2 at 0.4\ngoto cap01/scene_01')).toEqual([]);
+    });
+    it('comprueba tarjetas, lugares y datos', () => {
+        const known = { ...content, places: [{ id: 'faro', name: 'El faro' }], actors: [{ ...content.actors[0], facts: [{ id: 'miedo', label: 'Su miedo' }] }] };
+        const problems = (source: string) => checkContent(source, parser.outline(source), known);
+        expect(problems('card valeria\ncard place faro\nreveal valeria.miedo')).toEqual([]);
+        expect(problems('card miki\ncard place fara\nreveal valeria.mied').map(({ line }) => line)).toEqual([1, 2, 3]);
     });
     it('distingue personaje y pose', () => {
         expect(check('valeria:rara "a"\nmiki:neutral "b"')).toHaveLength(2);

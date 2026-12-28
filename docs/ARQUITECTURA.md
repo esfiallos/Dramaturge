@@ -119,10 +119,10 @@ App.start()
 |---|---|
 | `DIALOGUE`, `NARRATE` | El clic del jugador |
 | `PUZZLE` | La resolución y después un clic |
-| `show`, `hide`, `move`, `bg.set`, `camera`, `fx shake`, `fx flash` | El final de su animación, salvo con `nowait` |
+| `show`, `hide`, `move`, `bg.set`, `camera`, `fx shake`, `fx flash`, `card` | El final de su animación, salvo con `nowait` |
 | `PARALLEL` | El final de todas las que contiene |
 | `WAIT` | Su duración (se omite en skip) |
-| Las demás (también `bg.motion` y `fx vignette`) | Nada |
+| Las demás (también `bg.motion`, `frame`, `reveal` y `fx vignette`) | Nada |
 
 `#isAdvancing` es true mientras se ejecutan instrucciones: un clic entonces completa
 las animaciones en marcha en vez de avanzar dos veces.
@@ -352,6 +352,8 @@ Dentro de la pantalla de juego. Las demás pantallas no compiten por z-index:
 |---|---|---|
 | 5 | PixiJS canvas | Fondo y sprites |
 | 15 | `#fx-vignette-overlay` | Viñeta de bordes |
+| 16 | `.scene-frame` | Marcos |
+| 18 | `.scene-card` | Tarjetas de presentación |
 | 20 | `#fx-flash-overlay` | Destello de color |
 | 30 | `#click-zone` | Cuadro de texto + área de avance |
 | 35 | `#scene-transition` | Fundido entre escenas |

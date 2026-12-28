@@ -4,7 +4,7 @@ import { checkContent } from '../src/core/lang/content.ts';
 import { formatScript } from '../src/core/lang/format.ts';
 import { KParser, type Diagnostic } from '../src/core/parser/Parser.ts';
 import { sceneLabel } from '../src/ui/sceneLabel.ts';
-import { createCast } from './editor/cast.ts';
+import { createCast, createCastStrip } from './editor/cast.ts';
 import { createScriptEditor, type Mode } from './editor/document.ts';
 import { createFiles } from './editor/files.ts';
 import { createInspector } from './editor/inspector.ts';
@@ -47,6 +47,7 @@ function carried(): string[] {
 
 const cast = createCast(editor, () => project!);
 const openCast = () => { if (project) cast.open(); };
+const strip = createCastStrip(byId('cast-strip'), editor, () => project, openCast);
 
 const inspector = createInspector(byId('inspector'), {
     onChange: (statement, values) => editor.setValues(statement, values),
@@ -71,6 +72,7 @@ function selectionChanged() {
 // ─── Revisión ─────────────────────────────────────────────────────────────────
 
 function review() {
+    strip.update();
     const text = editor.text();
     const statements = editor.statements();
     const selected = editor.selected();
@@ -112,7 +114,7 @@ const sceneSelect = byId<HTMLSelectElement>('project-scenes');
 
 const files = createFiles({
     getText: editor.text,
-    setText: editor.open,
+    setText(text) { strip.reset(); editor.open(text); },
     onStatus: showStatus,
     onCreated(path) {
         if (project && !project.scenes.includes(path)) project.scenes = [...project.scenes, path].sort();
