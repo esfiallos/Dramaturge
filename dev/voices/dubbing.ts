@@ -1,15 +1,16 @@
 // dev/voices/dubbing.ts — doblaje de la escena abierta: escuchar, grabar, subir y emparejar.
-// Lo usan la ficha del diálogo y el panel «Doblaje».
+// Lo usan la ficha del diálogo, el menú de su voz en el guion y el panel «Doblaje».
 
 import { valuesOf } from '../../src/core/lang/format.ts';
 import { h } from '../../src/ui/dom.ts';
 import { icon, type IconName } from '../../src/ui/icons.ts';
+import type { Statement } from '../../src/core/parser/Parser.ts';
 import type { ScriptEditor } from '../editor/document.ts';
 import { ask } from '../editor/dialog.ts';
 import { deleteVoice, uploadVoice, type Project } from '../project.ts';
 import { onChooseFiles, onDropFiles } from '../shared/drop.ts';
 import { download, toast } from '../shared/shell.js';
-import { matchFiles, nextVoice, numberLines, spareTakes, voiceLines, voiceSheet, type VoiceLine, type VoiceState } from './lines.ts';
+import { baseOf, dialogueNear, matchFiles, nextVoice, numberLines, spareTakes, voiceLines, voiceSheet, type VoiceLine, type VoiceState } from './lines.ts';
 import { recordLine } from './recorder.ts';
 
 const ACCEPT = '.mp3,.ogg,.wav,.webm,.m4a';
@@ -118,6 +119,57 @@ export function createDubbing({ editor, getProject, refresh, scene }: Options) {
             line.vo ? button('close', 'Quitar la voz de esta línea', () => { setVoice(line.index, ''); render(); }) : null);
     }
 
+    // ─── Menú de la voz, junto a su diálogo ───────────────────────────────────
+
+    const menu = h('div', { class: 'voice-menu', popover: 'auto', role: 'dialog', 'aria-label': 'Voz del diálogo' });
+    document.body.append(menu);
+    let menuLine = -1;
+    menu.addEventListener('toggle', (event) => {
+        if ((event as ToggleEvent).newState !== 'closed') return;
+        menuLine = -1;
+        if (playing && !panel.open) { player.pause(); stopped(); }
+    });
+
+    function renderMenu() {
+        const all = lines();
+        const line = all[menuLine];
+        if (!line) return;
+        const project = getProject();
+        const prefix = project.voicePrefixes[line.actor];
+        const pick = (vo: string) => { setVoice(line.index, vo); menu.hidePopover(); };
+        const free = prefix ? nextVoice(line.actor, all, project) : null;
+        const takes = spareTakes(all, scene().path, project).filter(({ actor, vo }) => actor === line.actor && vo && vo !== line.vo);
+        const name = line.file ?? (line.vo ? `${prefix ?? ''}${line.vo}` : '');
+        menu.replaceChildren(...[
+            h('p', {}, h('strong', {}, `Voz de ${line.name}`), ' ', h('span', { class: 'voice__state', 'data-state': line.state }, STATE_LABELS[line.state]),
+                name ? h('code', {}, name) : null),
+            controls(line),
+            free && line.state === 'none' ? h('button', { type: 'button', class: 'voice-menu__item', on: { click: () => pick(free) } },
+                `Reservar ${prefix}${free}`, h('small', {}, 'El siguiente nombre libre, para grabarla después.')) : null,
+            takes.length ? h('h3', {}, 'Ya grabadas, sin usar') : null,
+            takes.length ? h('div', { class: 'voice-menu__takes' }, ...takes.map(({ file, vo }) => h('div', {},
+                h('button', { type: 'button', class: 'btn btn--icon', 'aria-label': `Escuchar ${file}`, html: icon(playing === file ? 'pause' : 'play'), on: { click: () => play(file) } }),
+                h('button', { type: 'button', class: 'voice-menu__item', title: `Usar ${file} en este diálogo`, on: { click: () => pick(vo!) } }, baseOf(file))))) : null,
+            h('button', { type: 'button', class: 'voice-menu__item', on: { click: () => { menu.hidePopover(); openPanel(); } } }, 'Ver todo el doblaje…'),
+        ].filter((item) => item !== null));
+    }
+
+    /** Abre el menú debajo de la voz, o encima si no cabe. */
+    function openMenu(line: VoiceLine) {
+        const box = editor.voiceBox(line.statement);
+        menuLine = line.index;
+        renderMenu();
+        menu.showPopover();
+        if (!box) return;
+        const { offsetWidth, offsetHeight } = menu;
+        const below = box.bottom + 6;
+        menu.style.left = `${Math.max(8, Math.min(box.right - offsetWidth, innerWidth - offsetWidth - 8))}px`;
+        menu.style.top = `${below + offsetHeight > innerHeight - 8 ? Math.max(8, box.top - offsetHeight - 6) : below}px`;
+        menu.querySelector('button')?.focus();
+    }
+
+    const lineAt = (from: number) => lines().find(({ statement }) => statement.from === from);
+
     // ─── Panel ────────────────────────────────────────────────────────────────
 
     const summary = h('p', { role: 'status' });
@@ -144,10 +196,13 @@ export function createDubbing({ editor, getProject, refresh, scene }: Options) {
     who.addEventListener('change', render);
     what.addEventListener('change', render);
 
+    function openPanel() { panel.showModal(); render(); }
+
     const visible = () => lines().filter((line) => (!who.value || line.actor === who.value)
         && (!what.value || (what.value === 'ready') === (line.state === 'ready')));
 
     function render() {
+        renderMenu();
         if (!panel.open) return;
         const all = lines();
         const actors = new Map(all.map(({ actor, name }) => [actor, name]));
@@ -247,9 +302,24 @@ export function createDubbing({ editor, getProject, refresh, scene }: Options) {
 
     return {
         controls,
-        lineAt: (from: number) => lines().find(({ statement }) => statement.from === from),
+        lineAt,
+        /** Lo que se hace con la voz desde el propio guion. */
+        onVoice(action: 'menu' | 'play' | 'file', statement: Statement, file?: File) {
+            const line = lineAt(statement.from);
+            if (!line) return;
+            if (action === 'file') void upload(line, file!);
+            else if (action === 'play' && line.file) play(line.file);
+            else openMenu(line);
+        },
+        /** Botón «Voz»: la del diálogo del cursor. */
+        addVoice() {
+            const statement = dialogueNear(editor.statements(), editor.cursor());
+            const line = statement && lineAt(statement.from);
+            if (line) openMenu(line);
+            else toast('Pon el cursor en un diálogo, o después de él.', true);
+        },
         /** Avisa cuando empieza o para una escucha. */
         onPlaying(listener: () => void) { onPlaying = () => { listener(); render(); }; },
-        open() { panel.showModal(); render(); },
+        open: openPanel,
     };
 }

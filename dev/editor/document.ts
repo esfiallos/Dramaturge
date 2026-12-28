@@ -31,16 +31,20 @@ interface Options {
     onSelect: () => void;
     /** Quienes pueden seguir en pantalla desde la escena anterior. */
     carried: () => string[];
+    /** Voz de un diálogo: abrir su menú, escucharla o ponerle un audio soltado encima. */
+    onVoice: (action: 'menu' | 'play' | 'file', statement: Statement, file?: File) => void;
+    /** «Voz» desde el menú «/». */
+    onAddVoice: () => void;
 }
 
 /** Cambio ya preparado por `editing.ts`: no se vuelve a adaptar. */
 const prepared = Annotation.define<boolean>();
-/** Nombres para mostrar, si la voz de una línea está grabada y quién venía de la escena anterior. */
-type Labels = Names & { recorded: (actor: string, vo: string) => boolean; carried: () => string[] };
+/** Nombres para mostrar, el archivo de voz de una línea y quién venía de la escena anterior. */
+type Labels = Names & { voice: (actor: string, vo?: string) => { name: string; recorded: boolean }; carried: () => string[] };
 const setNames    = StateEffect.define<Labels>();
 const setProblems = StateEffect.define<Diagnostic[]>();
 
-const rawNames: Labels = { recorded: () => false, carried: () => [], actor: (id) => id, puzzle: (id) => id, scene: (id) => id };
+const rawNames: Labels = { voice: (_actor, vo = '') => ({ name: vo, recorded: false }), carried: () => [], actor: (id) => id, puzzle: (id) => id, scene: (id) => id };
 
 const statementsField = StateField.define<Statement[]>({
     create: (state) => editing.outline(state.doc.toString()),
@@ -81,6 +85,34 @@ class ChipWidget extends WidgetType {
         return chip;
     }
     override ignoreEvent() { return false; }
+}
+
+const voiceAction = StateEffect.define<{ action: 'menu' | 'play'; at: number }>();
+
+/** La voz, pegada a la cabecera de su diálogo. */
+class VoiceWidget extends WidgetType {
+    constructor(readonly name: string, readonly recorded: boolean) { super(); }
+    override eq(other: VoiceWidget) { return other.name === this.name && other.recorded === this.recorded; }
+    toDOM(view: EditorView) {
+        const { name, recorded } = this;
+        const chip = document.createElement('span');
+        chip.className = 'voice-chip';
+        chip.dataset.state = recorded ? 'ready' : name ? 'pending' : 'none';
+        const button = (action: 'menu' | 'play', content: string, title: string) => {
+            const element = Object.assign(document.createElement('button'), { type: 'button', innerHTML: content, title });
+            element.setAttribute('aria-label', title);
+            element.addEventListener('mousedown', (event) => event.preventDefault()); // el cursor se queda en el texto
+            element.addEventListener('click', () => view.dispatch({ effects: voiceAction.of({ action, at: view.posAtDOM(chip) }) }));
+            chip.append(element);
+            return element;
+        };
+        if (recorded) button('play', icon('play'), `Escuchar ${name}`);
+        button('menu', name && recorded ? '' : icon(name ? 'mic' : 'plus'),
+            name ? `Voz ${name}${recorded ? '' : ', falta grabar'}: cambiarla` : 'Poner voz a este diálogo')
+            .append(name ? `${name}${recorded ? '' : ' · falta grabar'}` : 'Voz');
+        return chip;
+    }
+    override ignoreEvent() { return true; }
 }
 
 class PlaceholderWidget extends WidgetType {
@@ -126,9 +158,12 @@ function draw(state: EditorState): Drawing {
                     'data-speaker': names.actor(instruction.actor),
                     // Sin estar en escena la pose no se ve.
                     'data-pose': stage[index].has(instruction.actor) ? instruction.pose : 'fuera de escena',
-                    'data-voice': !instruction.vo ? '' : `  ·  ${names.recorded(instruction.actor, instruction.vo) ? '♪' : 'falta grabar'} ${instruction.vo}`,
                 } : {});
             for (let i = statement.line + 1; i <= statement.endLine; i++) line(i, depth, `${kind} cm-continued`);
+            if (speech) {
+                const { name, recorded } = names.voice(instruction.actor, instruction.vo);
+                marks.push(Decoration.widget({ widget: new VoiceWidget(name, recorded), side: -1 }).range(start));
+            }
             hide(start, fields.text.from);
             hide(fields.text.to, to);
             if (fields.text.from === fields.text.to) {
@@ -334,7 +369,7 @@ export function findCommands(query: string): Command[] {
         .filter(({ rank }) => rank < 3).sort((a, b) => a.rank - b.rank).map(({ command }) => command);
 }
 
-function slashMenu(insert: (command: Command) => void) {
+function slashMenu(insert: (command: Command) => void, addVoice: (view: EditorView) => void) {
     return (completion: CompletionContext): CompletionResult | null => {
         const match = completion.matchBefore(/^\s*\/[\p{L} ]*/u);
         if (!match) return null;
@@ -342,7 +377,10 @@ function slashMenu(insert: (command: Command) => void) {
         return {
             from: match.to - query.length,
             filter: false,
-            options: findCommands(query).map((command) => ({ label: command.label, detail: command.help, apply: () => insert(command) })),
+            options: [
+                ...(query && 'voz'.startsWith(plain(query)) ? [{ label: 'Voz', detail: 'Se pega al diálogo de arriba.', apply: addVoice }] : []),
+                ...findCommands(query).map((command) => ({ label: command.label, detail: command.help, apply: () => insert(command) })),
+            ],
         };
     };
 }
@@ -351,7 +389,7 @@ function slashMenu(insert: (command: Command) => void) {
 
 export type ScriptEditor = ReturnType<typeof createScriptEditor>;
 
-export function createScriptEditor({ parent, text, mode, onChange, onSelect, carried }: Options) {
+export function createScriptEditor({ parent, text, mode, onChange, onSelect, carried, onVoice, onAddVoice }: Options) {
     const modeSlot = new Compartment();
     let content: Pick<Project, 'actors' | 'puzzles' | 'scenes' | 'backgrounds' | 'music' | 'sounds'> =
         { actors: [], puzzles: [], scenes: [], backgrounds: [], music: [], sounds: [] };
@@ -362,16 +400,45 @@ export function createScriptEditor({ parent, text, mode, onChange, onSelect, car
         view.focus();
     };
 
+    /** Quita lo escrito tras «/» antes de abrir el menú de la voz. */
+    const addVoice = () => {
+        const [source, list] = context(view.state);
+        const typed = editing.statementAt(source, list, view.state.selection.main.head);
+        if (typed) applyEdit(view, editing.remove(source, list, typed), 'delete');
+        onAddVoice();
+    };
+    const dialogueAt = (pos: number) => {
+        const line = view.state.doc.lineAt(pos).number - 1;
+        return statements().find((statement) => statement.instruction.type === 'DIALOGUE' && statement.line <= line && line <= statement.endLine);
+    };
+
     const base: Extension = [
+        // Un audio soltado sobre un diálogo es su voz. Sin esto se pegaría como texto.
+        EditorView.domEventHandlers({
+            drop(event, target) {
+                const file = event.dataTransfer?.files[0];
+                if (!file) return false;
+                event.preventDefault();
+                const pos = target.posAtCoords({ x: event.clientX, y: event.clientY });
+                const statement = pos === null ? undefined : dialogueAt(pos);
+                if (statement) onVoice('file', statement, file);
+                return true;
+            },
+        }),
         statementsField, namesField, problemsField,
         history(), drawSelection(),
-        autocompletion({ override: [slashMenu(insert)], icons: false, maxRenderedOptions: 60 }),
+        autocompletion({ override: [slashMenu(insert, addVoice)], icons: false, maxRenderedOptions: 60 }),
         keymap.of([...defaultKeymap, ...historyKeymap]),
         EditorState.tabSize.of(4),
         EditorView.contentAttributes.of({ 'aria-label': 'Guion', spellcheck: 'true', lang: 'es' }),
         EditorView.updateListener.of((update) => {
             if (update.docChanged) onChange();
             if (update.docChanged || update.selectionSet) onSelect();
+            for (const { effects } of update.transactions) for (const effect of effects) {
+                const statement = effect.is(voiceAction) && dialogueAt(effect.value.at);
+                // Fuera de esta actualización: abrir el menú puede cambiar el guion.
+                if (statement) queueMicrotask(() => onVoice((effect.value as { action: 'menu' | 'play' }).action, statement));
+            }
         }),
     ];
     const createState = (doc: string) =>
@@ -387,6 +454,14 @@ export function createScriptEditor({ parent, text, mode, onChange, onSelect, car
         text: () => view.state.doc.toString(),
         /** La instrucción donde está el cursor. */
         selected: () => editing.statementAt(...context(view.state), view.state.selection.main.head) ?? null,
+        cursor: () => view.state.selection.main.head,
+        /** Dónde está en pantalla la voz de un diálogo, o su texto en modo Código. */
+        voiceBox(statement: Statement): DOMRect | null {
+            view.dispatch({ effects: EditorView.scrollIntoView(statement.from) });
+            const line = view.domAtPos(statement.from).node;
+            const element = (line instanceof Element ? line : line.parentElement)?.closest('.cm-line');
+            return (element?.querySelector('.voice-chip') ?? element)?.getBoundingClientRect() ?? null;
+        },
         cursorLine: () => view.state.doc.lineAt(view.state.selection.main.head).number - 1,
 
         /** Otro guion: el historial de deshacer empieza de cero. */
@@ -461,7 +536,10 @@ export function createScriptEditor({ parent, text, mode, onChange, onSelect, car
                 actor:  (id) => label(next.actors, id, 'name'),
                 puzzle: (id) => label(next.puzzles, id, 'title'),
                 scene:  sceneLabel,
-                recorded: (actor, vo) => Boolean(takeFor(actor, vo, next)),
+                voice: (actor, vo) => {
+                    const file = takeFor(actor, vo, next);
+                    return { name: vo ? file?.replace(/\.\w+$/, '') ?? `${next.voicePrefixes[actor] ?? ''}${vo}` : '', recorded: Boolean(file) };
+                },
                 carried,
             };
             view.dispatch({ effects: setNames.of(names) });

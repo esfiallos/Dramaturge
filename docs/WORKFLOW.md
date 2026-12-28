@@ -61,8 +61,9 @@ Usar webp siempre. El renderer también prueba png si webp falla.
 
 Cada grabación es de un diálogo: `valeria:neutral "Texto." [001]` suena con `public/assets/audio/voice/VAL_001.mp3` (también WebM, OGG, M4A o WAV). El prefijo `VAL_` es del personaje; el número lo pone el editor y no se repite entre escenas.
 
-En el editor hay dos sitios para trabajar con ellas:
+En el editor hay tres sitios para trabajar con ellas:
 
+- **El guion:** cada diálogo lleva su voz a la derecha: verde si está grabada (con ▶ para oírla), naranja si falta y «+ Voz» si no tiene. Al pulsarla se elige el siguiente nombre libre, una grabación sin usar, grabar o subir. También con el botón **Voz**, con `/voz` debajo del diálogo o soltando un audio encima.
 - **La ficha de un diálogo:** escuchar, grabar con el micrófono, subir un archivo o quitar la voz.
 - **El botón Doblaje:** todas las líneas de la escena con su estado (*Grabada*, *Falta grabar*, *Sin voz*), con filtros por personaje y por lo que falta.
 
@@ -82,6 +83,7 @@ Están en `public/characters.json`, que viaja con el proyecto. Se editan en `/de
 
 1. **Nuevo personaje** y escribir el nombre. El ID, la carpeta y el prefijo de voces se rellenan solos, sin chocar con los que ya hay.
 2. Arrastrar las imágenes al formulario. Se copian a `public/assets/sprites/<carpeta>/` y cada una pasa a ser una pose con el nombre del archivo, que se puede cambiar. También se pueden dejar a mano en la carpeta: aparecen como *Imágenes sin usar*.
+   El botón **+** junto a la carpeta crea otra, también subcarpetas (`valeria/uniforme`). Si el personaje usa la carpeta principal (`valeria`), las imágenes de sus subcarpetas también se ofrecen como poses: `uniforme_feliz`.
 3. Guardar. El personaje queda disponible en el editor y en el juego.
 
 El panel no deja guardar datos que romperían el juego (ID o prefijo repetido, poses sin imagen…) y avisa antes de quitar una pose o un personaje que alguna escena usa. El prefijo queda fijo cuando ya hay grabaciones.

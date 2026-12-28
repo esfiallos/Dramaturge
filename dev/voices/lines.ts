@@ -36,6 +36,11 @@ export function takeFor(actor: string, vo: string | undefined, { voicePrefixes, 
     return voices.find((file) => baseOf(file) === base);
 }
 
+/** El diálogo donde está el cursor o, si no hay, el último antes de él: ahí se pega una voz nueva. */
+export function dialogueNear(statements: Statement[], pos: number): Statement | null {
+    return statements.filter(({ instruction, from }) => instruction.type === 'DIALOGUE' && from <= pos).at(-1) ?? null;
+}
+
 /** Los diálogos de la escena, en orden. */
 export function voiceLines(statements: Statement[], project: Known): VoiceLine[] {
     const lines: VoiceLine[] = [];

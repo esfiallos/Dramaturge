@@ -36,6 +36,8 @@ const editor = createScriptEditor({
     },
     onSelect: selectionChanged,
     carried,
+    onVoice: (...args) => { if (project) dubbing.onVoice(...args); },
+    onAddVoice: () => { if (project) dubbing.addVoice(); },
 });
 
 /** Si a esta escena se llega sin fundido, cualquiera puede seguir en pantalla. */
@@ -59,7 +61,7 @@ const inspector = createInspector(byId('inspector'), {
             dubbing.controls(line)) : null;
     },
 });
-mountInsertBar(byId('insert-bar'), editor.insert, openCast);
+mountInsertBar(byId('insert-bar'), editor.insert, openCast, () => { if (project) dubbing.addVoice(); });
 
 function selectionChanged() {
     byId('status-pos').textContent = `Línea ${editor.cursorLine() + 1}`;

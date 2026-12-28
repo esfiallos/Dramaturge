@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { outline } from '../dev/editor/editing.ts';
-import { matchFiles, nextVoice, numberLines, spareTakes, voiceLines, voiceSheet } from '../dev/voices/lines.ts';
+import { dialogueNear, matchFiles, nextVoice, numberLines, spareTakes, voiceLines, voiceSheet } from '../dev/voices/lines.ts';
 
 const project = {
     actors: [{ id: 'val', name: 'Valeria', poses: ['n'] }, { id: 'vale', name: 'Valentín', poses: ['n'] }],
@@ -20,6 +20,14 @@ describe('voces de la escena', () => {
     it('el número siguiente no choca con otras escenas ni con lo grabado', () => {
         expect(nextVoice('val', lines(), project)).toBe('003'); // 001 aquí, 002 en otra escena, 004 grabado
         expect(nextVoice('vale', lines(), project)).toBe('002');
+    });
+    it('una voz nueva se pega al diálogo del cursor, o al último antes de él', () => {
+        const statements = outline(script);
+        const near = (text: string) => dialogueNear(statements, script.indexOf(text))?.from;
+        expect(near('Uno')).toBe(0);
+        expect(near('Nada')).toBe(0);
+        expect(near('líneas."')).toBe(script.lastIndexOf('val:n'));
+        expect(dialogueNear(outline('wait 1s\nval:n "a"'), 2)).toBeNull();
     });
     it('numera lo que falta sin tocar los textos', () => {
         const { text, count } = numberLines(script, outline(script), project)!;

@@ -64,7 +64,7 @@ export function menuButton(content: string, items: MenuItem[], className = ''): 
     return wrapper;
 }
 
-export function mountInsertBar(container: HTMLElement, onInsert: (command: Command) => void, onCast: () => void): void {
+export function mountInsertBar(container: HTMLElement, onInsert: (command: Command) => void, onCast: () => void, onVoice: () => void): void {
     const button = (label: string, help: string, name: IconName, run: () => void): HTMLElement => {
         const element = document.createElement('button');
         element.type = 'button';
@@ -80,6 +80,7 @@ export function mountInsertBar(container: HTMLElement, onInsert: (command: Comma
             : [menuButton(`${icon(group.icon)}${group.label} ▾`,
                 commands.map((command) => ({ label: command.label, help: command.help, run: () => onInsert(command) })))];
         if (group.id === 'actor') elements.unshift(button('Reparto', 'Elegir quién participa en la escena.', group.icon, onCast));
+        if (group.id === 'text') elements.push(button('Voz', 'Poner voz al diálogo del cursor, o al último antes de él.', 'mic', onVoice));
         elements.forEach((element) => { element.dataset.group = group.id; });
         container.append(...elements);
     }
