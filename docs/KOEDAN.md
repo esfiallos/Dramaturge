@@ -91,6 +91,8 @@ valeria:triste  "Vine sola. Supongo que así tenía que ser." [001]
 
 La pose es obligatoria. Si el actor está en pantalla, el sprite cambia a esa pose automáticamente.
 
+Con dos o más personajes en escena, quien habla destaca solo: crece un poco y los demás se atenúan. Si habla alguien que no está a la vista, no destaca nadie. No hay que escribir nada.
+
 El ID de voz entre corchetes es opcional. Si se incluye, el motor busca el archivo `{voicePrefix}{id}` en `/assets/audio/voice/` — por ejemplo `[001]` con Valeria busca `VAL_001` en MP3, WebM, OGG, M4A o WAV.
 
 La voz va con su bloque: el texto empieza cuando empieza la voz y, al pasar a la línea siguiente, se corta. En modo automático se espera a que termine; al saltar texto leído no suena. El número es de cada personaje y no se repite entre escenas: el botón **Doblaje** del editor lo pone solo.

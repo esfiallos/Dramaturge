@@ -35,7 +35,7 @@ function createStage(saveManager: object | null = null) {
         setBackgroundMotion: vi.fn((_motion: string | null, _instant?: boolean) => {}),
         updateSprite: vi.fn(() => animate('pose')),
         pause: vi.fn((ms: number) => animate(`wait ${ms}`).then(({ finished }) => finished)),
-        typewriter: vi.fn(async (_name: string | null, text: string, done: () => void) => { log.push(`“${text}”`); done(); }),
+        typewriter: vi.fn(async (_name: string | null, text: string, done: () => void, _actor?: string | null) => { log.push(`“${text}”`); done(); }),
         hideTextBox: vi.fn(async () => {}),
         coverScreen: vi.fn(async () => {}),
         finishAnimations: vi.fn(() => pending.splice(0).forEach(({ end }) => end())),
@@ -136,6 +136,15 @@ describe('Tarjetas, fichas y marcos', () => {
         expect(log).toEqual(['splat ink', 'splat blood', '“Uno.”']);
         expect(renderer.fxSplat.mock.calls).toEqual([['ink', undefined, undefined], ['blood', 0.8, 2000]]);
         expect(renderer.hideTextBox).not.toHaveBeenCalled();
+    });
+
+    it('el diálogo dice quién habla, y la narración que nadie', async () => {
+        const { engine, renderer, start } = createStage();
+        await start('miki:neutral "Uno."\nnarrate "Dos."');
+        expect(renderer.typewriter.mock.lastCall![3]).toBe('miki');
+        await engine.next();
+        await flush();
+        expect(renderer.typewriter.mock.lastCall![3]).toBeNull();
     });
 
     it('un lugar que no existe no detiene la historia', async () => {

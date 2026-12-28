@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { ambientView, farCamera, MOTIONS } from '../src/modules/stage/ambient.ts';
 import { cameraView, CAMERA_HOME } from '../src/modules/stage/camera.ts';
 import { Director } from '../src/modules/stage/Director.ts';
-import { offstageLook, paperFacing } from '../src/modules/stage/effects.ts';
+import { focusOf, offstageLook, paperFacing } from '../src/modules/stage/effects.ts';
 import { heartbeat, moodLook, sparkAt } from '../src/modules/stage/moods.ts';
 import { pageFold } from '../src/modules/stage/paper.ts';
 import { blotAt, splatLayout } from '../src/modules/stage/splats.ts';
@@ -209,6 +209,21 @@ describe('Entradas y posiciones', () => {
     it('positionToX entiende sitios y fracciones', () => {
         expect(['left', 'center', 'right', '0.35', '7', 'nada'].map((p) => positionToX(p)))
             .toEqual([0.2, 0.5, 0.8, 0.35, 1, 0.5]);
+    });
+});
+
+describe('Quién habla', () => {
+    const both = new Set(['valeria', 'miki']);
+
+    it('destaca a quien habla y atenúa a los demás', () => {
+        expect(focusOf('valeria', 'valeria', both)).toBe(1);
+        expect(focusOf('miki', 'valeria', both)).toBe(-1);
+    });
+
+    it('no destaca a nadie si está solo, si habla alguien ausente o en la narración', () => {
+        expect(focusOf('valeria', 'valeria', new Set(['valeria']))).toBe(0);
+        expect(focusOf('valeria', 'detective', both)).toBe(0);
+        expect(focusOf('valeria', null, both)).toBe(0);
     });
 });
 

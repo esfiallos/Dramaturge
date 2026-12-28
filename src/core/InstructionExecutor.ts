@@ -534,7 +534,7 @@ export class InstructionExecutor {
             if (epoch !== this.#epoch) return 'wait';
             this.#hooks.onVoice(ended);
         }
-        return this.#typeLine('dialogue', character ? character.name : instruction.actor, instruction.text);
+        return this.#typeLine('dialogue', character ? character.name : instruction.actor, instruction.text, instruction.actor);
     }
 
     /** Descarga la voz del próximo diálogo mientras se lee el actual. */
@@ -545,7 +545,7 @@ export class InstructionExecutor {
     }
 
     /** Escribe una línea y queda a la espera del jugador. */
-    async #typeLine(mode: 'dialogue' | 'narrate', speaker: string | null, text: string): Promise<DispatchResult> {
+    async #typeLine(mode: 'dialogue' | 'narrate', speaker: string | null, text: string, actor: string | null = null): Promise<DispatchResult> {
         this.#hooks.getState().visualState.mode = mode;
         this.#backlog.push({ speaker, text });
         if (this.#backlog.length > BACKLOG_MAX_ENTRIES) this.#backlog.shift();
@@ -554,7 +554,7 @@ export class InstructionExecutor {
         await this.#renderer.typewriter(speaker, text, () => {
             this.#hooks.setBlocked(false);
             this.#hooks.onTextComplete(text);
-        });
+        }, actor);
         return 'wait';
     }
 

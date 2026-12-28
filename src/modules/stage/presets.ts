@@ -57,5 +57,9 @@ export const SADNESS_DRAG = 1.4;
 /** Brillo de los personajes mientras habla la narración (1 = normal). */
 export const NARRATION_SHADE = 0.6;
 
+/** Con dos o más personajes en escena: brillo de quien escucha y tamaño de quien habla. */
+export const LISTENER_SHADE = 0.62;
+export const SPEAKER_SIZE = 1.03;
+
 /** Tras un tirón, una animación avanza como mucho esto en un fotograma. */
 export const MAX_FRAME_MS = 100;

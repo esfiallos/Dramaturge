@@ -249,7 +249,7 @@ dentro de la escena: un clic no podría completarlas ni salir de ella detenerlas
 (El resto de pantallas sí usa CSS.)
 
 - **Una animación por objeto y canal** (`tweens.ts`): empezar otra continúa desde donde iba la anterior.
-- **Ritmo** en `stage/presets.ts`: duraciones por defecto, curvas y brillo en narración.
+- **Ritmo** en `stage/presets.ts`: duraciones por defecto, curvas, brillo en narración y cuánto destaca quien habla.
 - **Entradas y salidas** en `stage/effects.ts`. Un efecto nuevo es un caso ahí.
 - **Cámara** en `stage/camera.ts`: el encuadre se corrige para no enseñar nunca los bordes.
 - **Posiciones en fracciones de pantalla**; `Stage` las pasa a píxeles al pintar.

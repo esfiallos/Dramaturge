@@ -12,10 +12,10 @@ import { Container, Rectangle, Sprite, type Application, type Texture } from 'pi
 import { ambientView, farCamera, MOTION_FADE, MOTIONS, type Motion } from './ambient.ts';
 import { CAMERA_HOME, cameraView, type CameraState } from './camera.ts';
 import type { Director } from './Director.ts';
-import { nearestSide, offstageLook, ONSTAGE, paperFacing, paperLight, type OffstageLook, type Side } from './effects.ts';
+import { focusOf, nearestSide, offstageLook, ONSTAGE, paperFacing, paperLight, type OffstageLook, type Side } from './effects.ts';
 import { headroom } from './headroom.ts';
 import { pageTurn } from './paper.ts';
-import { TIMING, type Ease } from './presets.ts';
+import { LISTENER_SHADE, SPEAKER_SIZE, TIMING, type Ease } from './presets.ts';
 import { SplitFilter } from './splitFilter.ts';
 import { orbs, sweep, type Veil } from './veils.ts';
 
@@ -73,6 +73,8 @@ interface Actor extends OffstageLook {
     scale: number;
     /** 1 normal, -1 en espejo; pasa por 0 al girar. */
     flip: number;
+    /** 1 habla, -1 escucha, 0 ni una cosa ni otra. */
+    focus: number;
 }
 
 /** Gris como color de tinte: 1 = sin cambio, 0 = negro. */
@@ -94,6 +96,7 @@ export class Stage {
     readonly #camera: CameraState = { ...CAMERA_HOME };
     readonly #shake      = { x: 0, y: 0 };
     readonly #layer      = { shade: 1 };
+    #speaker: string | null = null;
     readonly #split      = new SplitFilter();
     #unrest: Readonly<Unrest> = CALM;
     /** Cuánto se alargan las duraciones normales. */
@@ -219,12 +222,14 @@ export class Stage {
         const { effect = 'fade', side } = entrance;
         const ms = entrance.ms ?? this.#usualTime(effect, TIMING.enter);
         const actor: Actor = {
-            view, body, pose, path, x: placement.x, scale: placement.scale, flip: placement.flip ? -1 : 1, ...ONSTAGE,
+            view, body, pose, path, x: placement.x, scale: placement.scale, flip: placement.flip ? -1 : 1, focus: 0, ...ONSTAGE,
         };
         body.addChild(pose);
         view.addChild(body);
         this.#actorLayer.addChild(view);
         this.#actors.set(id, actor);
+        actor.focus = focusOf(id, this.#speaker, new Set(this.#actors.keys()));
+        this.#refocus(TIMING.shade);
 
         const from = offstageLook(effect, side, actor.x, this.#widthOf(actor), ACTOR_HEIGHT * actor.scale);
         if (from) Object.assign(actor, from);
@@ -240,6 +245,7 @@ export class Stage {
         if (!actor) return;
         // Deja de estar en escena ya: puede volver a entrar mientras termina de irse.
         this.#actors.delete(id);
+        this.#refocus(TIMING.shade);
 
         const goal = offstageLook(effect, side, actor.x, this.#widthOf(actor), ACTOR_HEIGHT * actor.scale);
         if (!await this.#playVeil(actor, effect, side, ms, false) && goal) {
@@ -322,6 +328,20 @@ export class Stage {
             () => { this.#actorLayer.tint = gray(this.#layer.shade); });
     }
 
+    /** Destaca a quien habla y atenúa a los demás; null los deja a todos igual. */
+    focus(speaker: string | null, ms: number): void {
+        this.#speaker = speaker;
+        this.#refocus(ms);
+    }
+
+    #refocus(ms: number): void {
+        const present = new Set(this.#actors.keys());
+        for (const [id, actor] of this.#actors) {
+            const focus = focusOf(id, this.#speaker, present);
+            void this.#director.to(actor, 'shade', { focus }, actor.focus === focus ? 0 : ms, 'ease-in-out', () => this.#applyActor(actor));
+        }
+    }
+
     /** Altura de la cara desde el suelo, a tamaño 1, como fracción de la pantalla. */
     faceHeight(id: string): number | null {
         const actor = this.#actors.get(id);
@@ -345,12 +365,12 @@ export class Stage {
     #applyActor(actor: Actor): void {
         if (actor.view.destroyed) return;
         const { width, height } = this.#app.screen;
-        const size = height * ACTOR_HEIGHT * actor.scale * actor.fx;
+        const size = height * ACTOR_HEIGHT * actor.scale * actor.fx * (1 + (SPEAKER_SIZE - 1) * Math.max(actor.focus, 0));
         actor.view.position.set((actor.x + actor.dx) * width, (1 + actor.dy) * height);
         const facing = paperFacing(actor.flip, actor.turn);
         actor.view.scale.set(size * facing, size);
         actor.view.alpha = actor.alpha;
-        actor.view.tint  = gray(actor.shade * paperLight(facing));
+        actor.view.tint  = gray(actor.shade * paperLight(facing) * (1 - (1 - LISTENER_SHADE) * Math.max(-actor.focus, 0)));
     }
 
     // ── Cámara ─────────────────────────────────────────────────────────────
@@ -414,6 +434,7 @@ export class Stage {
         this.#applyAmbient();
         for (const child of [...this.#background.children, ...this.#actorLayer.children]) this.#discard(child);
         this.#actors.clear();
+        this.#speaker = null;
         Object.assign(this.#camera, CAMERA_HOME);
         Object.assign(this.#shake, { x: 0, y: 0 });
         this.#layer.shade = 1;

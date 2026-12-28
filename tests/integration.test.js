@@ -799,7 +799,7 @@ describe('DRM-133 — texto de acierto o fallo del puzzle', () => {
             'puzzle P01 pass:"Correcto, eran siete." fail:"No era eso."',
         ].join('\n'));
 
-        expect(renderer.typewriter).toHaveBeenLastCalledWith(null, 'Correcto, eran siete.', expect.any(Function));
+        expect(renderer.typewriter).toHaveBeenLastCalledWith(null, 'Correcto, eran siete.', expect.any(Function), null);
         expect(engine.backlog.at(-1)).toEqual({ speaker: null, text: 'Correcto, eran siete.' });
         expect(engine.state.visualState.mode).toBe('narrate');
     });
@@ -812,7 +812,7 @@ describe('DRM-133 — texto de acierto o fallo del puzzle', () => {
             'puzzle P01 pass:"Bien." fail:"Mal."',
         ].join('\n'));
 
-        expect(renderer.typewriter).toHaveBeenLastCalledWith(null, 'Bien.', expect.any(Function));
+        expect(renderer.typewriter).toHaveBeenLastCalledWith(null, 'Bien.', expect.any(Function), null);
         expect(engine.backlog.map(entry => entry.text)).toEqual(['La sala estaba en silencio.', 'Bien.']);
     });
 });

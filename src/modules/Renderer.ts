@@ -355,9 +355,10 @@ export class Renderer {
      * Muestra una línea. Se resuelve cuando empieza a escribirse; `onDone` avisa
      * al terminar. El cuadro solo se funde si estaba oculto o cambia de forma.
      *
-     * @param name nombre del personaje; null en la narración
+     * @param name  nombre del personaje; null en la narración
+     * @param actor su ID, para destacarlo entre los que están en escena
      */
-    async typewriter(name: string | null, text: string, onDone: () => void): Promise<void> {
+    async typewriter(name: string | null, text: string, onDone: () => void, actor: string | null = null): Promise<void> {
         const epoch     = this.#epoch;
         const instant   = this.#instantText;
         const narration = !name;
@@ -373,6 +374,7 @@ export class Renderer {
         this.#typewriter.clear();
         this.#nameEl.textContent = name ?? '';
         this.applyNarrationMode(narration, instant ? 0 : TIMING.shade);
+        this.#stage.focus(actor, instant ? 0 : TIMING.shade);
         await this.#fade(this.#textBox, 1, ms, 'ease-in-out');
         if (epoch !== this.#epoch) return;
 
@@ -394,6 +396,7 @@ export class Renderer {
     async hideTextBox(ms: number = TIMING.textBox): Promise<void> {
         if (this.#textBox.opacity === 0) return;
         const epoch = this.#epoch;
+        this.#stage.focus(null, ms);
         await Promise.all([
             this.#fade(this.#textBox, 0, ms, 'ease-in-out'),
             this.#stage.shadeActors(1, ms),

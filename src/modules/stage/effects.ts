@@ -61,6 +61,15 @@ export function paperLight(facing: number): number {
     return 0.6 + 0.4 * Math.abs(facing);
 }
 
+/**
+ * Quién destaca: 1 habla, -1 escucha, 0 como siempre.
+ * Con uno solo, o si habla alguien que no está en escena, no destaca nadie.
+ */
+export function focusOf(id: string, speaker: string | null, present: ReadonlySet<string>): number {
+    if (speaker === null || present.size < 2 || !present.has(speaker)) return 0;
+    return id === speaker ? 1 : -1;
+}
+
 function slideOffset(side: Side, x: number, width: number, height: number): { dx?: number; dy?: number } {
     switch (side) {
         case 'left':  return { dx: -(x + width / 2 + MARGIN) };
