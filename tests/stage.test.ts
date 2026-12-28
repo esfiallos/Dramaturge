@@ -1,6 +1,6 @@
 // tests/stage.test.ts — director de animaciones, cámara y entradas.
 
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { ambientView, farCamera, MOTIONS } from '../src/modules/stage/ambient.ts';
 import { cameraView, CAMERA_HOME } from '../src/modules/stage/camera.ts';
 import { Director } from '../src/modules/stage/Director.ts';
@@ -10,6 +10,9 @@ import { pageFold } from '../src/modules/stage/paper.ts';
 import { blotAt, splatLayout } from '../src/modules/stage/splats.ts';
 import { dissolveEdge, orbAt } from '../src/modules/stage/veils.ts';
 import { positionToX } from '../src/core/stagePosition.ts';
+
+// Aquí solo se prueban cálculos. Pixi no arranca sin navegador (en Node 20 falta hasta `navigator`).
+vi.mock('pixi.js', () => ({}));
 
 function setup() {
     let time = 0;

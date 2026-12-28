@@ -14,6 +14,7 @@ import { CAMERA_HOME, cameraView, type CameraState } from './camera.ts';
 import type { Director } from './Director.ts';
 import { focusOf, nearestSide, offstageLook, ONSTAGE, paperFacing, paperLight, type OffstageLook, type Side } from './effects.ts';
 import { headroom } from './headroom.ts';
+import { CALM, type Unrest } from './moods.ts';
 import { pageTurn } from './paper.ts';
 import { LISTENER_SHADE, SPEAKER_SIZE, TIMING, type Ease } from './presets.ts';
 import { SplitFilter } from './splitFilter.ts';
@@ -42,19 +43,6 @@ export interface Entrance {
     side?: Side;
     ms?: number;
 }
-
-/** Lo que una emoción le hace a la imagen. */
-export interface Unrest {
-    /** Temblor y desdoblamiento, en fracciones del alto de la pantalla. */
-    x: number;
-    y: number;
-    split: number;
-    zoom: number;
-    /** Velocidad del fondo vivo: 1, la normal. */
-    pace: number;
-}
-
-export const CALM: Readonly<Unrest> = Object.freeze({ x: 0, y: 0, split: 0, zoom: 1, pace: 1 });
 
 /** Lo que se veía, sujeto delante de la escena nueva hasta pasar la página. */
 export interface HeldPage {
