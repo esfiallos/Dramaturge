@@ -127,6 +127,7 @@ Node.js 20.19+ o 22.12+ (requisito de Vite 7). Sin otras dependencias de sistema
 | `characters.html` / `characters.ts` | `/dev/characters.html` | Personajes: subir imágenes, elegir poses, revisión de errores y guardado en el proyecto |
 | `places.html` / `places.ts` | `/dev/places.html` | Lugares: nombre, frase de su tarjeta y fondos de cada uno |
 | `gallery.html` / `gallery.ts` | `/dev/gallery.html` | Galería: ilustraciones que se desbloquean, su pista y dónde se consiguen |
+| `branches.html` / `branches.ts` | `/dev/branches.html` | Ramas: mapa de escenas, qué cambia cada elección y avisos. Sale de los guiones |
 | `story.html` / `story.ts` | `/dev/story.html` | Tapiz de la historia: momentos, cuándo se tejen y vista previa |
 | `title.html` / `title.ts` | `/dev/title.html` | Pantalla de título: portadas, su condición, su aspecto y vista previa |
 | `canvas.html` / `canvas.js` | `/dev/canvas.html` | Vista previa de una escena; la usa el editor y se puede abrir aparte |
@@ -311,6 +312,7 @@ Ver [`docs/ARQUITECTURA.md`](docs/ARQUITECTURA.md) para el schema completo y reg
 | `/dev/characters.html` | Personajes: subir imágenes, elegir poses, revisión de errores y guardado en el proyecto |
 | `/dev/places.html` | Lugares y los fondos de cada uno |
 | `/dev/gallery.html` | Galería: ilustraciones que se desbloquean |
+| `/dev/branches.html` | Ramas: mapa de la historia, decisiones y avisos |
 | `/dev/story.html` | Historia: tapiz con los momentos importantes |
 | `/dev/title.html` | Pantalla de título: portadas que cambian con la historia |
 | `/dev/canvas.html` | Vista previa de una escena; la usa el editor y se puede abrir aparte |

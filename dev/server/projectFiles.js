@@ -260,6 +260,12 @@ export function createHandler(publicDir) {
             })),
         }),
 
+        /** Todos los guiones y acertijos, para el mapa de ramas. */
+        'GET /scripts': async () => ({
+            scenes:  await sceneTexts(),
+            puzzles: await Promise.all((await list(puzzles, ['.json'])).map(async (id) => ({ id, text: await read(join(puzzles, `${id}.json`)) ?? '' }))),
+        }),
+
         'GET /scene': async (path) => open(await sceneFile(path), `${path}.dan`),
         'PUT /scene': async (path, request) => save(await sceneFile(path), request),
 

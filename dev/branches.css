@@ -1,0 +1,60 @@
+.branches { flex: 1; min-height: 0; overflow-y: auto; display: grid; grid-template-columns: minmax(0, 1fr) 25rem; gap: 1.2rem; align-items: start; padding: .3rem 1.25rem 2rem; }
+.branches__main { display: grid; gap: 1.2rem; min-width: 0; }
+
+/* ── Mapa ── */
+.map { position: relative; overflow: auto; max-height: 70vh; }
+.map__inner { position: relative; width: max-content; min-width: 100%; padding: 1.4rem 1.6rem; display: grid; gap: 1.6rem; }
+.map__lane h3 { margin-bottom: .8rem; font: 700 1.05rem var(--font-ui); color: var(--ink-soft); }
+.map__lane + .map__lane { padding-top: 1.2rem; border-top: 1.5px dashed var(--line); }
+.map__columns { display: flex; gap: 6rem; align-items: flex-start; }
+.map__column { display: grid; gap: 1.4rem; width: 16rem; flex: none; }
+.map__arrows { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; fill: none; stroke: var(--ink-soft); stroke-width: 2; }
+.map__arrows .is-active { stroke: var(--teal); stroke-width: 3.5; }
+.map__arrows .is-broken { stroke: var(--danger); stroke-dasharray: 6 5; }
+.map__arrows marker path { fill: context-stroke; stroke: none; }
+
+.node { position: relative; z-index: 1; display: block; width: 100%; padding: 0; text-align: left; font: inherit; color: inherit; background: var(--paper-light); border: 2px solid var(--line); border-radius: .8rem; cursor: pointer; }
+.node:hover { border-color: var(--teal); }
+.node[aria-current] { border-color: var(--teal); background: var(--teal-wash); }
+.node.is-start { border-top: .4rem solid var(--amber); }
+.node.is-missing { color: var(--danger); background: var(--danger-wash); border: 2px dashed var(--danger); cursor: default; }
+.node__head { display: block; padding: .6rem .8rem; }
+.node__head strong, .node__head small { display: block; overflow-wrap: anywhere; }
+.node__head small { color: var(--ink-soft); }
+.node__tally { display: flex; flex-wrap: wrap; gap: .3rem; margin-top: .35rem; }
+.tag { display: inline-flex; align-items: center; gap: .3rem; padding: .05rem .5rem; font-size: .88rem; background: var(--paper-deep); border-radius: 1rem; }
+.tag--warning { color: var(--danger); background: var(--danger-wash); }
+.node__exit { display: block; padding: .3rem .8rem; font-size: .92rem; border-top: 1.5px solid var(--line); overflow-wrap: anywhere; }
+.node__exit:last-child { border-radius: 0 0 .7rem .7rem; }
+
+/* ── Avisos y datos ── */
+#warnings a { display: block; padding: .55rem 1rem; color: inherit; text-decoration: none; border-top: 1.5px solid var(--line); }
+#warnings a:first-child { border-top: 0; }
+#warnings a:hover { background: var(--teal-wash); }
+#warnings small { display: block; color: var(--ink-soft); }
+#facts { overflow-x: auto; }
+#facts table { width: 100%; border-collapse: collapse; }
+#facts th, #facts td { padding: .5rem 1rem; text-align: left; vertical-align: top; border-top: 1.5px solid var(--line); }
+#facts tr:first-child th { border-top: 0; }
+#facts thead th { font-weight: 500; color: var(--ink-soft); }
+#facts tbody th { overflow-wrap: anywhere; }
+#facts small { display: block; font-weight: 400; color: var(--ink-soft); }
+.refs { display: grid; gap: .15rem; padding: 0; list-style: none; }
+.refs a, .path a { color: var(--teal-ink); }
+
+/* ── Escena elegida ── */
+#detail { position: sticky; top: 0; max-height: calc(100vh - 9rem); overflow-y: auto; }
+.detail__head { padding: 1rem; display: grid; gap: .6rem; justify-items: start; }
+.detail__head h2 { font: 700 1.5rem/1.15 var(--font-display); }
+.detail__problems { padding: .7rem 1rem .7rem 1.9rem; color: var(--danger); background: var(--danger-wash); border-radius: .6rem; }
+.decision { padding: .9rem 1rem; border-top: 1.5px solid var(--line); }
+.decision h3 { display: flex; align-items: center; gap: .5rem; font: 700 1.05rem var(--font-ui); }
+.decision h3 span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.decision h3 a { font-weight: 500; font-size: .92rem; color: var(--teal-ink); }
+.decision > p { margin-top: .3rem; font-size: .95rem; }
+.path { margin-top: .6rem; padding: .55rem .8rem; background: var(--paper-light); border-left: .25rem solid var(--teal); border-radius: 0 .6rem .6rem 0; }
+.path strong { display: block; overflow-wrap: anywhere; }
+.path ul { margin-top: .25rem; padding-left: 1.1rem; font-size: .95rem; }
+.path p { font-size: .95rem; }
+
+@media (max-width: 1000px) { .branches { grid-template-columns: 1fr; } #detail { position: static; max-height: none; } }

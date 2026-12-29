@@ -352,6 +352,21 @@ une las dos cosas para la pantalla.
 
 ---
 
+## Ramas — mapa de la historia
+
+`/dev/branches.html` no guarda nada: `buildMap()` (`dev/branches/map.ts`) lee todos los
+guiones y saca las escenas, sus salidas (`goto`, con lo que hace falta para llegar a cada
+uno), las decisiones y los datos que se recuerdan (marcas, objetos y puntaje), con dónde
+cambian y dónde se miran, también en portadas, tapiz y acertijos.
+
+Avisa de escenas a las que no se llega, saltos a escenas que no existen, datos que nadie
+usa y condiciones que nunca se cumplen. No simula partidas: una condición solo es
+imposible si ningún guion puede darle ese valor.
+
+`/dev/editor.html?escena=cap01/scene_01&linea=12` abre el guion en esa línea.
+
+---
+
 ## Historia — el tapiz
 
 `public/story.json` es la lista de momentos, en orden. Se editan en `/dev/story.html`.

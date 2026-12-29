@@ -20,8 +20,8 @@ body { display: flex; flex-direction: column; height: 100vh; font: 400 16px/1.45
 .shell__play { margin-left: auto; padding: .4rem 1rem; font-weight: 700; color: var(--ink) !important; background: var(--amber); border-radius: 2rem; }
 .shell__play:hover { background: var(--amber-light); }
 /* Sin sitio para todas las páginas: se aprietan y solo la actual conserva el nombre. */
-@media (max-width: 1340px) { .shell { gap: .75rem; } .shell nav a { padding: 0 .65rem; } .shell__brand small { display: none; } }
-@media (max-width: 1140px) { .shell nav a:not([aria-current]) { gap: 0; font-size: 0; } .shell nav a .icon { width: 1.35rem; height: 1.35rem; font-size: 1rem; } }
+@media (max-width: 1560px) { .shell { gap: .75rem; } .shell nav a { padding: 0 .65rem; } .shell__brand small { display: none; } }
+@media (max-width: 1280px) { .shell nav a:not([aria-current]) { gap: 0; font-size: 0; } .shell nav a .icon { width: 1.35rem; height: 1.35rem; font-size: 1rem; } }
 
 .btn, .field input, .field select, .toolbar input, .toolbar select { font: 500 1rem var(--font-ui); border-radius: .6rem; }
 .btn { text-decoration: none; display: inline-flex; align-items: center; justify-content: center; gap: .5rem; min-height: 38px; padding: .35rem .9rem; color: var(--ink); background: var(--paper-light); border: 1.5px solid var(--line); cursor: pointer; white-space: nowrap; }

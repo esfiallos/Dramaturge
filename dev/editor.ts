@@ -260,5 +260,16 @@ showStatus();
 await refreshProject().catch((error) => toast(`No se pudo leer el proyecto: ${error.message}`, true));
 await files.refresh();
 showStatus();
+await followLink();
+
+/** Desde «Ramas» se llega con `?escena=cap01/scene_01&linea=12`. */
+async function followLink() {
+    const query = new URLSearchParams(location.search);
+    const scene = query.get('escena');
+    if (!scene) return;
+    history.replaceState(null, '', location.pathname); // recargar no debe volver a saltar
+    if (files.path() !== scene) await files.open(scene);
+    if (files.path() === scene) editor.goTo(Number(query.get('linea')) || 1);
+}
 // Al volver de Personajes, o tras añadir recursos, las listas se ponen al día.
 addEventListener('focus', () => refreshProject().catch(() => {}));

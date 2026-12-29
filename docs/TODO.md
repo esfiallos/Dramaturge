@@ -117,6 +117,7 @@ gestiona en [`BACKLOG.md`](BACKLOG.md).
 
 - [x] Tapiz de momentos en el título y en la pausa, que se teje al vivirlos
 - [x] Página «Historia» del taller, con vista previa
+- [x] Página «Ramas»: mapa de escenas, qué cambia cada elección y avisos
 - [ ] Volver a jugar una escena desde el tapiz
 
 ## Editor de escritura

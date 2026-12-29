@@ -6,6 +6,7 @@ import { icon } from '../../src/ui/icons.ts';
 
 const PAGES = [
     { id: 'editor',     label: 'Guion',      icon: 'pen',    href: '/dev/editor.html' },
+    { id: 'branches',   label: 'Ramas',      icon: 'branch', href: '/dev/branches.html' },
     { id: 'puzzles',    label: 'Acertijos',  icon: 'puzzle', href: '/dev/puzzles.html' },
     { id: 'characters', label: 'Personajes', icon: 'people', href: '/dev/characters.html' },
     { id: 'places',     label: 'Lugares',    icon: 'image',  href: '/dev/places.html' },

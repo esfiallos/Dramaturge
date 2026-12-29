@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="icon" type="image/svg+xml" href="/assets/icons/favicon.svg">
+    <title>Ramas · Dramaturge</title>
+    <!-- Estilos aquí y no en el JS: así la página nunca se ve a medio vestir. -->
+    <link rel="stylesheet" href="/src/ui/styles/tokens.css">
+    <link rel="stylesheet" href="/dev/shared/dev.css">
+    <link rel="stylesheet" href="/dev/branches.css">
+    <script type="module" src="./shared/shell.js" blocking="render"></script>
+</head>
+<body data-page="branches">
+    <div class="toolbar">
+        <strong id="branch-count"></strong>
+        <span class="muted">Sale de los guiones guardados. Para cambiar algo, ábrelo en el guion.</span>
+    </div>
+    <main class="branches">
+        <div class="branches__main">
+            <section class="panel" aria-label="Mapa de escenas"><div class="map" id="map"></div></section>
+            <section class="panel"><h2>Avisos</h2><div id="warnings"></div></section>
+            <section class="panel"><h2>Lo que la historia recuerda</h2><div id="facts"></div></section>
+        </div>
+        <section id="detail" class="panel" aria-label="Escena elegida" aria-live="polite"></section>
+    </main>
+    <script type="module" src="./branches.ts"></script>
+</body>
+</html>

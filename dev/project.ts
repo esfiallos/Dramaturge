@@ -66,6 +66,9 @@ export async function loadProject(): Promise<Project> {
     };
 }
 
+/** Texto de todos los guiones y acertijos. */
+export const loadScripts = () => request<{ scenes: { scene: string; text: string }[]; puzzles: { id: string; text: string }[] }>('/scripts');
+
 export interface ProjectFile { text: string; version: string }
 
 const at = (kind: string, path: string) => `/${kind}?path=${encodeURIComponent(path)}`;
