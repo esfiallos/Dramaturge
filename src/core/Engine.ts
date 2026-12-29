@@ -13,7 +13,8 @@
 //   InstructionExecutor gestiona personajes, sprites, backlog y diálogos.
 //   La comunicación entre ambos es exclusivamente a través de EngineHooks.
 
-import { marksOf, relocate } from './anchor.ts';
+import { marksOf, readingIds, relocate } from './anchor.ts';
+import { ReadProgress } from './ReadProgress.ts';
 import { GameState, type AudioSettings, type SaveSlotId, type VisualState } from './State.ts';
 import { InstructionExecutor } from './InstructionExecutor.ts';
 import type { GameContent } from './content.ts';
@@ -81,8 +82,8 @@ export class Dramaturge {
     puzzleResolver: PuzzleResolver | null = null;
     choiceResolver: ChoiceResolver | null = null;
     sceneLoader: SceneLoader | null = null;
-    /** Avisa de cada línea leída, para recordar el progreso de lectura por escena. */
-    onLineRead: ((file: string, readCount: number) => void) | null = null;
+    /** Avisa de cada línea leída. */
+    onLineRead: (() => void) | null = null;
     /** Avisa al agotar el guion sin un goto pendiente: fin de la historia disponible. */
     onScriptEnd: (() => void) | null = null;
 
@@ -101,13 +102,11 @@ export class Dramaturge {
     autoMode = false;
     skipMode = false;
 
-    /**
-     * Cantidad de instrucciones leídas desde el inicio de la escena actual.
-     * La instrucción con índice `i` está leída si `i < highWaterMark`;
-     * 0 significa "nada leído en esta escena". Se reinicia en cada `loadScript()`.
-     * El modo skip solo avanza hasta este punto — nunca más allá.
-     */
-    highWaterMark = 0;
+    /** Lo leído en cualquier partida: el modo skip no pasa de ahí. */
+    readLines = new ReadProgress(null);
+
+    /** Con qué se recuerda cada instrucción de la escena. */
+    #ids: string[] = [];
 
     // ── Guards y timers ────────────────────────────────────────────────────
 
@@ -203,9 +202,10 @@ export class Dramaturge {
         this.currentIndex  = 0;
         this.#resumeIndex  = 0;
         this.#lineIndex    = -1;
-        // El progreso leído es por escena: un índice de otra escena no aplica aquí.
-        // Al reanudar un save, resumeFromState() lo restaura después de esta llamada.
-        this.highWaterMark = 0;
+        this.#ids          = readingIds(this.#marks);
+        this.readLines.convert(this.state.currentFile, this.#ids);
+        // Una escena nueva se ve desde el principio, con su entrada.
+        if (this.skipMode && !this.readLines.hasScene(this.state.currentFile)) this.#cancelSkipMode();
         console.log('[Engine] Script cargado. Instrucciones:', this.instructions.length);
     }
 
@@ -293,9 +293,12 @@ export class Dramaturge {
         this.currentIndex  = place.index;
         this.#resumeIndex  = place.index;
         this.#isResuming   = true;
-        // Cuenta lo leído: la última leída, y una más.
-        const read         = savedState.highWaterMark ?? 0;
-        this.highWaterMark = read && relocate(savedState.script, this.#marks, read - 1).index + 1;
+        // Partidas antiguas: llevaban dentro hasta dónde se había leído.
+        if (savedState.highWaterMark) {
+            const read = relocate(savedState.script, this.#marks, savedState.highWaterMark - 1).index + 1;
+            this.readLines.add(savedState.currentFile, this.#ids.slice(0, read));
+            savedState.highWaterMark = 0;
+        }
 
         this.#restoreAudioVolumes(savedState.audioSettings);
         await this.#restoreVisualState(savedState.visualState);
@@ -314,10 +317,10 @@ export class Dramaturge {
         this.state.reset();
         this.instructions  = [];
         this.#marks        = '';
+        this.#ids          = [];
         this.currentIndex  = 0;
         this.#resumeIndex  = 0;
         this.#isResuming   = false;
-        this.highWaterMark = 0;
         this.isBlocked     = false;
         this.#isAdvancing  = false;
         this.autoMode      = false;
@@ -347,7 +350,7 @@ export class Dramaturge {
     }
 
     /**
-     * Inicia el modo skip si hay progreso previo, o lo cancela si ya estaba activo.
+     * Inicia el modo skip si lo que viene ya se leyó, o lo cancela si ya estaba activo.
      * @param onStop - llamado cuando el skip para
      * @returns true si el skip arrancó
      */
@@ -358,7 +361,7 @@ export class Dramaturge {
             return false;
         }
 
-        if (this.highWaterMark === 0) {
+        if (!this.canSkip) {
             onStop?.();
             return false;
         }
@@ -370,6 +373,45 @@ export class Dramaturge {
 
         if (!this.isBlocked) void this.next();
         return true;
+    }
+
+    /** ¿Lo siguiente que se va a leer ya se leyó, en esta partida o en otra? */
+    get canSkip(): boolean {
+        return this.#leadsToRead(this.currentIndex);
+    }
+
+    /**
+     * Mira hacia delante hasta la próxima frase de cada rama, sin decidir por cuál seguirá la
+     * historia: si alguna está leída, se avanza. Si luego toca la otra, el skip se para en ella.
+     */
+    #leadsToRead(from: number): boolean {
+        const pending = [from];
+        const visited = new Set<number>();
+        while (pending.length) {
+            const index = pending.pop()!;
+            const instruction = this.instructions[index];
+            if (!instruction || visited.has(index)) continue;
+            visited.add(index);
+            switch (instruction.type) {
+                case 'DIALOGUE':
+                case 'NARRATE':
+                    if (this.#isRead(index)) return true;
+                    break;
+                case 'GOTO':
+                    if (this.readLines.hasScene(`${instruction.target}.dan`)) return true;
+                    break;
+                case 'ENDING':    return true; // la escena la deciden sus reglas; si es nueva, se para al llegar
+                case 'JUMP':      pending.push(instruction.targetIndex); break;
+                case 'COND_JUMP': pending.push(instruction.targetIndex, index + 1); break;
+                case 'CHOICE':    pending.push(instruction.targetIndex, ...instruction.options.map(({ targetIndex }) => targetIndex)); break;
+                default:          pending.push(index + 1);
+            }
+        }
+        return false;
+    }
+
+    #isRead(index: number): boolean {
+        return this.readLines.has(this.state.currentFile, this.#ids[index]);
     }
 
     /**
@@ -442,7 +484,7 @@ export class Dramaturge {
                 if (instruction.type === 'CHOICE' && this.#lineIndex === this.currentIndex - 1) this.#resumeIndex = Math.max(this.#lineIndex, 0);
                 if (instruction.type === 'DIALOGUE' || instruction.type === 'NARRATE') this.#lineIndex = this.currentIndex;
                 this.currentIndex++;
-                this.#activateInstantModeIfSkipping(instruction);
+                this.#skipOrStop(instruction);
 
                 const result = await this.#executor.dispatch(instruction);
                 if (run !== this.#run || result === 'wait') return;
@@ -459,18 +501,11 @@ export class Dramaturge {
         }
     }
 
-    /**
-     * Si el skip está activo y la instrucción es texto ya visto,
-     * activa el modo instantáneo en el renderer para esta línea.
-     */
-    #activateInstantModeIfSkipping(instruction: Instruction): void {
-        const isTextInstruction = instruction.type === 'DIALOGUE'
-                               || instruction.type === 'NARRATE';
-        const isAlreadySeen     = (this.currentIndex - 1) < this.highWaterMark;
-
-        if (this.skipMode && isTextInstruction && isAlreadySeen) {
-            this.renderer.activateInstantMode();
-        }
+    /** Con el skip activo, una frase leída sale de golpe y una nueva lo detiene. */
+    #skipOrStop({ type }: Instruction): void {
+        if (!this.skipMode || (type !== 'DIALOGUE' && type !== 'NARRATE')) return;
+        if (this.#isRead(this.currentIndex - 1)) this.renderer.activateInstantMode();
+        else this.#cancelSkipMode();
     }
 
     // ─────────────────────────────────────────────────────────────────────────
@@ -505,17 +540,13 @@ export class Dramaturge {
 
     /**
      * Llamado por InstructionExecutor cuando el jugador termina de leer
-     * una línea de texto. Actualiza highWaterMark, programa autosave
+     * una línea de texto. La recuerda como leída, programa autosave
      * y gestiona el avance automático si hay modo activo.
      */
     #onTextLineComplete(text: string): void {
-        // currentIndex ya apunta a la instrucción siguiente: equivale a la
-        // cantidad de instrucciones leídas hasta la línea recién completada.
-        const readCount = this.currentIndex;
-        if (readCount > this.highWaterMark) {
-            this.highWaterMark = readCount;
-        }
-        this.onLineRead?.(this.state.currentFile, this.highWaterMark);
+        // currentIndex ya apunta a la instrucción siguiente.
+        this.readLines.add(this.state.currentFile, this.#ids.slice(this.currentIndex - 1, this.currentIndex));
+        this.onLineRead?.();
         this.#syncStateSnapshot();
         this.#scheduleAutosave();
         this.#scheduleNextAdvanceIfReadingMode(text);
@@ -550,7 +581,6 @@ export class Dramaturge {
 
     #syncStateSnapshot(): void {
         this.state.currentIndex  = this.#resumeIndex;
-        this.state.highWaterMark = this.highWaterMark;
         this.state.script        = this.#marks;
         this.state.playTime     += Math.floor(this.sessionElapsedMs / 1000);
         this.#sessionStartTimestamp = Date.now();
@@ -586,8 +616,7 @@ export class Dramaturge {
             });
 
         } else if (this.skipMode) {
-            const stillHasSeenContent = this.currentIndex < this.highWaterMark;
-            if (stillHasSeenContent) {
+            if (this.canSkip) {
                 clearTimeout(this.#readingModeTimer ?? undefined);
                 this.#readingModeTimer = setTimeout(() => {
                     if (this.skipMode) void this.next();

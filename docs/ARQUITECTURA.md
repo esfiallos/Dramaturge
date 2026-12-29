@@ -333,8 +333,16 @@ demás quedan `inert`. Las pantallas no se conocen entre sí; reciben callbacks 
 `puzzle` y `verdict` se insertan justo encima de `game` (`ScreenManager.insert`),
 nunca encima de la pausa: si el jugador la tiene abierta, sigue delante.
 
-`ReadProgress` guarda en `localStorage` hasta dónde se leyó cada escena, para que
-Saltar funcione en partidas nuevas. Es provisional hasta DRM-091.
+### Lo leído y «Saltar»
+
+`ReadProgress` recuerda cada frase leída en cualquier partida, una entrada de `localStorage` por escena.
+La identidad de una frase (`readingIds`, en `src/core/anchor.ts`) es quién la dice y qué dice, más qué vez es si se repite:
+
+- Mover líneas, cambiar la pose o la voz no olvida nada. Corregir el texto la vuelve nueva.
+- «Saltar» se detiene en la primera frase nueva, también al entrar en una rama o una escena que no se vio.
+- `Engine.canSkip` mira hacia delante por todas las ramas; si ninguna lleva a algo leído, el jugador ve un aviso.
+
+Lo guardado antes de DRM-091 (hasta qué instrucción se llegó) se convierte al abrir cada escena.
 
 ### Portada que cambia con la historia
 
@@ -401,7 +409,6 @@ no ocurre en esa partida.
 
 Las partidas sin huellas (`saveVersion` ausente) siguen por su índice. Al renombrar una escena,
 el taller apunta el nombre antiguo en `public/moved.json`, y ninguna otra puede quedárselo.
-«Saltar lo leído» entre partidas sigue siendo por índice, aproximado, hasta DRM-091.
 
 `public/sw.js` pide primero a la red la página, los guiones y los JSON; sin conexión usa lo guardado.
 Lo demás lo sirve de la caché, por su huella: el build escribe `dist/files.json`

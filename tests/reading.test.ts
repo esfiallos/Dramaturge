@@ -57,7 +57,7 @@ describe('Releer', () => {
         const { engine } = await play('narrate "Uno."\nset flag.a = 1\nvaleria:neutral "Dos."\nset flag.a = 2\nnarrate "Tres."\nnarrate "Cuatro."');
         await engine.next();
         await engine.next();
-        const before = JSON.stringify([engine.currentIndex, engine.state.flags, engine.highWaterMark]);
+        const before = JSON.stringify([engine.currentIndex, engine.state.flags]);
 
         expect(engine.lookBack()).toBe(true);
         expect(screen).toBe('« Dos.');
@@ -65,7 +65,7 @@ describe('Releer', () => {
         expect(screen).toBe('« Uno.');
         expect(engine.lookBack()).toBe(false);
         expect(screen).toBe('« Uno.');
-        expect(JSON.stringify([engine.currentIndex, engine.state.flags, engine.highWaterMark])).toBe(before);
+        expect(JSON.stringify([engine.currentIndex, engine.state.flags])).toBe(before);
 
         await engine.next();
         expect([screen, engine.isLookingBack]).toEqual(['« Dos.', true]);

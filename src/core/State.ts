@@ -158,11 +158,7 @@ export class GameState {
     /** Índice de la próxima instrucción a ejecutar. */
     currentIndex: number;
 
-    /**
-     * Cantidad de instrucciones leídas en la escena actual.
-     * La instrucción `i` cuenta como leída si `i < highWaterMark`.
-     * El modo skip solo avanza hasta este punto — nunca más allá.
-     */
+    /** Solo en partidas antiguas: cuántas instrucciones se habían leído. Ahora lo recuerda `ReadProgress`. */
     highWaterMark: number;
 
     /** Huellas de la escena en la que valen esos dos índices. Null en partidas antiguas. */

@@ -84,9 +84,9 @@ describe('escenas que cambiaron de nombre', () => {
         expect(currentFile(moved, 'cap02/scene_01.dan')).toBe('cap02/scene_01.dan');
         expect(currentFile(moved, 'constructor.dan')).toBe('constructor.dan');
 
-        const read = new ReadProgress();
-        read.set('cap01/scene_01.dan', 7);
+        const read = new ReadProgress(null);
+        read.add('cap01/scene_01.dan', ['a']);
         read.follow(moved);
-        expect([read.get('cap01/bosque.dan'), read.get('cap01/scene_01.dan')]).toEqual([7, 0]);
+        expect([read.has('cap01/bosque.dan', 'a'), read.hasScene('cap01/scene_01.dan')]).toEqual([true, false]);
     });
 });

@@ -170,7 +170,7 @@ describe('choice en el juego', () => {
     it('el salto de texto se detiene', async () => {
         const game = play(SCRIPT);
         await game.start();
-        game.engine.highWaterMark = 99;
+        vi.spyOn(game.engine.readLines, 'has').mockReturnValue(true);
         const stopped = vi.fn();
         game.engine.triggerSkipMode(stopped);
         await new Promise((resolve) => setTimeout(resolve, 80));

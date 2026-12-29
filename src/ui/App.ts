@@ -13,7 +13,7 @@ import { FlagHistory } from '../core/FlagHistory.ts';
 import { galleryItems, type CgData } from '../core/gallery.ts';
 import { Character } from '../core/models/Character.ts';
 import { currentFile, type MovedScenes } from '../core/moved.ts';
-import { ReadProgress } from '../core/ReadProgress.ts';
+import { openReadProgress } from '../core/ReadProgress.ts';
 import type { SaveManager } from '../core/SaveManager.ts';
 import type { SceneManager } from '../core/SceneManager.js';
 import type { AudioSettings, GameState, SaveSlotId } from '../core/State.ts';
@@ -83,7 +83,7 @@ export class App {
     readonly #modal: Modal;
     readonly #toast: Toast;
     readonly #loading: Loading;
-    readonly #read = new ReadProgress();
+    readonly #read = openReadProgress();
     readonly #flags = new FlagHistory();
 
     /** Pantallas de acertijo y resolución; se inyecta en PuzzleSystem. */
@@ -194,13 +194,11 @@ export class App {
         this.#titlePreview = title;
         this.#revealAll = shown !== null;
         this.#read.follow(services.moved);
+        services.engine.readLines = this.#read;
         this.#title.setHasStory(services.moments.length > 0);
         this.#pause.setHasStory(services.moments.length > 0);
         services.engine.renderer.setTextSpeed(loadTextSpeed());
-        services.engine.onLineRead = (file, count) => {
-            this.#read.set(file, count);
-            this.#flags.record(services.engine.state.flags);
-        };
+        services.engine.onLineRead = () => this.#flags.record(services.engine.state.flags);
         services.engine.onScriptEnd = () => {
             const { ending } = services.engine.state;
             void this.#exitToTitle({
@@ -308,7 +306,7 @@ export class App {
 
     /** Lo vivido entre todas las partidas. */
     readonly #lived: TitleProgress = {
-        reached: (scene) => this.#read.get(`${scene}.dan`) > 0,
+        reached: (scene) => this.#read.hasScene(`${scene}.dan`),
         had: (flag, value) => this.#flags.had(flag, value),
     };
 
@@ -487,7 +485,6 @@ export class App {
             const file = saved.currentFile;
             await this.#loadScene(file.replace(/\.dan$/, ''));
             if (!await engine.resumeFromState(saved)) this.#toast.show(t('Esta escena ha cambiado: sigues por el punto más cercano.'));
-            engine.highWaterMark = Math.max(engine.highWaterMark, this.#read.get(file));
             this.#enterGame();
             void engine.next();
         });
@@ -502,9 +499,7 @@ export class App {
     }
 
     async #loadScene(target: string): Promise<void> {
-        const { engine, sceneManager } = this.#services;
-        if (!await sceneManager.loadOnly(target)) throw new Error(`No se pudo cargar la escena "${target}"`);
-        engine.highWaterMark = this.#read.get(`${target}.dan`);
+        if (!await this.#services.sceneManager.loadOnly(target)) throw new Error(`No se pudo cargar la escena "${target}"`);
     }
 
     /** Descarta la partida en curso, incluidos un puzzle o una elección a medias. */
@@ -598,7 +593,7 @@ export class App {
 
     #toggleSkip(): void {
         const { engine } = this.#services;
-        if (!engine.skipMode && engine.currentIndex >= engine.highWaterMark) {
+        if (!engine.skipMode && !engine.canSkip) {
             this.#toast.show(t('Desde aquí todo es nuevo: no hay texto leído que saltar'));
             return;
         }

@@ -520,9 +520,9 @@ unlock cg_01 title:"La mansión Voss"
 
 // ─────────────────────────────────────────────────────────────────────────────
 
-describe('Integración — highWaterMark y modo skip', () => {
+describe('Integración — lo leído y modo skip', () => {
 
-    it('highWaterMark avanza con cada línea de texto completada', async () => {
+    it('cada línea de texto completada queda leída', async () => {
         const { engine } = createTestEngine();
 
         const script = `
@@ -534,19 +534,19 @@ narrate "Tercera línea."
 
         await runScript(engine, script);
 
-        // highWaterMark debe reflejar que el jugador llegó al final
-        expect(engine.highWaterMark).toBeGreaterThan(0);
-        expect(engine.highWaterMark).toBeLessThanOrEqual(engine.instructions.length);
+        await engine.loadScript(engine.instructions);
+        expect(engine.canSkip).toBe(true);
     });
 
-    it('después de reset, highWaterMark vuelve a 0', async () => {
+    it('empezar de nuevo no olvida lo leído', async () => {
         const { engine } = createTestEngine();
 
         await runScript(engine, 'narrate "Una línea."');
-        expect(engine.highWaterMark).toBeGreaterThan(0);
+        const { instructions } = engine;
 
         engine.reset();
-        expect(engine.highWaterMark).toBe(0);
+        await engine.loadScript(instructions);
+        expect(engine.canSkip).toBe(true);
     });
 
     it('después de reset, el backlog está vacío', async () => {
@@ -593,18 +593,14 @@ describe('Integración — efectos de pantalla', () => {
     });
 });
 // ─────────────────────────────────────────────────────────────────────────────
-// DRM-003 — highWaterMark entre escenas y modo skip
-//
-// Semántica: highWaterMark = cantidad de instrucciones leídas desde el inicio
-// de la escena actual. Una instrucción con índice i está leída si i < highWaterMark.
-// 0 significa "nada leído en esta escena".
+// DRM-003 y DRM-091 — lo leído y el modo skip
 // ─────────────────────────────────────────────────────────────────────────────
 
 const wait = (ms) => new Promise(resolve => setTimeout(resolve, ms));
 
-describe('DRM-003 — skip y highWaterMark por escena', () => {
+describe('DRM-003 — skip y lo leído', () => {
 
-    it('cargar otra escena (goto) reinicia el progreso leído', async () => {
+    it('lo leído en una escena no vale para otra', async () => {
         const { engine } = createTestEngine();
 
         await runScript(engine, `
@@ -612,14 +608,12 @@ narrate "Escena A, línea 1."
 narrate "Escena A, línea 2."
 narrate "Escena A, línea 3."
         `.trim());
-        expect(engine.highWaterMark).toBeGreaterThan(0);
 
         await engine.loadScript(parser.parse(`
 narrate "Escena B, línea 1 — nunca leída."
 narrate "Escena B, línea 2 — nunca leída."
         `.trim()));
 
-        expect(engine.highWaterMark).toBe(0);
         expect(engine.triggerSkipMode()).toBe(false);
     });
 
@@ -631,7 +625,7 @@ narrate "Leída 2."
 narrate "No leída."
         `.trim());
 
-        // Save que indica que el jugador leyó las dos primeras líneas
+        // Partida antigua: el jugador había leído las dos primeras líneas
         const saved = new GameState();
         saved.currentIndex  = 0;
         saved.highWaterMark = 2;
@@ -658,14 +652,13 @@ narrate "No leída."
         const saved = GameState.fromJSON(JSON.parse(JSON.stringify(engine.state.toJSON())));
         const textAt = (game) => /** @type {any} */ (game.instructions[game.currentIndex]).text;
         const reading = /** @type {any} */ (engine.instructions[saved.currentIndex]).text;
-        const { currentIndex, highWaterMark } = saved;
+        const { currentIndex } = saved;
 
         const next = createTestEngine().engine;
         await next.loadScript(parser.parse('narrate "Nueva."\nwait 1s\nnarrate "Uno."\nnarrate "Dos."\nnarrate "Tres."'));
         expect(await next.resumeFromState(saved)).toBe(true);
         expect(textAt(next)).toBe(reading);
         expect(next.currentIndex).toBe(currentIndex + 2);
-        expect(next.highWaterMark).toBe(highWaterMark + 2);
     });
 
     it('en una escena nueva la primera línea no se considera leída', async () => {
@@ -674,7 +667,6 @@ narrate "No leída."
         await runScript(engine, 'narrate "Primera línea de todas."');
 
         expect(renderer.activateInstantMode).not.toHaveBeenCalled();
-        expect(engine.highWaterMark).toBe(1);
     });
 });
 
