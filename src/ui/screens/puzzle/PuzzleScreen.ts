@@ -9,7 +9,7 @@ import { type PuzzleAnswer, type PuzzleData, scoreWith } from '../../../modules/
 import { iconButton } from '../../components/sheet.ts';
 import { h } from '../../dom.ts';
 import { setSprite } from '../../hostSprite.ts';
-import { pointsText } from '../../points.ts';
+import { coinsText, pointsText } from '../../../core/points.ts';
 import type { Screen } from '../../ScreenManager.ts';
 import { renderAnswer } from './answers.ts';
 import { assetUrl, renderPieces } from './pieces.ts';
@@ -26,13 +26,15 @@ export class PuzzleScreen implements Screen {
     readonly #hints  = h('div', { class: 'puzzle__hints', role: 'region', 'aria-label': t('Pistas'), hidden: true });
     readonly #hintButton: HTMLButtonElement;
     readonly #points: PointNames | undefined;
+    readonly #coins: PointNames | undefined;
     readonly #zoom: HTMLButtonElement;
     readonly #submit: HTMLButtonElement;
     #answer: PuzzleAnswer = null;
     #resolve: ((answer: PuzzleAnswer) => void) | null = null;
 
-    constructor(options: { onPause?: () => void; confirmGiveUp(): Promise<boolean>; points?: PointNames }) {
+    constructor(options: { onPause?: () => void; confirmGiveUp(): Promise<boolean>; points?: PointNames; coins?: PointNames }) {
         this.#points = options.points;
+        this.#coins = options.coins;
         this.#submit = h('button', { class: 'ticket ticket--gold', type: 'submit' }, t('Comprobar'));
         this.#hintButton = h('button', { class: 'puzzle__link', type: 'button', 'aria-expanded': 'false', on: {
             click: () => this.#toggleHints(this.#hints.hidden),
@@ -98,21 +100,26 @@ export class PuzzleScreen implements Screen {
     }
 
     #paintHints(puzzle: PuzzleData, session: PuzzleSession): void {
-        const { hintsOpened: opened, fails, onHint } = session;
+        const { hintsOpened: opened, fails, coins, onHint } = session;
         const hints = puzzle.hints ?? [];
         this.#meta.textContent = puzzle.score ? pointsText(scoreWith(puzzle, opened, fails), this.#points) : t('Acertijo');
         this.#hintButton.hidden = !hints.length;
         this.#hintButton.textContent = t('Pistas ({n} de {total})', { n: opened, total: hints.length });
 
         const loss = scoreWith(puzzle, opened, fails) - scoreWith(puzzle, opened + 1, fails);
+        const price = puzzle.hintCoins ?? 0;
+        const cost = [loss && pointsText(loss, this.#points), price && coinsText(price, this.#coins)].filter(Boolean).map((part) => `−${part}`).join(', ');
+        const isShort = coins < price;
+        const monedas = coinsText(coins, this.#coins);
         this.#hints.replaceChildren(
             h('ol', {}, ...hints.slice(0, opened).map((hint) => h('li', {}, hint))),
+            price && opened < hints.length ? h('p', { class: 'puzzle__caption' }, isShort ? t('Tienes {monedas}: no te alcanza.', { monedas }) : t('Tienes {monedas}.', { monedas })) : null,
             opened < hints.length
-                ? h('button', { type: 'button', class: 'ticket ticket--gold', on: { click: () => {
+                ? h('button', { type: 'button', class: 'ticket ticket--gold', disabled: isShort, on: { click: () => {
                     onHint();
-                    this.#paintHints(puzzle, { ...session, hintsOpened: opened + 1 });
-                    this.#hints.querySelector<HTMLElement>('button')?.focus();
-                } } }, loss ? t('Ver la pista {n} (−{puntos})', { n: opened + 1, puntos: pointsText(loss, this.#points) }) : t('Ver la pista {n}', { n: opened + 1 }))
+                    this.#paintHints(puzzle, { ...session, hintsOpened: opened + 1, coins: coins - price });
+                    this.#hints.querySelector<HTMLElement>('button:enabled')?.focus();
+                } } }, cost ? t('Ver la pista {n} ({coste})', { n: opened + 1, coste: cost }) : t('Ver la pista {n}', { n: opened + 1 }))
                 : h('p', { class: 'puzzle__caption' }, t('No hay más pistas.')),
             h('button', { type: 'button', class: 'puzzle__link', on: { click: () => this.#toggleHints(false) } }, t('Volver al acertijo')));
     }
@@ -121,7 +128,7 @@ export class PuzzleScreen implements Screen {
         const wasOpen = !this.#hints.hidden;
         this.#hints.hidden = !open;
         this.#hintButton.setAttribute('aria-expanded', String(open));
-        if (open) this.#hints.querySelector('button')?.focus();
+        if (open) this.#hints.querySelector<HTMLElement>('button:enabled')?.focus();
         // Al volver se sigue escribiendo donde se dejó.
         else if (wasOpen) this.focusAnswer();
     }

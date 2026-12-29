@@ -126,6 +126,7 @@ set inventory.remove llave_maestra
 ```
 
 - `+=` y `-=` solo valen con números. Si el flag no existía, se toma como `0`.
+- Las monedas ya existen con otra forma, más corta: `coins +1`. Si se acepta `+=`, habrá que decidir cuál queda.
 - `score` y `coins` son números del motor. Empiezan en `0`, se guardan en el save y también los modifican los puzzles (DRM-074, DRM-079).
 
 ---

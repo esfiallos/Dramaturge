@@ -120,6 +120,7 @@ const WRITERS: Record<Exclude<MatchedInstruction['type'], 'UNKNOWN'> | 'COMMENT'
     SET_FLAG:         (v) => `set flag.${v.key} = ${v.value}`,
     INVENTORY_ADD:    (v) => `set inventory.add ${v.item}`,
     INVENTORY_REMOVE: (v) => `set inventory.remove ${v.item}`,
+    COINS:            (v) => `coins +${v.amount}`,
     UNLOCK:           (v) => words(`unlock ${v.cgId}`, v.title && `title:${quote(v.title)}`),
 
     IF_FLAG:      (v) => `if flag.${v.key} ${v.op} ${v.value}`,

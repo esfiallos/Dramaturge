@@ -6,7 +6,7 @@ import type { PointNames } from '../../../core/interface.ts';
 import type { HostSprites, Verdict } from '../../../modules/PuzzleSystem.ts';
 import { h } from '../../dom.ts';
 import { setSprite } from '../../hostSprite.ts';
-import { pointsText } from '../../points.ts';
+import { pointsText } from '../../../core/points.ts';
 import type { Screen } from '../../ScreenManager.ts';
 
 const SUSPENSE_MS = 1700;

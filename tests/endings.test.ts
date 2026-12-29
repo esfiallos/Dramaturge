@@ -60,6 +60,12 @@ describe('act y ending en el motor', () => {
         const items = endingItems([{ ...ENDINGS[0], image: 'cg/a.png' }, { ...ENDINGS[2], image: 'cg/b.png' }], reached);
         expect(items.map(({ unlocked, sources }) => [unlocked, sources.length])).toEqual([[false, 0], [true, 1]]);
     });
+    it('coins suma monedas a la partida', async () => {
+        const { engine, run } = setup();
+        await run('coins +1\ncoins +2   # y dos más');
+        expect(engine.state.coins).toBe(3);
+        expect(new KParser().parse('coins 1\ncoins +0\ncoins').every(({ type }) => type === 'UNKNOWN')).toBe(true);
+    });
     it('con nombre lleva a ese, se cumpla o no', async () => {
         const { goto, run } = setup();
         await run('ending verdadero');

@@ -50,6 +50,7 @@ export function validatePuzzle(data: unknown): Problem[] {
     if (isBadNumber(puzzle.failCost)) report('error', 'failCost', 'Lo que resta cada fallo debe ser un número entero, 0 o más.');
     if (isBadNumber(puzzle.minScore)) report('error', 'minScore', 'El mínimo debe ser un número entero, 0 o más.');
     else if ((puzzle.minScore ?? 0) > (puzzle.score ?? 0)) report('warning', 'minScore', 'El mínimo es mayor que lo que vale el acertijo: siempre dará todos los puntos.');
+    if (isBadNumber(puzzle.hintCoins)) report('error', 'hintCoins', 'Las monedas de la pista deben ser un número entero, 0 o más.');
     if (isBadNumber(puzzle.hintCost)) report('error', 'hintCost', 'El coste de la pista debe ser un número entero, 0 o más.');
     if (puzzle.attempts !== undefined && (isBadNumber(puzzle.attempts) || puzzle.attempts < 1)) report('error', 'attempts', 'Hace falta al menos un intento.');
     const { host } = puzzle;

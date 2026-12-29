@@ -31,6 +31,7 @@ export const mapCg     = (cg: CgData, map: TextMap): CgData => edit(cg, ['title'
 export const mapInterface = (ui: InterfaceData, map: TextMap): InterfaceData => ({
     ...ui,
     ...(ui.points && { points: edit(ui.points, ['one', 'many'], map) }),
+    ...(ui.coins && { coins: edit(ui.coins, ['one', 'many'], map) }),
     ...(ui.menus && { menus: Object.fromEntries(Object.entries(ui.menus).map(([name, items]) => [name, items.map((item) => edit(item, ['label'], map))])) }),
     ...(ui.panels && { panels: ui.panels.map((panel) => ({
         ...edit(panel, ['title'], map),

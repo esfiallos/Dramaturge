@@ -180,6 +180,7 @@ export class App {
             this.#settings, this.#backlog, this.#gallery, this.#cast, this.#story, this.#panel);
         this.puzzles = new PuzzleFlow(this.#screens, {
             points: shared.ui.points,
+            coins: shared.ui.coins,
             onPause: () => this.#openPause(),
             confirmGiveUp: () => this.#modal.ask({
                 title: t('¿Dejar el acertijo?'),

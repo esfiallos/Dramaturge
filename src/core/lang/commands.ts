@@ -448,6 +448,11 @@ export const COMMANDS: Command[] = [
         fields: [ITEM], initial: { item: 'objeto' }, summary: (v) => `Pierde ${v.item}`,
     },
     {
+        id: 'coins', type: 'COINS', group: 'logic', label: 'Dar monedas', help: 'Sirven para abrir pistas en los acertijos que las piden.',
+        fields: [{ key: 'amount', label: 'Cuántas', kind: 'number', min: 1, step: 1 }], initial: { amount: '1' },
+        summary: (v) => (v.amount === '1' ? 'Consigue 1 moneda' : `Consigue ${v.amount} monedas`),
+    },
+    {
         id: 'goto', type: 'GOTO', group: 'logic', label: 'Ir a otra escena', help: 'Continúa la historia en otro archivo.',
         fields: [
             { key: 'target', label: 'Escena', kind: 'scene' },

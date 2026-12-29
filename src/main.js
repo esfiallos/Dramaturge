@@ -51,6 +51,7 @@ async function start() {
     engine.sceneLoader    = (target, transition) => sceneManager.goto(target, transition);
     engine.puzzleResolver = (puzzleId) => puzzleSystem.open(puzzleId);
     engine.choiceResolver = (question) => app.choose(question);
+    engine.coinNames      = ui.coins;
 
     const [titles, cgs, moments, moved] = await Promise.all([loadTitles(), loadGallery(), loadStory(), loadMoved(), renderer.init()]);
     // «Jugar escena» del editor abre /?escena=cap01/scene_02.

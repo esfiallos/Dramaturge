@@ -277,6 +277,11 @@ export interface InventoryRemoveInstruction extends Base<'INVENTORY_REMOVE'> {
     item: string;
 }
 
+/** `coins +1`: monedas para abrir pistas. */
+export interface CoinsInstruction extends Base<'COINS'> {
+    amount: string;
+}
+
 /** `unlock cg_01 title:"…"` */
 export interface UnlockInstruction extends Base<'UNLOCK'> {
     cgId: string;
@@ -397,6 +402,7 @@ export type ExecutableInstruction =
     | SetFlagInstruction
     | InventoryAddInstruction
     | InventoryRemoveInstruction
+    | CoinsInstruction
     | UnlockInstruction
     | RevealInstruction;
 

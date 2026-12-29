@@ -320,6 +320,7 @@ const PARSE_RULES: ParseRule[] = [
     rule('INVENTORY_ADD',    KDN_GRAMMAR.INVENTORY_ADD,    g => ({ item: g.item })),
     rule('INVENTORY_REMOVE', KDN_GRAMMAR.INVENTORY_REMOVE, g => ({ item: g.item })),
     rule('SET_FLAG',         KDN_GRAMMAR.SET_FLAG,         g => ({ key: g.key, value: g.value })),
+    rule('COINS',            KDN_GRAMMAR.COINS,            g => ({ amount: g.amount })),
     rule('UNLOCK',           KDN_GRAMMAR.UNLOCK,           g => ({ cgId: g.cgId, title: g.title })),
 
     // ── Condicionales — compilados a saltos en el segundo pase ────────────

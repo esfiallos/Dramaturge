@@ -94,6 +94,8 @@ export interface GameStateSnapshot {
     inventory: string[];
     /** Puntaje acumulado de puzzles (DRM-079). Ausente en saves anteriores. */
     score: number;
+    /** Monedas de pista. Ausente en partidas antiguas. */
+    coins?: number;
     audioSettings: AudioSettings;
     /** Acertijo ya contestado cuyo texto de resultado se estaba leyendo. */
     answeredPuzzle?: string | null;
@@ -187,6 +189,9 @@ export class GameState {
     /** Acertijo ya contestado cuyo texto de resultado se está leyendo: al cargar no se repite. */
     answeredPuzzle: string | null;
 
+    /** Monedas para abrir pistas: las da `coins +1`. */
+    coins: number;
+
     /** Pistas abiertas de cada acertijo: volver a entrar no las devuelve gratis. */
     hintsOpened: Record<string, number>;
 
@@ -225,6 +230,7 @@ export class GameState {
         this.flags         = snapshot.flags         ?? {};
         this.inventory     = snapshot.inventory     ?? [];
         this.score         = snapshot.score         ?? 0;
+        this.coins         = snapshot.coins         ?? 0;
         this.answeredPuzzle = snapshot.answeredPuzzle ?? null;
         this.hintsOpened   = snapshot.hintsOpened   ?? {};
         this.puzzleFails   = snapshot.puzzleFails   ?? {};
@@ -331,6 +337,7 @@ export class GameState {
             flags:         { ...this.flags },
             inventory:     [...this.inventory],
             score:         this.score,
+            coins:         this.coins,
             answeredPuzzle: this.answeredPuzzle,
             hintsOpened:   { ...this.hintsOpened },
             puzzleFails:   { ...this.puzzleFails },
@@ -371,6 +378,7 @@ export class GameState {
         this.flags         = {};
         this.inventory     = [];
         this.score         = 0;
+        this.coins         = 0;
         this.answeredPuzzle = null;
         this.hintsOpened   = {};
         this.puzzleFails   = {};

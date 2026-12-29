@@ -14,6 +14,8 @@
 //   La comunicación entre ambos es exclusivamente a través de EngineHooks.
 
 import { marksOf, readingIds, relocate } from './anchor.ts';
+import type { PointNames } from './interface.ts';
+import { coinsText } from './points.ts';
 import { ReadProgress } from './ReadProgress.ts';
 import { GameState, type AudioSettings, type SaveSlotId, type VisualState } from './State.ts';
 import { InstructionExecutor } from './InstructionExecutor.ts';
@@ -84,6 +86,8 @@ export class Dramaturge {
     sceneLoader: SceneLoader | null = null;
     /** Avisa de cada línea leída. */
     onLineRead: (() => void) | null = null;
+    /** Cómo llama la novela a las monedas de pista. */
+    coinNames: PointNames | undefined;
     /** Avisa al llegar a un final, con su ID. */
     onEnding: ((id: string) => void) | null = null;
     /** Avisa al agotar el guion sin un goto pendiente: fin de la historia disponible. */
@@ -530,6 +534,7 @@ export class Dramaturge {
             getChoiceResolver: () => this.choiceResolver,
             stopSkip:          () => { if (this.skipMode) this.#cancelSkipMode(); },
             getSceneLoader:    () => this.sceneLoader,
+            coinsText:         (count) => coinsText(count, this.coinNames),
             onEnding:          (id) => this.onEnding?.(id),
             setBlocked:        (blocked) => { this.isBlocked = blocked; },
             onVoice:           (ended) => { this.#voiceEnded = ended; },

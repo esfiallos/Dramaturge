@@ -40,6 +40,9 @@ export interface PuzzleSession {
     hintsOpened: number;
     /** Fallos en este acertijo, en toda la partida. */
     fails: number;
+    /** Monedas que se llevan. */
+    coins: number;
+    /** Abre la siguiente pista y la paga. */
     onHint: () => void;
     /** Vuelve tras un fallo: se conserva lo que había en pantalla. */
     retry: boolean;
@@ -97,7 +100,11 @@ export class PuzzleSystem {
                 inventory: [...state.inventory], host, retry,
                 hintsOpened: state.hintsOpened[puzzleId] ?? 0,
                 fails: state.puzzleFails[puzzleId] ?? 0,
-                onHint: () => { state.hintsOpened[puzzleId] = (state.hintsOpened[puzzleId] ?? 0) + 1; },
+                coins: state.coins,
+                onHint: () => {
+                    state.coins -= puzzle.hintCoins ?? 0;
+                    state.hintsOpened[puzzleId] = (state.hintsOpened[puzzleId] ?? 0) + 1;
+                },
             });
             passed = isCorrect(puzzle.answer, answer);
             const before = worth();

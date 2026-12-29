@@ -8,6 +8,8 @@ bg.set forest fade 1.5s
 camera zoom 1.15 at center 0.1s
 
 narrate "El farolero no volvió anoche. Su cabaña estaba abierta, la mesa puesta y la lámpara, fría."
+coins +1
+narrate "Bajo el felpudo quedaba una moneda. Alguna pista tenía que valer."
 
 parallel
     show detective:neutral at left slide left 0.9s

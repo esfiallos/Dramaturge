@@ -126,6 +126,8 @@ export interface EngineHooks {
     /** Una elección siempre detiene el salto de texto. */
     stopSkip(): void;
     getSceneLoader(): SceneLoader | null;
+    /** `3 monedas`, con el nombre que les da la novela. */
+    coinsText(count: number): string;
     /** La historia ha llegado a este final. */
     onEnding(id: string): void;
     /** Bloquea o desbloquea el avance por input del jugador. */

@@ -11,7 +11,7 @@ const TYPE_LABELS = {
     DIALOGUE: 'Diálogo', NARRATE: 'Narración', PAWN_LOAD: 'Cargar personaje', SPRITE_SHOW: 'Mostrar', SPRITE_HIDE: 'Ocultar', SPRITE_MOVE: 'Mover',
     CAMERA_ZOOM: 'Acercar cámara', CAMERA_PAN: 'Desplazar cámara', CAMERA_ROLL: 'Inclinar cámara', CAMERA_SHAKE: 'Temblor', CAMERA_RESET: 'Restaurar cámara', PARALLEL: 'A la vez',
     BG_CHANGE: 'Fondo', BG_MOTION: 'Fondo vivo', AUDIO: 'Audio', COND_JUMP: 'Condición', JUMP: 'Salto', PUZZLE: 'Puzzle', CHOICE: 'Elección', GOTO: 'Ir a escena', ACT: 'Acto', ENDING: 'Final',
-    SET_FLAG: 'Flag', INVENTORY_ADD: 'Añadir objeto', INVENTORY_REMOVE: 'Quitar objeto', WAIT: 'Pausa', UNLOCK: 'Ilustración',
+    SET_FLAG: 'Flag', INVENTORY_ADD: 'Añadir objeto', INVENTORY_REMOVE: 'Quitar objeto', COINS: 'Dar monedas', WAIT: 'Pausa', UNLOCK: 'Ilustración',
     FX_SHAKE: 'Temblor', FX_FLASH: 'Destello', FX_VIGNETTE: 'Viñeta', FX_SPLAT: 'Mancha', MOOD: 'Emoción', WEATHER: 'Clima', TEXT_MODE: 'Modo de texto', NVL_CLEAR: 'Página en blanco', FRAME: 'Marco', CARD: 'Presentar personaje', CARD_PLACE: 'Presentar lugar', REVEAL: 'Descubrir dato', UNKNOWN: 'No reconocida',
 };
 
@@ -42,6 +42,7 @@ function describe(inst) {
         case 'SET_FLAG':         return `${inst.key} = ${inst.value}`;
         case 'INVENTORY_ADD':
         case 'INVENTORY_REMOVE': return inst.item;
+        case 'COINS':            return `+${inst.amount}`;
         case 'WAIT':
         case 'FX_SHAKE':         return inst.duration;
         case 'FX_FLASH':         return `${inst.color} ${inst.duration ?? ''}`;
@@ -77,11 +78,11 @@ function highlight(index) {
     row?.scrollIntoView({ block: 'nearest' });
 }
 
-function renderState({ index, total, isBlocked, score, flags, inventory }) {
+function renderState({ index, total, isBlocked, score, coins, flags, inventory }) {
     const list = (entries, empty) => entries.length === 0 ? `<p class="blank">${empty}</p>`
         : `<dl>${entries.map(([key, value]) => `<dt>${escapeHtml(key)}</dt><dd>${escapeHtml(value)}</dd>`).join('')}</dl>`;
     stateView.innerHTML = `
-        <h3>Progreso</h3>${list([['Instrucción', `${index} de ${total}`], ['Espera', isBlocked ? 'ocupado' : 'clic del jugador'], ['Puntaje', score]], '')}
+        <h3>Progreso</h3>${list([['Instrucción', `${index} de ${total}`], ['Espera', isBlocked ? 'ocupado' : 'clic del jugador'], ['Puntaje', score], ['Monedas', coins]], '')}
         <h3>Flags</h3>${list(Object.entries(flags), 'Aún no hay flags.')}
         <h3>Inventario</h3>${list(inventory.map((item) => [item, '✓']), 'El inventario está vacío.')}`;
 }

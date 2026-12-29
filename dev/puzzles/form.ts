@@ -8,7 +8,7 @@ import type { Project } from '../project.ts';
 import { fieldRow, type FormContext, selectInput, small } from './fields.ts';
 
 /** Ficha en la que se cambia cada dato que no tiene la suya. */
-const home: Record<string, string> = { text: 'title', score: 'score', failCost: 'score', minScore: 'score', attempts: 'score', explanation: 'score', hintCost: 'hints' };
+const home: Record<string, string> = { text: 'title', score: 'score', failCost: 'score', minScore: 'score', attempts: 'score', explanation: 'score', hintCost: 'hints', hintCoins: 'hints' };
 const HINT_NAMES = ['Pista 1, la más vaga', 'Pista 2', 'Pista 3, la más clara'];
 
 export function createForm(container: HTMLElement, onChange: () => void) {
@@ -95,7 +95,10 @@ export function createForm(container: HTMLElement, onChange: () => void) {
                 area.value = hints[i] ?? '';
                 return h('div', { class: 'row' }, h('span', { class: 'row__label' }, label), area);
             }),
-            fieldRow(puzzle, { key: 'hintCost', label: 'Puntos que resta cada pista', kind: 'number', help: 'Con 0, las pistas son gratis.' }, context)]);
+            h('div', { class: 'numbers' },
+                fieldRow(puzzle, { key: 'hintCost', label: 'Puntos', kind: 'number' }, context),
+                fieldRow(puzzle, { key: 'hintCoins', label: 'Monedas', kind: 'number' }, context)),
+            h('p', { class: 'muted' }, 'Lo que cuesta cada pista; con 0 en las dos, son gratis. Las monedas se consiguen en el guion con «Dar monedas».')]);
     }
 
     function scoreCard(): HTMLElement {

@@ -102,6 +102,22 @@ describe('PuzzleSystem', () => {
         expect(view.ask.mock.calls[1][1]).toMatchObject({ fails: 1, retry: true });
         expect(GameState.fromJSON(JSON.parse(JSON.stringify(state.toJSON()))).puzzleFails).toEqual({ P1: 4 });
     });
+    it('las pistas de pago gastan monedas, que se quedan en la partida', async () => {
+        const { system, view, state } = setup({ ...CHOICE, hints: ['a', 'b'], hintCoins: 2 }, []);
+        state.coins = 5;
+        view.ask.mockImplementationOnce(async (_puzzle, session) => {
+            expect(session.coins).toBe(5);
+            session.onHint();
+            return WRONG;
+        });
+        view.ask.mockImplementationOnce(async (_puzzle, session) => {
+            expect(session).toMatchObject({ coins: 3, hintsOpened: 1 });
+            return RIGHT;
+        });
+        expect(await system.open('P1')).toEqual({ passed: true, score: 10 });
+        expect(GameState.fromJSON(JSON.parse(JSON.stringify(state.toJSON()))).coins).toBe(3);
+        expect(GameState.fromJSON({}).coins).toBe(0);
+    });
     it('dejarlo no cuenta como fallo', async () => {
         const { system, state } = setup({ ...CHOICE, failCost: 5 }, [null]);
         await system.open('P1');

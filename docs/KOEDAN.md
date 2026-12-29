@@ -423,6 +423,15 @@ set inventory.remove llave_maestra
 
 El inventario es un array de strings sin duplicados. Persiste en el save.
 
+### Monedas de pista
+
+```
+coins +1
+coins +3
+```
+
+Da monedas al jugador, que ve un aviso breve. Se gastan solas al abrir pistas en los acertijos que las piden (ver [`ACERTIJOS.md`](ACERTIJOS.md)). Se guardan en la partida. Su nombre se elige en `/dev/interface.html` → «Puntos y monedas».
+
 ---
 
 

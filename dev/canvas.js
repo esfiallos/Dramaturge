@@ -47,7 +47,7 @@ async function boot() {
     const screens = new ScreenManager(document.getElementById('stage'));
     screens.register({ name: 'game', root: game });
     screens.replace('game');
-    const puzzles = new PuzzleFlow(screens, { confirmGiveUp: async () => true, points: ui.points });
+    const puzzles = new PuzzleFlow(screens, { confirmGiveUp: async () => true, points: ui.points, coins: ui.coins });
 
     const renderer = new Renderer();
     const parser   = new KParser();
@@ -58,6 +58,7 @@ async function boot() {
     const sceneManager = new SceneManager(engine, parser);
     engine.puzzleResolver = (id) => puzzleSystem.open(id);
     engine.choiceResolver = (question) => choices.ask(question);
+    engine.coinNames      = ui.coins;
     engine.sceneLoader    = (target, transition) => sceneManager.goto(target, transition);
 
     const emitScript = () => emit('parsed', { instructions: engine.instructions });
@@ -68,6 +69,7 @@ async function boot() {
         flags:       { ...engine.state.flags },
         inventory:   [...engine.state.inventory],
         score:       engine.state.score,
+        coins:       engine.state.coins,
         isBlocked:   engine.isBlocked,
     });
 

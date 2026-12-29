@@ -24,7 +24,8 @@
   "score": 30,
   "failCost": 3,
   "minScore": 15,
-  "hintCost": 5,
+  "hintCost": 0,
+  "hintCoins": 1,
   "attempts": 3,
   "explanation": "Cada letra avanzó cinco puestos: «La llave duerme bajo el roble».",
   "host": {

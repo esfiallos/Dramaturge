@@ -68,6 +68,8 @@ export interface PuzzleFile {
     minScore?: number;
     /** Puntos que resta cada pista abierta. */
     hintCost?: number;
+    /** Monedas que cuesta abrir cada pista. */
+    hintCoins?: number;
     /** Intentos antes de darlo por fallado. Sin él, los que hagan falta. */
     attempts?: number;
     /** Por qué era esa la respuesta; se muestra al acertar. */

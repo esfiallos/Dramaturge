@@ -26,6 +26,12 @@ describe('mapa de ramas', () => {
         ] });
         expect(exits.map(({ label }) => label)).toEqual(['Si elige «El río»', 'Si elige «Volver» · Si camino = rio']);
     });
+    it('avisa si unas pistas cuestan monedas y ninguna escena las da', () => {
+        const puzzles = [{ id: 'P01', text: '{"hintCoins":1}' }, { id: 'P02', text: '{}' }];
+        const a = 'puzzle P01 pass:"a" fail:"b"\npuzzle P02 pass:"a" fail:"b"';
+        expect(texts(build({ a }, { puzzles })).filter((text) => text.includes('monedas'))).toEqual([expect.stringMatching(/^a:1 .*P01/)]);
+        expect(texts(build({ a: `coins +1\n${a}` }, { puzzles })).filter((text) => text.includes('monedas'))).toEqual([]);
+    });
     it('el lado contrario de una condición es otro camino', () => {
         const { nodes } = build({ a: 'puzzle P01 pass:"a" fail:"b"\nif flag.P01_result == true\nset flag.x = 1.0\nelse\ngoto b\nendif\nif flag.x >= 1\nendif', b: '' });
         const [puzzle, result] = nodes.get('a')!.decisions;

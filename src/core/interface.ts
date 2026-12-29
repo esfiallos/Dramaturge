@@ -13,6 +13,8 @@ export interface InterfaceData {
     panels?: PanelData[];
     /** Cómo se llaman los puntos de los acertijos. */
     points?: PointNames;
+    /** Cómo se llaman las monedas con las que se abren pistas. */
+    coins?: PointNames;
     /** CSS propio. Va el último, así que manda sobre todo. */
     css?: string;
 }

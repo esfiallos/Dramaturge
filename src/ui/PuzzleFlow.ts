@@ -20,6 +20,8 @@ export interface PuzzleFlowOptions {
     confirmGiveUp(): Promise<boolean>;
     /** Cómo llama la novela a los puntos. */
     points?: PointNames;
+    /** Y a las monedas de pista. */
+    coins?: PointNames;
 }
 
 export class PuzzleFlow implements PuzzleView {

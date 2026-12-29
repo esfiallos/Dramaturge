@@ -4,7 +4,7 @@
 import { createContent } from '../../src/core/content.ts';
 import { GameState } from '../../src/core/State.ts';
 import { PuzzleSystem } from '../../src/modules/PuzzleSystem.ts';
-import type { PuzzleData } from '../../src/modules/puzzle/types.ts';
+import { MAX_HINTS, type PuzzleData } from '../../src/modules/puzzle/types.ts';
 import { NOVEL } from '../../src/novel.ts';
 import { loadInterface } from '../../src/core/interface.ts';
 import { applyInterface } from '../../src/ui/theme.ts';
@@ -18,7 +18,7 @@ const message = document.getElementById('preview-message')!;
 const screens = new ScreenManager(document.getElementById('stage')!);
 screens.register({ name: 'game', root: document.createElement('section') });
 screens.replace('game');
-const flow = new PuzzleFlow(screens, { confirmGiveUp: async () => true, points: ui.points });
+const flow = new PuzzleFlow(screens, { confirmGiveUp: async () => true, points: ui.points, coins: ui.coins });
 
 let state = new GameState();
 let puzzle: PuzzleData;
@@ -30,6 +30,7 @@ async function play() {
     system.cancel();
     while (current === version) {
         state = new GameState({
+            coins: (puzzle.hintCoins ?? 0) * MAX_HINTS,
             // Objetos de relleno para que elegir el correcto no sea la única opción.
             inventory: puzzle.answer.type === 'item' ? ['carta_antigua', puzzle.answer.item, 'farol'] : [],
         });
