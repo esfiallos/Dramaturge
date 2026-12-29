@@ -47,7 +47,7 @@ npm run build
 npm run preview
 ```
 
-Node.js 20.19+ o 22.12+ (requisito de Vite 7). Sin otras dependencias de sistema.
+Node.js 22.12+ o 24 (requisito de Vitest 5). Sin otras dependencias de sistema.
 
 `npm run dev` abre el editor de scripts en `/dev/editor.html`, no el juego. Para ver el juego en desarrollo ir a `localhost:5173/` manualmente. Direcciones, recorrido de prueba y problemas frecuentes: [`docs/PRUEBAS.md`](docs/PRUEBAS.md).
 

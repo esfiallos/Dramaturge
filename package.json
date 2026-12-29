@@ -19,7 +19,7 @@
     "cross-env": "^10.1.0",
     "typescript": "~5.9",
     "vite": "^7.3.1",
-    "vitest": "^3.2.7"
+    "vitest": "^5.1.2"
   },
   "dependencies": {
     "dexie": "^4.3.0",
