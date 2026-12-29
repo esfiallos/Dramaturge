@@ -6,6 +6,23 @@
 
 ---
 
+## Estado — 28 de diciembre de 2026
+
+**En `main`:** portadas, galería, tapiz, ramas, elecciones, estilos de texto, actos y finales, y transiciones de cine.
+
+**Por fusionar, en este orden** (cada uno va encima del anterior):
+
+1. [Organizador de escenas](https://github.com/esfiallos/Dramaturge/pull/49) (DRM-101)
+2. [Partidas que aguantan cambios del guion, y renombrar escenas](https://github.com/esfiallos/Dramaturge/pull/50) (DRM-025)
+3. [«Insertar» con buscador y favoritos](https://github.com/esfiallos/Dramaturge/pull/51)
+4. [Transiciones de estilo anime y su galería](https://github.com/esfiallos/Dramaturge/pull/52) (parte de DRM-055)
+
+**Pendiente de comprobar:** el service worker nuevo en un navegador real (solo tiene test) y las transiciones en un móvil.
+
+**Pendiente de hacer, entre lo más cercano:** lectura global entre partidas (DRM-091), galería de finales (DRM-092), monedas de pista (DRM-074), buscar dentro del guion y volver a jugar una escena desde el tapiz.
+
+---
+
 ## Proceso de sprint
 
 | Momento | Qué | Duración |
