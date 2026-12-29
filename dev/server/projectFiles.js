@@ -18,6 +18,8 @@ const MAX_VOICE_BYTES = 50_000_000;
 const SCENE_PATH = /^[\w-]+(?:\/[\w-]+)*$/;
 
 const PUZZLE_ID = /^\w+$/;
+/** `en`, `pt-BR`. */
+const LANGUAGE = /^[a-z]{2,3}(?:-\w{2,8})?$/;
 const IMAGE_NAME = /^[\w-]+\.(png|jpg|jpeg|webp)$/;
 /** `unlock cg_01`: la ilustración que consigue el jugador. */
 const UNLOCK = /^[ \t]*unlock\s+(\w+)/gm;
@@ -137,6 +139,10 @@ export function createHandler(publicDir) {
     const story      = resolve(publicDir, 'story.json');
     const endings    = resolve(publicDir, 'endings.json');
     const sceneInfo  = resolve(publicDir, 'scenes.json');
+    const languages  = resolve(publicDir, 'languages.json');
+    const langs      = resolve(publicDir, 'lang');
+    const interfaceFile = resolve(publicDir, 'interface.json');
+    const uiImages   = resolve(publicDir, 'assets/ui');
     const movedFile  = resolve(publicDir, 'moved.json');
     const novel      = resolve(publicDir, '../src/novel.ts');
 
@@ -200,6 +206,34 @@ export function createHandler(publicDir) {
         try { JSON.parse(text); } catch { throw new RequestError(400, 'El acertijo no es un JSON válido.'); }
     };
 
+    const parse = (text) => { try { return JSON.parse(text); } catch { return undefined; } };
+    const isMap = (value) => typeof value === 'object' && value !== null && !Array.isArray(value);
+    /** `{ source: { id, name }, languages: [{ id, name }] }`. */
+    const assertLanguages = (text) => {
+        const file = parse(text);
+        const all = isMap(file) && Array.isArray(file.languages) ? [file.source, ...file.languages] : [null];
+        const valid = all.every((item) => LANGUAGE.test(item?.id ?? '') && typeof item.name === 'string' && item.name !== '');
+        if (!valid || new Set(all.map(({ id }) => id)).size < all.length) throw new RequestError(400, 'La lista de idiomas no es válida.');
+    };
+    /** Cada texto con su traducción. */
+    const assertTexts = (text) => {
+        const file = parse(text);
+        if (!isMap(file) || Object.values(file).some((value) => typeof value !== 'string')) throw new RequestError(400, 'Las traducciones no son válidas.');
+    };
+    /** `public/interface.json`: menús con botones, paneles con ID propio y CSS. El aspecto lo comprueba la página. */
+    const assertInterface = (text) => {
+        const file = parse(text);
+        const valid = isMap(file) && ['string', 'undefined'].includes(typeof file.css) && isMap(file.theme ?? {})
+            && Object.values(file.menus ?? {}).every((items) => Array.isArray(items) && items.every((item) => typeof item?.id === 'string'))
+            && Array.isArray(file.panels ?? []);
+        if (!valid) throw new RequestError(400, 'La interfaz no es válida.');
+        assertList('paneles', ({ title, blocks }) => typeof title === 'string' && title !== '' && Array.isArray(blocks))(JSON.stringify(file.panels ?? []));
+    };
+    const langFile = (id) => {
+        if (!LANGUAGE.test(id ?? '')) throw new RequestError(400, 'Idioma no válido.');
+        return inside(langs, `${id}.json`);
+    };
+
     /** Lista de elementos con ID propio. */
     const assertList = (what, isValid) => (text) => {
         let list;
@@ -216,9 +250,9 @@ export function createHandler(publicDir) {
             && ['string', 'undefined'].includes(typeof info.title) && [undefined, 'draft', 'review', 'ready'].includes(info.status));
         if (!valid || new Set(scenes.map(({ scene }) => scene)).size < scenes.length) throw new RequestError(400, 'La lista de escenas no es válida.');
     };
-    const openList = async (file) => {
+    const openList = async (file, empty = '[]') => {
         const text = await read(file);
-        return { text: text ?? '[]', version: text === null ? null : versionOf(text) };
+        return { text: text ?? empty, version: text === null ? null : versionOf(text) };
     };
 
     /** Escenas que cambiaron de nombre: de la ruta antigua a la de ahora. */
@@ -255,6 +289,12 @@ export function createHandler(publicDir) {
         for (const [file, edit] of edits) {
             const items = JSON.parse(await read(file) ?? '[]');
             if (items.some(edit)) await writeJson(file, items.map((item) => edit(item) || item));
+        }
+        const ui = await read(interfaceFile);
+        if (ui) {
+            const move = (item) => (item.when?.scene === from ? { ...item, when: { ...item.when, scene: to } } : item);
+            const { panels, ...rest } = JSON.parse(ui);
+            if (panels) await writeJson(interfaceFile, { ...rest, panels: panels.map((panel) => ({ ...move(panel), blocks: panel.blocks.map(move) })) });
         }
         await unlink(source);
         const code = await read(novel);
@@ -296,8 +336,8 @@ export function createHandler(publicDir) {
             backgrounds: await list(join(publicDir, 'assets/bg'), IMAGES),
             music:       await list(join(publicDir, 'assets/audio/bgm'), AUDIO),
             sounds:      await list(join(publicDir, 'assets/audio/se'), AUDIO),
-            // Las que puede mostrar un acertijo, desde public/assets/.
-            images:      (await Promise.all(['puzzles', 'bg', 'cg'].map(async (folder) =>
+            // Las que puede mostrar un acertijo o la interfaz, desde public/assets/.
+            images:      (await Promise.all(['puzzles', 'bg', 'cg', 'ui'].map(async (folder) =>
                 (await list(join(publicDir, 'assets', folder), IMAGES, true)).map((name) => `${folder}/${name}`)))).flat(),
             sprites:     await list(sprites, IMAGES),
             spriteFolders: await listFolders(sprites),
@@ -380,6 +420,12 @@ export function createHandler(publicDir) {
         'GET /endings': () => openList(endings),
         'PUT /endings': async (_path, request) => save(endings, request, assertList('finales', ({ name, when = [] }) =>
             typeof name === 'string' && name !== '' && Array.isArray(when) && when.every((rule) => /^IF_(FLAG|SCORE|INVENTORY)$/.test(rule?.type)))),
+        'GET /interface': () => openList(interfaceFile, '{}'),
+        'PUT /interface': async (_path, request) => save(interfaceFile, request, assertInterface),
+        'GET /languages': () => openList(languages, 'null'),
+        'PUT /languages': async (_path, request) => save(languages, request, assertLanguages),
+        'GET /lang': async (id) => openList(await langFile(id), '{}'),
+        'PUT /lang': async (id, request) => save(await langFile(id), request, assertTexts),
         /** Escenas que presentan el lugar. */
         'GET /place-uses': async (id) => {
             if (!PUZZLE_ID.test(id ?? '')) throw new RequestError(400, 'ID no válido.');
@@ -417,6 +463,10 @@ export function createHandler(publicDir) {
         'PUT /cg': async (name, request) => {
             await addImage(cgs, name, IMAGE_NAME, request);
             return { src: `cg/${name}` };
+        },
+        'PUT /ui-image': async (name, request) => {
+            await addImage(uiImages, name, IMAGE_NAME, request);
+            return { src: `ui/${name}` };
         },
 
         /** Guarda una grabación. Con `X-Replace: 1` sustituye a la que hubiera, en cualquier formato. */

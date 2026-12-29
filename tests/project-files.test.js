@@ -294,3 +294,32 @@ it('renombra una escena en todo lo que la usa y recuerda su nombre antiguo', asy
         await rm(root, { recursive: true });
     }
 }, 20_000); // muchos archivos: con el disco ocupado tarda
+
+it('guarda los idiomas y sus traducciones, y nada fuera de su carpeta', async () => {
+    const put = (path, data) => fetch(`${base}/${path}`, { method: 'PUT', body: JSON.stringify({ text: JSON.stringify(data), version: null }) });
+    const source = { id: 'es', name: 'Español' };
+    expect(await (await fetch(`${base}/languages`)).json()).toEqual({ text: 'null', version: null });
+    expect((await put('languages', { source, languages: [source] })).status).toBe(400);
+    expect((await put('languages', { source, languages: [{ id: 'pt-BR', name: 'Português' }] })).status).toBe(200);
+    expect(await (await fetch(`${base}/lang?path=en`)).json()).toEqual({ text: '{}', version: null });
+    expect((await put('lang?path=en', { Hola: 3 })).status).toBe(400);
+    expect((await put(`lang?path=${encodeURIComponent('../title')}`, {})).status).toBe(400);
+    expect((await put('lang?path=en', { Hola: 'Hi' })).status).toBe(200);
+    expect(JSON.parse(await readFile(join(folder, 'lang/en.json'), 'utf8'))).toEqual({ Hola: 'Hi' });
+});
+
+it('guarda la interfaz, y renombrar una escena llega a sus paneles', async () => {
+    const put = (data) => fetch(`${base}/interface`, { method: 'PUT', body: JSON.stringify({ text: JSON.stringify(data), version: null }) });
+    expect(await (await fetch(`${base}/interface`)).json()).toEqual({ text: '{}', version: null });
+    for (const wrong of [[], { css: 3 }, { menus: { title: [{}] } }, { panels: [{ id: 'a', title: 'A' }] }, { panels: [{ id: '../a', title: 'A', blocks: [] }] }]) {
+        expect((await put(wrong)).status).toBe(400);
+    }
+    await writeFile(join(folder, 'scripts/cap01/pista.dan'), 'wait 1s');
+    const when = { scene: 'cap01/pista' };
+    expect((await put({ css: 'a{}', panels: [{ id: 'a', title: 'A', when, blocks: [{ type: 'text', text: 'x', when }] }] })).status).toBe(200);
+    const { version } = await (await open('cap01/pista')).json();
+    const renamed = await fetch(`${base}/scene-name?path=cap01/pista`, { method: 'PUT', body: JSON.stringify({ to: 'cap01/huella', version }) });
+    expect(renamed.status).toBe(200);
+    const saved = JSON.parse(await readFile(join(folder, 'interface.json'), 'utf8'));
+    expect(saved).toMatchObject({ css: 'a{}', panels: [{ when: { scene: 'cap01/huella' }, blocks: [{ when: { scene: 'cap01/huella' } }] }] });
+});

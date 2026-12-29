@@ -21,7 +21,7 @@ const ALL_TYPES: Record<InstructionType, true> = {
     BG_CHANGE: true, BG_MOTION: true, FRAME: true, AUDIO: true,
     CARD: true, CARD_PLACE: true, REVEAL: true,
     WAIT: true, PUZZLE: true, CHOICE: true, GOTO: true, ACT: true, ENDING: true,
-    FX_SHAKE: true, FX_FLASH: true, FX_VIGNETTE: true, FX_SPLAT: true, MOOD: true,
+    FX_SHAKE: true, FX_FLASH: true, FX_VIGNETTE: true, FX_SPLAT: true, MOOD: true, WEATHER: true, TEXT_MODE: true, NVL_CLEAR: true,
     SET_FLAG: true, INVENTORY_ADD: true, INVENTORY_REMOVE: true, UNLOCK: true,
     COND_JUMP: true, JUMP: true, UNKNOWN: true,
 };
@@ -64,7 +64,7 @@ describe('DRM-012 — instrucciones tipadas', () => {
             'fx shake 0.4s',
             'fx flash white 0.3s',
             'fx vignette on',
-            'fx splat ink', 'mood joy',
+            'fx splat ink', 'mood joy', 'weather rain', 'mode nvl', 'nvl clear',
             'set flag.x = 1',
             'set inventory.add llave',
             'set inventory.remove llave',

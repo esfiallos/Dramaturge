@@ -33,9 +33,12 @@ export type EngineRenderer = Pick<Renderer,
     | 'fxSplat'
     | 'setFrame'
     | 'setMood'
+    | 'setWeather'
     | 'showCard'
     | 'showNotice'
     | 'typewriter'
+    | 'typeOnPage'
+    | 'showLine'
     | 'skipTypewriter'
     | 'isSkipLocked'
     | 'activateInstantMode'
@@ -75,15 +78,21 @@ export interface ChoiceQuestion {
 /** Muestra las opciones y devuelve la posición de la elegida. */
 export type ChoiceResolver = (question: ChoiceQuestion) => Promise<number>;
 
-/** Carga y ejecuta otra escena `.dan`. */
-export type SceneLoader = (target: string, transition: Transition | null) => Promise<void>;
+/** Carga otra escena `.dan`. False si no se pudo: la historia se queda donde estaba. */
+export type SceneLoader = (target: string, transition: Transition | null) => Promise<boolean | void>;
 
 // ─── Estado de escena ─────────────────────────────────────────────────────────
 
-/** Una línea del historial de diálogos. `speaker` es null en la narración. */
-export interface BacklogEntry {
+/** Una línea como se enseña al jugador. `speaker` es null en la narración. */
+export interface ShownLine {
     speaker: string | null;
     text: string;
+}
+
+/** Una línea del historial de diálogos. */
+export interface BacklogEntry extends ShownLine {
+    /** Con el texto a página completa: todo lo que había en la página, con esta línea la última. */
+    page?: ShownLine[];
     /** Es una opción que eligió el jugador. */
     chosen?: boolean;
 }
@@ -92,9 +101,10 @@ export interface BacklogEntry {
  * Lo que devuelve cada handler al Engine:
  * - `'next'`  → ejecutar la instrucción siguiente
  * - `'wait'`  → parar hasta que el jugador avance
+ * - `'retry'` → parar, y repetir esta misma instrucción cuando el jugador avance
  * - `{ jump }` → continuar en otro índice
  */
-export type DispatchResult = 'next' | 'wait' | { jump: number };
+export type DispatchResult = 'next' | 'wait' | 'retry' | { jump: number };
 
 // ─── EngineHooks ──────────────────────────────────────────────────────────────
 

@@ -3,6 +3,7 @@ import { defineConfig } from 'vite';
 import { resolve }      from 'path';
 import pkg              from './package.json' with { type: 'json' };
 import { projectFiles } from './dev/server/projectFiles.js';
+import { fileList }     from './dev/server/fileList.js';
 
 
 // En GitHub Pages el juego se sirve desde /Dramaturge/ (nombre del repo).
@@ -15,8 +16,8 @@ export default defineConfig({
 
     appType: 'mpa',
 
-    // Guardar escenas desde el editor. No existe en la compilación.
-    plugins: [projectFiles()],
+    // Guardar desde el taller (solo en desarrollo) y lista de archivos para jugar sin conexión (solo al compilar).
+    plugins: [projectFiles(), fileList()],
 
     // Versión visible en la portada; se cambia solo en package.json.
     define: { __APP_VERSION__: JSON.stringify(pkg.version) },
@@ -27,6 +28,7 @@ export default defineConfig({
 
     server: {
         open: '/dev/editor.html', // npm run dev → abre el editor
+        watch: { ignored: ['**/src-tauri/**'] }, // miles de archivos al compilar el escritorio
     },
 
     build: {

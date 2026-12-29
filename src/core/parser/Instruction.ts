@@ -113,6 +113,24 @@ export interface MoodInstruction extends Base<'MOOD'> {
     time?: string;
 }
 
+export type Weather = 'rain' | 'fog' | 'snow' | 'embers';
+
+/** `weather rain 0.6`: el tiempo que hace delante de la escena, hasta `off`. */
+export interface WeatherInstruction extends Base<'WEATHER'> {
+    kind: Weather | 'off';
+    /** De 0 a 1. */
+    amount?: string;
+    time?: string;
+}
+
+/** `mode nvl`: el texto se acumula en una página, hasta `mode adv`. */
+export interface TextModeInstruction extends Base<'TEXT_MODE'> {
+    mode: 'nvl' | 'adv';
+}
+
+/** `nvl clear`: empieza una página en blanco. */
+export type NvlClearInstruction = Base<'NVL_CLEAR'>;
+
 /** `card valeria`: presenta a un personaje y abre su ficha. `time`: cuánto se ve. */
 export interface CardInstruction extends Base<'CARD'>, Timing {
     actor: string;
@@ -352,6 +370,7 @@ export type StageInstruction =
     | FxVignetteInstruction
     | FxSplatInstruction
     | MoodInstruction
+    | WeatherInstruction
     | FrameInstruction
     | CardInstruction
     | CardPlaceInstruction;
@@ -366,6 +385,8 @@ export type ExecutableInstruction =
     | PawnLoadInstruction
     | DialogueInstruction
     | NarrateInstruction
+    | TextModeInstruction
+    | NvlClearInstruction
     | AudioInstruction
     | WaitInstruction
     | PuzzleInstruction

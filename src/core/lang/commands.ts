@@ -77,6 +77,7 @@ const SIDES  = { left: 'izquierda', right: 'derecha', up: 'arriba', down: 'abajo
 const COLORS = { black: 'negro', white: 'blanco' } as const;
 const FRAMES = { lace: 'Encaje', ornate: 'Ornamentado', torn: 'Papel rasgado', cinema: 'Bandas de cine' } as const;
 const MOODS  = { joy: 'Felicidad', sadness: 'Tristeza', anxiety: 'Ansiedad' } as const;
+const WEATHERS = { rain: 'Lluvia', fog: 'Niebla', snow: 'Nieve', embers: 'Brasas' } as const;
 const SPLATS = { ink: 'Tinta', blood: 'Sangre', mud: 'Barro', rain: 'Lluvia', petals: 'Pétalos' } as const;
 const OPERATORS = { '==': 'es igual a', '!=': 'no es', '>': 'es mayor que', '<': 'es menor que', '>=': 'es al menos', '<=': 'es como mucho' } as const;
 
@@ -179,6 +180,15 @@ export const COMMANDS: Command[] = [
         id: 'narrate', type: 'NARRATE', group: 'text', label: 'Narración', help: 'Texto sin personaje, en el centro.',
         fields: [], initial: { text: '' }, summary: () => 'Narración',
     },
+    {
+        id: 'text-mode', type: 'TEXT_MODE', group: 'text', label: 'Texto a página completa', help: 'Las líneas se acumulan en una página, como en un libro, hasta que vuelvas al cuadro o cambie la escena con fundido.',
+        fields: [{ key: 'mode', label: 'Cómo se lee', kind: 'choice', options: choice({ nvl: 'Página completa', adv: 'Volver al cuadro' }) }],
+        initial: { mode: 'nvl' }, summary: (v) => (v.mode === 'nvl' ? 'Texto a página completa' : 'Vuelve el cuadro de texto'),
+    },
+    {
+        id: 'page', type: 'NVL_CLEAR', group: 'text', label: 'Página en blanco', help: 'Con el texto a página completa, empieza otra página. Si la página se llena, pasa sola.',
+        fields: [], initial: {}, summary: () => 'Página en blanco',
+    },
 
     // ── Personajes ──
     {
@@ -261,6 +271,16 @@ export const COMMANDS: Command[] = [
         fields: [{ key: 'mood', label: 'Emoción', kind: 'choice', options: choice({ ...MOODS, off: 'Volver a la calma' }) }, { ...duration(TIMING.mood), label: 'Tarda en notarse' }],
         initial: { mood: 'joy' },
         summary: (v) => join(v.mood === 'off' ? 'Vuelve la calma' : `Emoción: ${MOODS[v.mood as keyof typeof MOODS]?.toLowerCase()}`, time(v.time)),
+    },
+    {
+        id: 'weather', type: 'WEATHER', group: 'scene', label: 'Clima', help: 'Lluvia, niebla, nieve o brasas delante de la escena hasta que lo quites o cambie la escena con fundido.',
+        fields: [
+            { key: 'kind', label: 'Clima', kind: 'choice', options: choice({ ...WEATHERS, off: 'Despejar' }) },
+            { key: 'amount', label: 'Intensidad', kind: 'number', optional: true, placeholder: 'Media (0,5)', min: 0, max: 1, step: 0.1, when: ({ kind }) => kind !== 'off' },
+            { ...duration(TIMING.weather), label: 'Tarda en notarse' },
+        ],
+        initial: { kind: 'rain' },
+        summary: (v) => join(v.kind === 'off' ? 'Se despeja' : WEATHERS[v.kind as keyof typeof WEATHERS], v.kind !== 'off' && v.amount && `intensidad ${v.amount.replace('.', ',')}`, time(v.time)),
     },
     {
         id: 'splat', type: 'FX_SPLAT', group: 'scene', label: 'Mancha', help: 'Algo salpica la pantalla, escurre y se va. No tapa el cuadro de texto ni detiene la historia.',

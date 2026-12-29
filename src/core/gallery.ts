@@ -13,6 +13,10 @@ export interface CgData {
     image?: string;
     /** Lo que se lee en su hueco mientras no se consigue. */
     hint?: string;
+    /** Lo que se lee debajo del título al verla. */
+    text?: string;
+    /** Línea aparte y más pequeña: una frase, una fecha, quién la dibujó. */
+    note?: string;
 }
 
 /** Un hueco de la galería. */
@@ -20,6 +24,8 @@ export interface GalleryItem {
     id: string;
     title: string;
     hint: string;
+    text: string;
+    note: string;
     unlocked: boolean;
     /** Direcciones donde puede estar la imagen, por orden. Vacío si aún no se tiene. */
     sources: string[];
@@ -37,12 +43,12 @@ export function galleryItems(catalog: CgData[], unlocked: CgEntry[]): GalleryIte
     const owned = new Map(unlocked.map((entry) => [entry.id, entry]));
     const known = new Set(catalog.map(({ id }) => id));
     return [
-        ...catalog.map(({ id, title, image, hint = '' }) => ({
-            id, title, hint, unlocked: owned.has(id),
+        ...catalog.map(({ id, title, image, hint = '', text = '', note = '' }) => ({
+            id, title, hint, text, note, unlocked: owned.has(id),
             sources: !owned.has(id) ? [] : image ? [ASSETS + image] : guess(`${ASSETS}cg/${id}`),
         })),
         ...unlocked.filter(({ id }) => !known.has(id))
-            .map(({ id, title, path }) => ({ id, title, hint: '', unlocked: true, sources: guess(path) })),
+            .map(({ id, title, path }) => ({ id, title, hint: '', text: '', note: '', unlocked: true, sources: guess(path) })),
     ];
 }
 

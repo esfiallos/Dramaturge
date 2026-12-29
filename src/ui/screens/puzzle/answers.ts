@@ -1,6 +1,7 @@
 // Zona de respuesta de cada tipo de acertijo. Todas se usan con ratón, con el dedo y con teclado.
 // El elemento con `data-focus` recibe el foco al abrir.
 
+import { t } from '../../../core/i18n.ts';
 import { isBlank, shuffled, wheelSymbols } from '../../../modules/puzzle/answers.ts';
 import { isLetter, plain } from '../../../modules/puzzle/ciphers.ts';
 import type { AnswerOf, AnswerSpec, AnswerType, PuzzleAnswer } from '../../../modules/puzzle/types.ts';
@@ -56,13 +57,13 @@ const RENDERERS: { [T in AnswerType]: AnswerRenderer<T> } = {
         const multiple = correct.length > 1;
         const list = pick('puzzle__choices', options.map((text, value) => ({ value, content: [text] })), multiple,
             (values) => set(values.length ? values : null));
-        if (multiple) list.prepend(h('p', { class: 'puzzle__caption' }, 'Puedes elegir más de una.'));
+        if (multiple) list.prepend(h('p', { class: 'puzzle__caption' }, t('Puedes elegir más de una.')));
         return list;
     },
 
     text: (_spec, { set }) => {
         const input = h('input', {
-            type: 'text', class: 'puzzle__input', placeholder: 'Escribe tu respuesta', 'aria-label': 'Tu respuesta', 'data-focus': true,
+            type: 'text', class: 'puzzle__input', placeholder: t('Escribe tu respuesta'), 'aria-label': t('Tu respuesta'), 'data-focus': true,
             autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false',
             on: { input: () => set(input.value.trim() || null) },
         });
@@ -80,10 +81,10 @@ const RENDERERS: { [T in AnswerType]: AnswerRenderer<T> } = {
             digits.textContent = value.replace('-', '−');
             set(/\d$/.test(value) ? value : null);
         };
-        const root = h('div', { class: 'puzzle__pad', tabindex: '0', 'data-focus': true, 'aria-label': 'Escribe el número' },
-            h('div', { class: 'puzzle__display' }, digits, unit ? h('span', {}, unit) : null, key('⌫', () => press('⌫'), 'Borrar')),
+        const root = h('div', { class: 'puzzle__pad', tabindex: '0', 'data-focus': true, 'aria-label': t('Escribe el número') },
+            h('div', { class: 'puzzle__display' }, digits, unit ? h('span', {}, unit) : null, key('⌫', () => press('⌫'), t('Borrar'))),
             h('div', { class: 'puzzle__keys-3' }, ...['7', '8', '9', '4', '5', '6', '1', '2', '3', '−', '0', ','].map((symbol) =>
-                key(symbol, () => press(symbol), { '−': 'Cambiar el signo', ',': 'Coma' }[symbol] ?? symbol))));
+                key(symbol, () => press(symbol), { '−': t('Cambiar el signo'), ',': t('Coma') }[symbol] ?? symbol))));
         onKeys(root, (pressed) => {
             const symbol = { Backspace: '⌫', '-': '−', '.': ',' }[pressed] ?? pressed;
             if (!/^[\d⌫−,]$/.test(symbol)) return false;
@@ -103,7 +104,7 @@ const RENDERERS: { [T in AnswerType]: AnswerRenderer<T> } = {
         };
         const words = text.split(' ').map((part) => h('span', { class: 'puzzle__word' }, ...[...part].map(() => {
             const index = boxes.length;
-            const box = h('button', { type: 'button', class: 'puzzle__box', tabindex: '-1', 'aria-label': `Letra ${index + 1}`, on: { click: () => move(index) } });
+            const box = h('button', { type: 'button', class: 'puzzle__box', tabindex: '-1', 'aria-label': t('Letra {n}', { n: index + 1 }), on: { click: () => move(index) } });
             boxes.push(box);
             return box;
         })));
@@ -118,11 +119,11 @@ const RENDERERS: { [T in AnswerType]: AnswerRenderer<T> } = {
             boxes[cursor].textContent = '';
             answer();
         };
-        const root = h('div', { class: 'puzzle__letters', tabindex: '0', 'data-focus': true, 'aria-label': `Escribe ${boxes.length} letras`,
+        const root = h('div', { class: 'puzzle__letters', tabindex: '0', 'data-focus': true, 'aria-label': t('Escribe {n} letras', { n: boxes.length }),
             style: `--longest:${Math.max(...text.split(' ').map((part) => part.length))}` },
             h('div', { class: 'puzzle__boxes', 'aria-live': 'polite' }, ...words),
             h('div', { class: 'puzzle__keyboard' }, ...['QWERTYUIOP', 'ASDFGHJKLÑ', 'ZXCVBNM'].map((row, i) => h('div', {},
-                ...[...row].map((letter) => key(letter, () => write(letter))), i === 2 ? key('⌫', erase, 'Borrar') : null))));
+                ...[...row].map((letter) => key(letter, () => write(letter))), i === 2 ? key('⌫', erase, t('Borrar')) : null))));
         onKeys(root, (pressed) => {
             const letter = plain(pressed);
             if (letter.length === 1 && isLetter(letter)) write(letter);
@@ -140,7 +141,7 @@ const RENDERERS: { [T in AnswerType]: AnswerRenderer<T> } = {
         const symbols = wheelSymbols(spec);
         const values = [...spec.code].map(() => 0);
         const wheels = values.map((_, i) => {
-            const face = h('div', { class: 'puzzle__wheel-face', role: 'spinbutton', tabindex: '0', 'aria-label': `Rueda ${i + 1}`, 'data-focus': i === 0 });
+            const face = h('div', { class: 'puzzle__wheel-face', role: 'spinbutton', tabindex: '0', 'aria-label': t('Rueda {n}', { n: i + 1 }), 'data-focus': i === 0 });
             const at = (offset: number) => symbols[(values[i] + offset + symbols.length) % symbols.length];
             const paint = () => {
                 face.replaceChildren(h('small', {}, at(-1)), h('b', {}, at(0)), h('small', {}, at(1)));
@@ -176,8 +177,8 @@ const RENDERERS: { [T in AnswerType]: AnswerRenderer<T> } = {
             face.addEventListener('wheel', (event) => { event.preventDefault(); goTo(values[i] + Math.sign(event.deltaY)); }, { passive: false });
             paint();
             return h('div', { class: 'puzzle__wheel' },
-                round('up', `Rueda ${i + 1}: anterior`, () => goTo(values[i] - 1)), face,
-                round('down', `Rueda ${i + 1}: siguiente`, () => goTo(values[i] + 1)));
+                round('up', t('Rueda {n}: anterior', { n: i + 1 }), () => goTo(values[i] - 1)), face,
+                round('down', t('Rueda {n}: siguiente', { n: i + 1 }), () => goTo(values[i] + 1)));
         });
         return h('div', { class: 'puzzle__lock' }, ...wheels);
     },
@@ -195,8 +196,8 @@ const RENDERERS: { [T in AnswerType]: AnswerRenderer<T> } = {
         };
         for (const text of shuffled(items)) {
             const row: HTMLElement = h('li', { 'data-text': text }, h('span', {}, text));
-            const up = round('up', `Subir: ${text}`, () => move(row, -1, up));
-            const down = round('down', `Bajar: ${text}`, () => move(row, 1, down));
+            const up = round('up', t('Subir: {text}', { text }), () => move(row, -1, up));
+            const down = round('down', t('Bajar: {text}', { text }), () => move(row, 1, down));
             row.append(up, down);
             list.append(row);
         }
@@ -266,7 +267,7 @@ const RENDERERS: { [T in AnswerType]: AnswerRenderer<T> } = {
         return h('table', { class: 'puzzle__grid' }, ...cells.map((row, r) => h('tr', {}, ...row.map((cell, c) => {
             if (!isBlank(cell)) return h('td', {}, cell);
             const input = h('input', {
-                type: 'text', maxlength: 5, 'aria-label': `Fila ${r + 1}, columna ${c + 1}`, autocomplete: 'off', 'data-focus': inputs.length === 0,
+                type: 'text', maxlength: 5, 'aria-label': t('Fila {fila}, columna {columna}', { fila: r + 1, columna: c + 1 }), autocomplete: 'off', 'data-focus': inputs.length === 0,
                 ...(cells.flat().filter(isBlank).every((text) => /^\?\d+$/.test(text)) && { inputmode: 'numeric' }),
                 on: { input: () => {
                     const texts = inputs.map(({ value }) => value.trim());
@@ -288,7 +289,7 @@ const RENDERERS: { [T in AnswerType]: AnswerRenderer<T> } = {
             mark.style.top = `${y * 100}%`;
             set({ x, y });
         };
-        const picture = h('div', { class: 'puzzle__point', tabindex: '0', 'data-focus': true, 'aria-label': 'Pulsa sobre la imagen, o usa las flechas',
+        const picture = h('div', { class: 'puzzle__point', tabindex: '0', 'data-focus': true, 'aria-label': t('Pulsa sobre la imagen, o usa las flechas'),
             on: { click: (event) => {
                 const box = picture.getBoundingClientRect();
                 place((event.clientX - box.left) / box.width, (event.clientY - box.top) / box.height);
@@ -309,9 +310,9 @@ const RENDERERS: { [T in AnswerType]: AnswerRenderer<T> } = {
     },
 
     item: (_spec, { inventory, set }) => inventory.length === 0
-        ? h('p', { class: 'puzzle__empty' }, 'No llevas ningún objeto que puedas usar.')
+        ? h('p', { class: 'puzzle__empty' }, t('No llevas ningún objeto que puedas usar.'))
         : pick('puzzle__items', inventory.map((value) => ({
-            value, content: [h('span', { class: 'puzzle__item-icon', html: icon(/llave/.test(value) ? 'key' : 'bag') }), itemLabel(value)],
+            value, content: [h('span', { class: 'puzzle__item-icon', html: icon(/llave/.test(value) ? 'key' : 'bag') }), t(itemLabel(value))],
         })), false, ([value]) => set(value)),
 };
 

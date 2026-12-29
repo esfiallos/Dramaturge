@@ -11,6 +11,8 @@ import type { GameContent } from '../core/content.ts';
 import type { PuzzleResult } from '../core/EngineHooks.ts';
 import type { GameState } from '../core/State.ts';
 import { isCorrect } from './puzzle/answers.ts';
+import { t } from '../core/i18n.ts';
+import { mapPuzzle } from './puzzle/texts.ts';
 import { loadPuzzle } from './puzzle/load.ts';
 import { type PuzzleAnswer, type PuzzleData, type PuzzleHost, scoreWith } from './puzzle/types.ts';
 
@@ -70,7 +72,7 @@ export class PuzzleSystem {
         const state = this.#getState();
         let puzzle: PuzzleData;
         try {
-            puzzle = await this.#load(puzzleId);
+            puzzle = mapPuzzle(await this.#load(puzzleId), t);
         } catch (error) {
             console.error('[PuzzleSystem]', (error as Error).message);
             return { passed: false, score: 0 };

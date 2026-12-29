@@ -3,10 +3,12 @@
 import type { PlaceData } from '../src/core/content.ts';
 import type { EndingData } from '../src/core/endings.ts';
 import type { CgData } from '../src/core/gallery.ts';
+import type { InterfaceData } from '../src/core/interface.ts';
 import type { ProjectContent } from '../src/core/lang/content.ts';
 import type { CharacterData } from '../src/core/models/Character.ts';
 import type { StoryMoment } from '../src/core/story.ts';
 import type { TitleVersion } from '../src/core/titles.ts';
+import { type Languages, NO_LANGUAGES } from '../src/ui/language.ts';
 import { mergeScenes, type SceneInfo } from './scenes/rules.ts';
 
 const API = '/__taller';
@@ -158,6 +160,30 @@ export async function openEndings(): Promise<{ endings: EndingData[]; version: s
 }
 export const saveEndings = (endings: EndingData[], version: string | null) =>
     request<{ version: string }>('/endings', json('PUT', { text: `${JSON.stringify(endings, null, 4)}\n`, version }));
+/** `public/interface.json`: aspecto, menús y paneles propios. */
+export async function openInterface(): Promise<{ ui: InterfaceData; version: string | null }> {
+    const { text, version } = await request<{ text: string; version: string | null }>('/interface');
+    return { ui: JSON.parse(text), version };
+}
+export const saveInterface = (ui: InterfaceData, version: string | null) =>
+    request<{ version: string }>('/interface', json('PUT', { text: `${JSON.stringify(ui, null, 4)}\n`, version }));
+/** Sube una imagen a `public/assets/ui/` y devuelve su ruta desde `public/assets/`. */
+export const uploadUiImage = async (name: string, file: Blob) =>
+    (await request<{ src: string }>(at('ui-image', name), { method: 'PUT', body: file })).src;
+/** `public/languages.json`: a qué idiomas se ha traducido la novela. */
+export async function openLanguages(): Promise<{ file: Languages; version: string | null }> {
+    const { text, version } = await request<{ text: string; version: string | null }>('/languages');
+    return { file: JSON.parse(text) ?? NO_LANGUAGES, version };
+}
+export const saveLanguages = (file: Languages, version: string | null) =>
+    request<{ version: string }>('/languages', json('PUT', { text: `${JSON.stringify(file, null, 4)}\n`, version }));
+/** `public/lang/<id>.json`: cada texto con su traducción. */
+export async function openTexts(id: string): Promise<{ texts: Record<string, string>; version: string | null }> {
+    const { text, version } = await request<{ text: string; version: string | null }>(at('lang', id));
+    return { texts: JSON.parse(text), version };
+}
+export const saveTexts = (id: string, texts: Record<string, string>, version: string | null) =>
+    request<{ version: string }>(at('lang', id), json('PUT', { text: `${JSON.stringify(texts, null, 4)}\n`, version }));
 /** Sube una ilustración a `public/assets/cg/` y devuelve su ruta desde `public/assets/`. */
 export const uploadCg = async (name: string, file: Blob) =>
     (await request<{ src: string }>(at('cg', name), { method: 'PUT', body: file })).src;

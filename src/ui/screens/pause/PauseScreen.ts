@@ -1,6 +1,8 @@
 import './pause.css';
+import { t } from '../../../core/i18n.ts';
+import type { InterfaceData } from '../../../core/interface.ts';
 import { h } from '../../dom.ts';
-import { iconButton } from '../../components/sheet.ts';
+import { createMenu, type Menu } from '../../components/menu.ts';
 import type { Screen } from '../../ScreenManager.ts';
 
 export interface PauseActions {
@@ -12,35 +14,30 @@ export interface PauseActions {
     onBacklog(): void;
     onSettings(): void;
     onExit(): void;
+    onPanel(id: string): void;
 }
 
 export class PauseScreen implements Screen {
     readonly name = 'pause';
     readonly root: HTMLElement;
     readonly #where = h('p', { class: 'pause__where' });
+    readonly menu: Menu;
 
-    readonly #story: HTMLButtonElement;
-
-    constructor(actions: PauseActions) {
-        this.#story = iconButton('tapestry', 'Historia', actions.onStory);
-        this.#story.hidden = true;
+    constructor(ui: InterfaceData, actions: PauseActions) {
+        this.menu = createMenu('pause', ui, {
+            resume: actions.onResume, save: actions.onSave, load: actions.onLoad, cast: actions.onCast,
+            story: actions.onStory, backlog: actions.onBacklog, settings: actions.onSettings, exit: actions.onExit,
+        }, actions.onPanel);
+        this.setHasStory(false);
         this.root = h('section', { class: 'stitched' },
-            h('h1', { class: 'plaque' }, 'Pausa'),
+            h('h1', { class: 'plaque' }, t('Pausa')),
             h('div', { class: 'pause__card frame' },
-                this.#where,
-                iconButton('play', 'Continuar', actions.onResume, 'btn btn--primary'),
-                iconButton('save', 'Guardar partida', actions.onSave),
-                iconButton('folder', 'Cargar partida', actions.onLoad),
-                iconButton('people', 'Personajes', actions.onCast),
-                this.#story,
-                iconButton('book', 'Historial', actions.onBacklog),
-                iconButton('gear', 'Ajustes', actions.onSettings),
-                iconButton('home', 'Volver al inicio', actions.onExit, 'btn btn--quiet')));
+                this.#where, ...this.menu.buttons));
     }
 
     /** Sin momentos escritos no hay tapiz que enseñar. */
     setHasStory(hasStory: boolean): void {
-        this.#story.hidden = !hasStory;
+        this.menu.button('story').hidden = !hasStory;
     }
 
     update(sceneName: string, playTime: string): void {

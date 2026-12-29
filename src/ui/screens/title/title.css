@@ -18,6 +18,9 @@
 .screen--title .title__name h1 { font: 700 4.1rem/1 var(--font-display); color: #ffe9c4; text-shadow: 0 .2rem 0 #1d1230; }
 .screen--title .title__name p { margin-top: .5rem; font: italic 400 1.45rem var(--font-body); color: #f3b98c; }
 .screen--title .title__menu { display: grid; gap: .65rem; width: 18.5rem; }
+/* Con más de seis botones no cabrían en una columna. */
+.screen--title .title__menu:has(> :nth-child(7 of :not([hidden]))) { grid-template-columns: 1fr 1fr; width: 24.5rem; }
+.screen--title .title__menu:has(> :nth-child(7 of :not([hidden]))) .btn { padding-inline: .6rem; font-size: 1.1rem; }
 .screen--title .title__engine { position: absolute; left: 1.6rem; bottom: 1rem; display: flex; align-items: center; gap: .6rem; font-size: 1rem; color: #d8bfd6; }
 .screen--title .title__engine svg { display: block; width: 1.5rem; height: 1.65rem; color: #e0a83a; }
 .screen--title .title__engine a { margin-left: .5rem; color: #ffc98a; }

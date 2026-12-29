@@ -1,4 +1,7 @@
 .screen--pause { display: grid; align-content: center; justify-items: center; }
 .screen--pause .plaque { z-index: 1; margin-bottom: -1.6rem; }
 .screen--pause .pause__card { display: grid; gap: .6rem; width: 24rem; padding: 3rem 3.2rem 2.2rem; }
+/* Con más de ocho botones no cabrían en una columna. */
+.screen--pause .pause__card:has(> :nth-child(9 of .btn:not([hidden]))) { grid-template-columns: 1fr 1fr; width: 42rem; }
+.screen--pause .pause__card:has(> :nth-child(9 of .btn:not([hidden]))) :is(.pause__where, .btn--quiet) { grid-column: 1 / -1; }
 .screen--pause .pause__where { margin-bottom: .4rem; text-align: center; color: var(--ink-soft); }

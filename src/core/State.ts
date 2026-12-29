@@ -1,6 +1,6 @@
 // src/core/State.ts
 
-import type { FrameStyle, Mood } from './parser/Instruction.ts';
+import type { FrameStyle, Mood, Weather } from './parser/Instruction.ts';
 
 // ─── Tipos ────────────────────────────────────────────────────────────────────
 
@@ -45,6 +45,13 @@ export interface CameraSnapshot {
     roll: number;
 }
 
+/** Una línea de la página, tal como está en el guion. */
+export interface PageLine {
+    /** null en la narración. */
+    actor: string | null;
+    text: string;
+}
+
 export type TextboxMode = 'dialogue' | 'narrate';
 
 export interface VisualState {
@@ -67,6 +74,10 @@ export interface VisualState {
     frame?: FrameStyle;
     /** Emoción que tiñe la escena. Ausente = calma. */
     mood?: Mood;
+    /** El tiempo que hace. Ausente = despejado. */
+    weather?: { kind: Weather; intensity: number };
+    /** Lo escrito en la página, con el texto a página completa. Ausente = cuadro normal. */
+    page?: PageLine[];
 }
 
 /** Snapshot plano de una partida: lo que se serializa a Dexie o a JSON. */
@@ -238,6 +249,8 @@ export class GameState {
             ...(snapshot.visualState?.motion && { motion: snapshot.visualState.motion }),
             ...(snapshot.visualState?.frame && { frame: snapshot.visualState.frame }),
             ...(snapshot.visualState?.mood && { mood: snapshot.visualState.mood }),
+            ...(snapshot.visualState?.weather && { weather: { ...snapshot.visualState.weather } }),
+            ...(snapshot.visualState?.page && { page: [...snapshot.visualState.page] }),
         };
     }
 
@@ -333,6 +346,8 @@ export class GameState {
                 ...(this.visualState.motion && { motion: this.visualState.motion }),
                 ...(this.visualState.frame && { frame: this.visualState.frame }),
                 ...(this.visualState.mood && { mood: this.visualState.mood }),
+                ...(this.visualState.weather && { weather: { ...this.visualState.weather } }),
+                ...(this.visualState.page && { page: [...this.visualState.page] }),
             },
             savedAt:  this.savedAt,
             playTime: this.playTime,

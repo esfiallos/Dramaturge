@@ -3,7 +3,7 @@ import { cgProblems, imageOf, looseImages, titleFrom, unlisted } from '../dev/ga
 import { galleryItems, type CgData } from '../src/core/gallery.ts';
 
 const catalog: CgData[] = [
-    { id: 'reunion', title: 'La reunión', image: 'cg/reunion.png', hint: 'Capítulo 1' },
+    { id: 'reunion', title: 'La reunión', image: 'cg/reunion.png', hint: 'Capítulo 1', text: 'Por fin juntos.', note: 'Otoño' },
     { id: 'final', title: 'El final' },
 ];
 const entry = (id: string) => ({ id, title: `viejo ${id}`, path: `/assets/cg/${id}`, unlockedAt: 1 });
@@ -14,6 +14,7 @@ describe('galería del jugador', () => {
         expect(reunion).toMatchObject({ unlocked: false, hint: 'Capítulo 1', sources: [] });
         expect(final).toMatchObject({ unlocked: true, title: 'El final' });
         expect(final.sources[0]).toMatch(/assets\/cg\/final\.webp$/);
+        expect(galleryItems(catalog, [entry('reunion')])[0]).toMatchObject({ text: 'Por fin juntos.', note: 'Otoño' });
         expect(galleryItems(catalog, [entry('reunion')])[0].sources).toEqual([expect.stringMatching(/assets\/cg\/reunion\.png$/)]);
     });
     it('conserva lo desbloqueado que no está en el catálogo', () => {

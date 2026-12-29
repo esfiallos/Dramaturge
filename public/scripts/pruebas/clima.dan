@@ -1,0 +1,20 @@
+# Ensayo: clima, texto a página completa y releer con ← o la rueda
+bg.set forest fade
+weather rain
+show valeria:neutral at center fade
+valeria:neutral "Ya empieza a llover."
+mode nvl
+narrate "La lluvia llegó sin avisar, primero en las hojas y después en el camino."
+valeria:triste "Deberíamos volver."
+narrate "Nadie se movió."
+nvl clear
+narrate "Página nueva. Las líneas se acumulan hasta que se pide otra, o hasta que no caben."
+mode adv
+weather snow 0.8 3s
+valeria:neutral "Ahora nieva. Pulsa la flecha izquierda para releer."
+weather fog
+narrate "Niebla."
+weather embers 1
+narrate "Brasas."
+weather off
+valeria:neutral "Y despeja."

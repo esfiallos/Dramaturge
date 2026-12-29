@@ -74,6 +74,8 @@ const WRITERS: Record<Exclude<MatchedInstruction['type'], 'UNKNOWN'> | 'COMMENT'
     COMMENT:   (v) => `# ${v.text ?? ''}`,
     DIALOGUE:  (v) => words(`${v.actor}:${v.pose}`, quote(v.text), v.vo && `[${v.vo}]`),
     NARRATE:   (v) => words('narrate', quote(v.text)),
+    TEXT_MODE: (v) => `mode ${v.mode}`,
+    NVL_CLEAR: () => 'nvl clear',
 
     PAWN_LOAD:   (v) => `pawn ${v.names}`,
     SPRITE_SHOW: (v) => words(`show ${v.actor}:${v.pose} at ${v.slot}`, entrance(v), timing(v)),
@@ -85,6 +87,8 @@ const WRITERS: Record<Exclude<MatchedInstruction['type'], 'UNKNOWN'> | 'COMMENT'
     BG_MOTION: (v) => `bg.motion ${v.motion}`,
     FRAME:     (v) => words(`frame ${v.style}`, v.time && canonicalDuration(v.time)),
     MOOD:      (v) => words(`mood ${v.mood}`, v.time && canonicalDuration(v.time)),
+
+    WEATHER:   (v) => words(`weather ${v.kind}`, v.kind !== 'off' && v.amount, v.time && canonicalDuration(v.time)),
 
     CARD:       (v) => words(`card ${v.actor}`, timing({ ...v, ease: undefined })),
     CARD_PLACE: (v) => words(`card place ${v.place}`, timing({ ...v, ease: undefined })),

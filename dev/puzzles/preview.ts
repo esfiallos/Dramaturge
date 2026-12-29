@@ -6,8 +6,12 @@ import { GameState } from '../../src/core/State.ts';
 import { PuzzleSystem } from '../../src/modules/PuzzleSystem.ts';
 import type { PuzzleData } from '../../src/modules/puzzle/types.ts';
 import { NOVEL } from '../../src/novel.ts';
+import { loadInterface } from '../../src/core/interface.ts';
+import { applyInterface } from '../../src/ui/theme.ts';
 import { PuzzleFlow } from '../../src/ui/PuzzleFlow.ts';
 import { ScreenManager } from '../../src/ui/ScreenManager.ts';
+
+applyInterface(await loadInterface());
 
 const message = document.getElementById('preview-message')!;
 const screens = new ScreenManager(document.getElementById('stage')!);

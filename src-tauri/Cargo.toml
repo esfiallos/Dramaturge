@@ -1,0 +1,16 @@
+# La ventana de escritorio. El juego entero está en la web compilada (`dist/`).
+[package]
+name = "dramaturge"
+version = "0.0.0" # la de verdad sale de package.json (tauri.conf.json)
+edition = "2024"
+rust-version = "1.92"
+
+[lib]
+name = "app_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = "2.8.1"
+
+[dependencies]
+tauri = "2.13.1"

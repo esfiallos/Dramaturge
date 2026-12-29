@@ -1,5 +1,5 @@
 /* Paleta y fuentes. Única fuente de color del juego y de /dev. */
-@import url('https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@400;500;700&family=Alegreya:ital,wght@0,400;0,500;0,700;1,400;1,500&family=Almendra:wght@400;700&display=swap');
+@import './fonts.css';
 
 :root {
     --paper:       #fdf5e4;
@@ -12,6 +12,13 @@
     --wood:        #7a4b59;
     --wood-dark:   #4a2c3d;
     --night:       #2c2140;
+    --night-ink:   #fff3dc;
+    --backdrop:    #3a2553;
+    --trim:        #e0b06a;
+    --btn-top:     #8d5a67;
+    --btn-bottom:  #6d4252;
+    --btn-ink:     #fff3dc;
+    --primary-ink: var(--ink);
 
     /* Acertijos */
     --slate:       #1b3640;

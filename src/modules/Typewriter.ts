@@ -57,7 +57,14 @@ export class Typewriter {
     #text  = '';
     #onDone: (() => void) | null = null;
 
-    constructor(private readonly element: HTMLElement) {}
+    constructor(private element: HTMLElement) {}
+
+    /** Escribe en otro sitio desde ahora. Lo que había en el anterior se queda. */
+    into(element: HTMLElement): void {
+        cancelAnimationFrame(this.#frame);
+        this.#onDone = null;
+        this.element = element;
+    }
 
     /** true mientras quedan caracteres por aparecer. */
     get isTyping(): boolean {

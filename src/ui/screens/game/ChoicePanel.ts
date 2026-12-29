@@ -1,6 +1,7 @@
 // Las opciones de una elección, sobre la escena. Lo usan el juego y la vista previa de /dev.
 
 import './choice.css';
+import { t } from '../../../core/i18n.ts';
 import type { ChoiceQuestion } from '../../../core/EngineHooks.ts';
 import { richText } from '../../../modules/richText.ts';
 import { h } from '../../dom.ts';
@@ -9,7 +10,7 @@ import { h } from '../../dom.ts';
 const GUARD_MS = 350;
 
 export class ChoicePanel {
-    readonly root = h('div', { class: 'choice', role: 'group', 'aria-label': 'Elige una opción', hidden: true });
+    readonly root = h('div', { class: 'choice', role: 'group', 'aria-label': t('Elige una opción'), hidden: true });
     #answer: ((index: number) => void) | null = null;
     #shownAt = 0;
 
