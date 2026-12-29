@@ -8,7 +8,7 @@
 //   Añadir un método aquí. Los módulos externos solo ven métodos
 //   con nombres de dominio (listUnlockedCGs, deleteSlot…), nunca tablas.
 
-import { GameState, type GameStateInput, type SaveData, type SaveSlotId } from './State.ts';
+import { GameState, SAVE_VERSION, type GameStateInput, type SaveData, type SaveSlotId } from './State.ts';
 import type { CgEntry, DramaturgeDB } from './database/db.ts';
 
 export type { CgEntry, SaveData, SaveSlotId };
@@ -127,6 +127,9 @@ export function parseSaveFile(text: string): GameStateInput {
     }
     if (candidate.currentIndex !== undefined && typeof candidate.currentIndex !== 'number') {
         throw new Error('`currentIndex` debe ser un número.');
+    }
+    if (typeof candidate.saveVersion === 'number' && candidate.saveVersion > SAVE_VERSION) {
+        throw new Error('la partida es de una versión más nueva del juego.');
     }
     return candidate as GameStateInput;
 }

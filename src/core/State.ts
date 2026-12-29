@@ -71,10 +71,14 @@ export interface VisualState {
 
 /** Snapshot plano de una partida: lo que se serializa a Dexie o a JSON. */
 export interface GameStateSnapshot {
+    /** Formato de la partida. Ausente en las anteriores a la 2, que no tienen `script`. */
+    saveVersion?: number;
     currentFile: string;
     /** Instrucción por la que se sigue al cargar. */
     currentIndex: number;
     highWaterMark: number;
+    /** Huellas de la escena al guardar: sitúan la partida si el guion cambia. Ver `anchor.ts`. */
+    script?: string | null;
     flags: Record<string, FlagValue>;
     inventory: string[];
     /** Puntaje acumulado de puzzles (DRM-079). Ausente en saves anteriores. */
@@ -113,6 +117,9 @@ export type GameStateInput = Partial<Omit<GameStateSnapshot, 'audioSettings' | '
 
 const DEFAULT_FILE = 'inicio.dan';
 
+/** Se sube al cambiar lo que guarda una partida de forma que un motor anterior no la entienda. */
+export const SAVE_VERSION = 2;
+
 // ─── GameState ────────────────────────────────────────────────────────────────
 
 /**
@@ -146,6 +153,9 @@ export class GameState {
      * El modo skip solo avanza hasta este punto — nunca más allá.
      */
     highWaterMark: number;
+
+    /** Huellas de la escena en la que valen esos dos índices. Null en partidas antiguas. */
+    script: string | null;
 
     // ── Historia y objetos ─────────────────────────────────────────────────
 
@@ -199,6 +209,7 @@ export class GameState {
         this.currentFile   = snapshot.currentFile   ?? DEFAULT_FILE;
         this.currentIndex  = snapshot.currentIndex  ?? 0;
         this.highWaterMark = snapshot.highWaterMark ?? 0;
+        this.script        = snapshot.script        ?? null;
         this.flags         = snapshot.flags         ?? {};
         this.inventory     = snapshot.inventory     ?? [];
         this.score         = snapshot.score         ?? 0;
@@ -297,9 +308,11 @@ export class GameState {
     /** Devuelve un snapshot plano listo para Dexie o exportar a JSON. */
     toJSON(): GameStateSnapshot {
         return {
+            saveVersion:   SAVE_VERSION,
             currentFile:   this.currentFile,
             currentIndex:  this.currentIndex,
             highWaterMark: this.highWaterMark,
+            script:        this.script,
             flags:         { ...this.flags },
             inventory:     [...this.inventory],
             score:         this.score,
@@ -336,6 +349,7 @@ export class GameState {
         this.currentFile   = DEFAULT_FILE;
         this.currentIndex  = 0;
         this.highWaterMark = 0;
+        this.script        = null;
         this.flags         = {};
         this.inventory     = [];
         this.score         = 0;

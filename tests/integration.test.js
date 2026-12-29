@@ -647,6 +647,24 @@ narrate "No leída."
         expect(engine.currentIndex).toBe(2);
     });
 
+    it('DRM-025: una partida guardada sigue en su frase aunque se añadan líneas arriba', async () => {
+        const { engine } = createTestEngine();
+        await runScript(engine, 'narrate "Uno."\nnarrate "Dos."\nnarrate "Tres."', 2);
+        engine.stopAllReadingModes();
+        await engine.saveToSlot('slot_1');
+        const saved = GameState.fromJSON(JSON.parse(JSON.stringify(engine.state.toJSON())));
+        const textAt = (game) => /** @type {any} */ (game.instructions[game.currentIndex]).text;
+        const reading = /** @type {any} */ (engine.instructions[saved.currentIndex]).text;
+        const { currentIndex, highWaterMark } = saved;
+
+        const next = createTestEngine().engine;
+        await next.loadScript(parser.parse('narrate "Nueva."\nwait 1s\nnarrate "Uno."\nnarrate "Dos."\nnarrate "Tres."'));
+        expect(await next.resumeFromState(saved)).toBe(true);
+        expect(textAt(next)).toBe(reading);
+        expect(next.currentIndex).toBe(currentIndex + 2);
+        expect(next.highWaterMark).toBe(highWaterMark + 2);
+    });
+
     it('en una escena nueva la primera línea no se considera leída', async () => {
         const { engine, renderer } = createTestEngine();
 

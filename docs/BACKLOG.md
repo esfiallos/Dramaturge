@@ -75,7 +75,7 @@ A 3 pts/semana, **el MVP (solo Must) son ~53 sprints ≈ 12–13 meses** (el edi
 | DRM-022 | Migración Dexie: la DB solo guarda datos del jugador | 2 | M | C3 | Nueva `version(N+1)` retira `characters`/`puzzles`/`inventory`; los saves y la galería existentes sobreviven (test). |
 | ✅ DRM-023 | `/dev/characters.html` edita `characters.json` en disco | 3 | M | C4 | Guardar escribe el archivo vía el endpoint del dev server (depende de DRM-100). |
 | DRM-024 | Manifiesto de assets generado en build | 2 | S | C5, D7 | `resolveAudioPath`/fondos usan el manifiesto; sin `fetch HEAD`; funciona offline con SW. |
-| DRM-025 | Saves robustos: `saveVersion` + anclaje estable de línea | 3 | M | §6 | Un save hecho antes de editar un `.dan` (añadir líneas arriba) reanuda en la línea correcta o avisa; saves antiguos migrados. |
+| ✅ DRM-025 | Saves robustos: `saveVersion` + anclaje estable de línea | 3 | M | §6 | Un save hecho antes de editar un `.dan` (añadir líneas arriba) reanuda en la línea correcta o avisa; saves antiguos migrados. Hecho con huellas de la escena (`src/core/anchor.ts`); también siguen a una escena renombrada. |
 
 ## E3 — Koedan 2.0
 
@@ -140,7 +140,7 @@ A 3 pts/semana, **el MVP (solo Must) son ~53 sprints ≈ 12–13 meses** (el edi
 | ID | Historia | Pts | Prio | Ref | Criterios de aceptación |
 |---|---|---|---|---|---|
 | DRM-100 | Plugin del dev server de Vite: API para listar/leer/escribir scripts y contenido | 2 | M | W3 | Solo activo en `npm run dev`; rutas restringidas a `public/scripts` y `content/`. |
-| DRM-101 | Explorador de escenas + guardar en disco | 2 | M | W3 | Crear, abrir, renombrar y guardar `.dan` desde el editor. Hecho: panel por capítulos, `Ctrl+P`, título, orden, estado, duplicar y borrar. Falta renombrar y mover archivos, que necesita DRM-025. |
+| ✅ DRM-101 | Explorador de escenas + guardar en disco | 2 | M | W3 | Crear, abrir, renombrar y guardar `.dan` desde el editor. Hecho: panel por capítulos, `Ctrl+P`, título, orden, estado, duplicar, renombrar, mover y borrar. |
 | DRM-102 | Panel de diagnósticos en vivo | 2 | M | W1 | Actualización al escribir (con debounce); clic → línea; subrayado en el texto. |
 | DRM-103 | Resaltado de sintaxis (CodeMirror 6) | 3 | M | W2 | Gramática Koedan; tema acorde al diseño del motor. |
 | DRM-104 | Autocompletado contextual | 3 | M | W2 | Instrucciones, actores, poses del actor, assets, puzzles y escenas, según la posición del cursor. |

@@ -4,6 +4,8 @@
 // "Saltar" funcione al releer. Es por índice de instrucción: si el guion cambia,
 // la marca es aproximada. La versión definitiva (por ID de línea) es DRM-091.
 
+import { currentFile, type MovedScenes } from './moved.ts';
+
 const STORAGE_KEY = 'dramaturge.read';
 
 export class ReadProgress {
@@ -14,6 +16,17 @@ export class ReadProgress {
             this.#marks = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '{}') ?? {};
         } catch {
             // Almacenamiento bloqueado o dañado: se empieza de cero.
+        }
+    }
+
+    /** Lo leído de una escena sigue siendo suyo cuando cambia de nombre. */
+    follow(moved: MovedScenes): void {
+        for (const file of Object.keys(this.#marks)) {
+            const target = currentFile(moved, file);
+            if (target === file) continue;
+            const count = this.#marks[file];
+            delete this.#marks[file];
+            this.set(target, count);
         }
     }
 

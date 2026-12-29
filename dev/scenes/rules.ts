@@ -4,6 +4,7 @@ import type { EndingData } from '../../src/core/endings.ts';
 import { KParser } from '../../src/core/parser/Parser.ts';
 import type { StoryMoment } from '../../src/core/story.ts';
 import type { TitleVersion } from '../../src/core/titles.ts';
+import { idFrom } from '../characters/rules.ts';
 import { sceneLabel } from '../../src/ui/sceneLabel.ts';
 
 export type SceneStatus = 'draft' | 'review' | 'ready';
@@ -77,6 +78,32 @@ export function moveScene(scenes: SceneInfo[], path: string, step: -1 | 1): Scen
     const next = [...scenes];
     [next[from], next[scenes.indexOf(other)]] = [other, next[from]];
     return next;
+}
+
+/** Carpetas que un `goto` sabe leer: sin guiones. */
+export const FOLDER = /^\w+(\/\w+)*$/;
+
+/** Archivo para ese nombre dentro de la carpeta, sin pisar otro. Vacío si el nombre no tiene letras ni números. */
+export function pathFor(name: string, folder: string, taken: string[]): string {
+    const prefix = folder ? `${folder}/` : '';
+    const id = idFrom(name, taken.filter((path) => folderOf(path) === folder).map((path) => path.slice(prefix.length).toLowerCase()));
+    return id && `${prefix}${id}`;
+}
+
+/** El guion con sus `goto` a `from` cambiados por `to`. Solo los de verdad: no toca textos ni notas. */
+export function renameInScript(text: string, from: string, to: string): string {
+    if (!text.includes(from)) return text;
+    const lines = text.split('\n');
+    for (const { instruction, line } of new KParser().outline(text.replace(/\r\n/g, '\n'))) {
+        if (instruction.type === 'GOTO' && instruction.target === from) lines[line] = lines[line].replace(from, to);
+    }
+    return lines.join('\n');
+}
+
+/** Nombres antiguos tras un cambio más: todos llevan al de ahora, y el nuevo deja de ser antiguo. */
+export function addMove(moved: Record<string, string>, from: string, to: string): Record<string, string> {
+    const next = Object.entries({ ...moved, [from]: to }).map(([old, now]) => [old, now === from ? to : now]);
+    return Object.fromEntries(next.filter(([old]) => old !== to));
 }
 
 export interface UseSources {

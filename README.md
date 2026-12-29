@@ -110,6 +110,7 @@ Node.js 20.19+ o 22.12+ (requisito de Vite 7). Sin otras dependencias de sistema
 | `public/story.json` | — | Momentos del tapiz · se editan en `/dev/story.html` · los decide `src/core/story.ts` |
 | `public/endings.json` | — | Finales y sus reglas · se editan en `/dev/endings.html` · elige `src/core/endings.ts` |
 | `public/scenes.json` | — | Nombre, orden y estado de las escenas en el taller · se editan en el panel «Escenas» del editor · el juego no lo lee |
+| `public/moved.json` | — | Escenas renombradas: de la ruta antigua a la de ahora · lo escribe el taller · las partidas guardadas lo siguen con `src/core/moved.ts` |
 | `public/title.json` | — | Portadas y cuándo sale cada una · se editan en `/dev/title.html` · elige `src/core/titles.ts` |
 | `src/modules/Renderer.ts` | `Renderer` | Lo que se ve en la escena: cuadro de texto, fundidos, efectos · letterbox 16:9 |
 | `src/modules/stage/` | `Director` · `Stage` | Reproducción de animaciones · fondo, personajes y cámara (PixiJS v8) · tiempos por defecto |

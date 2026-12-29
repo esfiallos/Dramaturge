@@ -35,6 +35,8 @@ export interface Project extends ProjectContent {
     spriteFolders: string[];
     /** Imágenes que puede usar un acertijo, desde `public/assets/`. */
     images: string[];
+    /** Escenas que cambiaron de nombre: de la ruta antigua a la de ahora. */
+    moved: Record<string, string>;
     /** Marcas que ponen las escenas, con cada valor: `{ key: 'miki_confio', value: 'true' }`. */
     flags: { key: string; value: string }[];
 }
@@ -92,6 +94,8 @@ export const openScene = (path: string) => request<ProjectFile>(at('scene', path
 export const saveScene = (path: string, text: string, version: string | null) =>
     request<{ version: string }>(at('scene', path), json('PUT', { text, version }));
 
+/** Cambia el nombre del archivo y todo lo que lo nombra. */
+export const renameScene = (path: string, to: string, version: string) => request(at('scene-name', path), json('PUT', { to, version }));
 export const deleteScene = (path: string, version: string) => request(at('scene', path), json('DELETE', { version }));
 /** `public/scenes.json`: puede faltar alguna escena, o nombrar una que ya no está. Ver `mergeScenes`. */
 export async function openSceneList(): Promise<{ scenes: SceneInfo[]; version: string | null }> {
