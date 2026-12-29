@@ -104,8 +104,11 @@ gestiona en [`BACKLOG.md`](BACKLOG.md).
 - [x] Cámara: `zoom`, `pan`, `roll`, `shake`, `reset` (DRM-056)
 - [x] Renderer en TypeScript y dividido: Director, Stage, Typewriter (DRM-016)
 - [x] Cargar vuelve a la frase o al acertijo en que se guardó
+- [x] Las partidas aguantan cambios del guion y escenas renombradas (DRM-025)
+- [x] Quien ya jugó recibe los guiones nuevos: el service worker los pide a la red
 - [x] Velocidad del texto en Ajustes; modo automático según la longitud
 - [x] Transiciones de cine en `bg.set` y `goto`: `iris`, `wipe`, `clock`, `burn` (parte de DRM-055)
+- [x] Transiciones de estilo anime: `slash`, `shards`, `lines`, `eyes`, `whip`
 - [ ] Ajustar tiempos por defecto tras probarlos en un navegador a 60 fps
 
 ## Pantalla de título
@@ -130,6 +133,10 @@ gestiona en [`BACKLOG.md`](BACKLOG.md).
 - [x] Guardar, abrir y crear escenas en `public/scripts/`
 - [x] Avisos de contenido inexistente (parte de DRM-031; falta actor sin `pawn`)
 - [x] «Probar desde aquí»
+- [x] Organizador de escenas: capítulos, orden, estado y buscador `Ctrl+P` (DRM-101)
+- [x] Renombrar y mover escenas, corrigiendo todo lo que las usa
+- [x] «Insertar» (`Ctrl+K`), favoritos en la barra y búsqueda por lo que hace cada acción
+- [x] Galería de transiciones con miniaturas en movimiento
 - [x] Estilos de texto en el juego y desde la selección: menú «Estilo», Ctrl+B, Ctrl+I (DRM-036 y DRM-117)
 - [x] Elecciones: `choice`, con ficha para escribir, ordenar y condicionar las opciones (DRM-040)
 - [x] Página «Galería»: qué ilustraciones se desbloquean, con qué pista y en qué escena

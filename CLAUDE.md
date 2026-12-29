@@ -40,7 +40,7 @@ Motor propio de novela visual (misterio, aventura, mundo fantástico). **Dramatu
 | Galería: datos / página (`/dev/gallery.html`) y sus reglas / qué ve el jugador | `public/gallery.json` / `dev/gallery.ts`, `dev/gallery/rules.ts` / `src/core/gallery.ts` |
 | Estilos del texto (`{rojo}`, `{b}`): reglas / pintarlos / colores | `src/core/markup.ts` / `src/modules/richText.ts` / `tokens.css`, `rich.css` |
 | Elecciones: panel del juego / ficha del editor | `src/ui/screens/game/ChoicePanel.ts`, `choice.css` / `dev/editor/inspector.ts` |
-| Transiciones de cine (iris, cortinilla, reloj, película quemada) | `src/modules/stage/curtain.ts` |
+| Transiciones: cuáles hay y qué admiten / telón / las de estilo anime / galería del editor | `src/core/parser/transitions.ts` / `src/modules/stage/curtain.ts` / `cuts.ts` / `dev/editor/transitions.ts` |
 | Esferas y barrido / fondo vivo y parallax | `src/modules/stage/veils.ts` / `ambient.ts` |
 | Personajes, fondo, cámara / cuadro de texto y fundidos | `src/modules/stage/` / `src/modules/Renderer.ts`, `Typewriter.ts` |
 | Herramientas de desarrollo | `dev/` (piezas comunes en `dev/shared/`) |

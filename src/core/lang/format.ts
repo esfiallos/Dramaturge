@@ -4,6 +4,7 @@
 // Es el único sitio que sabe dónde va cada palabra: el editor nunca monta
 // texto de guion por su cuenta.
 
+import { isScreenEffect, TRANSITIONS } from '../parser/transitions.ts';
 import type { MatchedInstruction, Statement } from '../parser/Parser.ts';
 
 /** Campos de una instrucción como texto. Un campo vacío o ausente se omite. */
@@ -47,7 +48,11 @@ const entrance = ({ effect, side }: Values) => words(effect,
     (effect === 'slide' || (effect === 'sweep' && (side === 'left' || side === 'right'))) && side);
 
 /** Detalles de una transición de pantalla: solo los que ese efecto usa. */
-const screen = ({ effect, side, at }: Values) => words(effect === 'wipe' && side, (effect === 'iris' || effect === 'burn') && at && `at ${at}`);
+const screen = ({ effect, side, at }: Values) => {
+    if (!isScreenEffect(effect)) return '';
+    const uses = TRANSITIONS[effect];
+    return words(uses.side && side, uses.at && at && `at ${at}`);
+};
 
 type Writer = (values: Values) => string;
 

@@ -1,0 +1,16 @@
+# Transiciones al estilo del anime. Escena de ensayo: no es parte de la historia.
+
+pawn valeria, miki
+bg.set forest fade 1s
+show valeria:neutral at left
+show miki:neutral at right
+valeria:neutral "Primero, un {b}tajo{/b}: un corte y la imagen se parte en dos."
+bg.set forest slash
+miki:feliz "¡Cuidado! Ahora se rompe el {b}cristal{/b} justo donde estoy."
+bg.set forest shards at miki
+valeria:sorpresa "Las {b}líneas de velocidad{/b} se cierran sobre mí."
+bg.set forest lines at valeria
+valeria:neutral "Me pesan los {b}párpados{/b}…"
+bg.set forest eyes
+miki:feliz "Y un {b}latigazo{/b} de cámara para volver al principio."
+goto pruebas/transiciones whip right

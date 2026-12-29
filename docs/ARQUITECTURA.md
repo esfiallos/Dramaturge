@@ -255,7 +255,7 @@ dentro de la escena: un clic no podría completarlas ni salir de ella detenerlas
 - **Posiciones en fracciones de pantalla**; `Stage` las pasa a píxeles al pintar.
 - Los métodos que animan se resuelven cuando la animación **empieza** y devuelven
   `{ finished }`. Así `nowait` sigue sin esperar, pero con la imagen ya cargada.
-- **Telón** entre escenas: `coverScreen()` cubre, y lo primero que muestre la escena nueva lo descubre. Las formas están en `stage/curtain.ts`: el fundido y el iris cubren con un color; cortinilla, reloj y película quemada llevan una captura de lo que se veía y la retiran. `bg.set` usa el mismo telón.
+- **Telón** entre escenas: `coverScreen()` cubre, y lo primero que muestre la escena nueva lo descubre. Las formas están en `stage/curtain.ts`: fundido, iris, líneas y párpados cubren con un color; las demás llevan una captura de lo que se veía y la retiran. Las de estilo anime se dibujan en un lienzo (`stage/cuts.ts`), siempre en función del avance. Qué admite cada una está en `core/parser/transitions.ts`. La galería del editor usa el mismo telón en pequeño. `bg.set` usa el mismo telón.
 
 ---
 

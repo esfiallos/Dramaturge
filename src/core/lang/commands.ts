@@ -7,6 +7,7 @@
 import { SLOT_X } from '../stagePosition.ts';
 import { plainText } from '../markup.ts';
 import { TIMING } from '../../modules/stage/presets.ts';
+import { isScreenEffect, TRANSITIONS, type ScreenEffect } from '../parser/transitions.ts';
 import type { Statement } from '../parser/Parser.ts';
 import { EMPTY_TITLE, formatInstruction, INDENT, titleSpan, type Values, type WritableType } from './format.ts';
 
@@ -14,7 +15,7 @@ export type Group = 'text' | 'actor' | 'scene' | 'camera' | 'audio' | 'puzzle' |
 
 /** De dónde salen los valores posibles de un campo. */
 export type FieldKind =
-    | 'actor' | 'pose' | 'background' | 'music' | 'sound' | 'puzzle' | 'scene'
+    | 'actor' | 'pose' | 'background' | 'music' | 'sound' | 'puzzle' | 'scene' | 'transition'
     | 'position' | 'target' | 'choice' | 'toggle' | 'duration' | 'number' | 'line' | 'text' | 'name' | 'voice' | 'cast' | 'place' | 'fact' | 'cg' | 'ending';
 
 export interface Field {
@@ -124,18 +125,22 @@ const entranceFields = (going: boolean): Field[] => [
 const SCREEN_EFFECTS = {
     iris: 'Iris: un círculo se cierra y se abre', wipe: 'Cortinilla: una línea trae lo nuevo',
     clock: 'Reloj: una aguja da la vuelta', burn: 'Película quemada',
-} as const;
+    slash: 'Tajo: un corte separa la imagen', shards: 'Cristal: la imagen se rompe', lines: 'Líneas de velocidad',
+    eyes: 'Párpados: los ojos se cierran y se abren', whip: 'Latigazo: la cámara sale disparada',
+} as const satisfies Record<ScreenEffect, string>;
+/** Tapan la pantalla y la descubren: su duración es la de cada mitad. */
+const HALVES: readonly ScreenEffect[] = ['iris', 'lines', 'eyes'];
 /** Lo que piden las transiciones de pantalla, en `bg.set` y `goto`. */
 const SCREEN_FIELDS: Field[] = [
     {
         key: 'side', label: 'Viene desde', kind: 'choice', optional: true, placeholder: 'Izquierda',
-        options: choice({ left: 'Izquierda', right: 'Derecha', up: 'Arriba', down: 'Abajo' }), when: ({ effect }) => effect === 'wipe',
+        options: choice({ left: 'Izquierda', right: 'Derecha', up: 'Arriba', down: 'Abajo' }), when: ({ effect }) => isScreenEffect(effect) && TRANSITIONS[effect].side,
     },
-    { key: 'at', label: 'Centrado en', kind: 'target', optional: true, placeholder: 'El centro', when: ({ effect }) => effect === 'iris' || effect === 'burn' },
-    { ...duration(TIMING.iris), label: 'Cada mitad', when: ({ effect }) => effect === 'iris' },
-    ...(['wipe', 'clock', 'burn'] as const).map((name) => ({ ...duration(TIMING[name]), when: ({ effect }: Values) => effect === name })),
+    { key: 'at', label: 'Centrado en', kind: 'target', optional: true, placeholder: 'El centro', when: ({ effect }) => isScreenEffect(effect) && TRANSITIONS[effect].at },
+    ...(Object.keys(TRANSITIONS) as ScreenEffect[]).map((name) => ({
+        ...duration(TIMING[name]), ...(HALVES.includes(name) && { label: 'Cada mitad' }), when: ({ effect }: Values) => effect === name,
+    })),
 ];
-const isScreen = (effect?: string) => effect !== undefined && effect in SCREEN_EFFECTS;
 const FLAG_KEY: Field = { key: 'key', label: 'Dato', kind: 'name', help: 'Un nombre para recordarlo, sin espacios: miki_confio.' };
 const FLAG_VALUE: Field = { key: 'value', label: 'Valor', kind: 'name', help: 'true (sí), false (no), un número o una palabra.' };
 const OPERATOR: Field = { key: 'op', label: 'Comparación', kind: 'choice', options: choice(OPERATORS) };
@@ -149,7 +154,8 @@ const place = (slot = '') => (SLOTS as Record<string, string>)[slot]?.toLowerCas
 const time  = (value?: string) => value && value.replace(/ms$/, ' ms').replace(/(\d)s$/, '$1 s').replace('.', ',');
 const EFFECT_NAMES: Record<string, string> = {
     fade: 'fundido', dissolve: 'fundido', slide: 'desliza', zoom: 'zoom', silhouette: 'sombra', orbs: 'esferas de luz', sweep: 'barrido', paper: 'recorte de papel', page: 'pasa la página', none: 'sin animación',
-    iris: 'iris', wipe: 'cortinilla', clock: 'reloj', burn: 'película quemada', black: 'fundido a negro', white: 'fundido a blanco',
+    iris: 'iris', wipe: 'cortinilla', clock: 'reloj', burn: 'película quemada',
+    slash: 'tajo', shards: 'cristal roto', lines: 'líneas de velocidad', eyes: 'párpados', whip: 'latigazo', black: 'fundido a negro', white: 'fundido a blanco',
 };
 const centered = (v: Values, names: Names) => v.at && `en ${v.at in SLOT_X || !Number.isNaN(Number(v.at)) ? place(v.at) : names.actor(v.at)}`;
 const effect = (v: Values) => v.effect && [EFFECT_NAMES[v.effect] ?? v.effect, v.side && SIDES[v.side as keyof typeof SIDES]].filter(Boolean).join(' ');
@@ -226,8 +232,8 @@ export const COMMANDS: Command[] = [
         id: 'background', type: 'BG_CHANGE', group: 'scene', label: 'Fondo', help: 'Cambia el lugar.',
         fields: [
             { key: 'target', label: 'Fondo', kind: 'background' },
-            { key: 'effect', label: 'Transición', kind: 'choice', optional: true, placeholder: 'Fundido', options: choice({ page: 'Pasar la página', ...SCREEN_EFFECTS, none: 'De golpe' }) },
-            { ...duration(TIMING.background), when: ({ effect }) => effect !== 'none' && effect !== 'page' && !isScreen(effect) },
+            { key: 'effect', label: 'Transición', kind: 'transition', optional: true, placeholder: 'Fundido', options: choice({ page: 'Pasar la página', ...SCREEN_EFFECTS, none: 'De golpe' }) },
+            { ...duration(TIMING.background), when: ({ effect }) => effect !== 'none' && effect !== 'page' && !isScreenEffect(effect) },
             { ...duration(TIMING.page), when: ({ effect }) => effect === 'page' }, ...SCREEN_FIELDS, NOWAIT,
         ],
         initial: { target: '' },
@@ -425,7 +431,7 @@ export const COMMANDS: Command[] = [
         id: 'goto', type: 'GOTO', group: 'logic', label: 'Ir a otra escena', help: 'Continúa la historia en otro archivo.',
         fields: [
             { key: 'target', label: 'Escena', kind: 'scene' },
-            { key: 'effect', label: 'Transición', kind: 'choice', optional: true, placeholder: 'Ninguna: sigue en el mismo lugar', options: choice({ black: 'Fundido a negro', white: 'Fundido a blanco', ...SCREEN_EFFECTS }) },
+            { key: 'effect', label: 'Transición', kind: 'transition', optional: true, placeholder: 'Ninguna: sigue en el mismo lugar', options: choice({ black: 'Fundido a negro', white: 'Fundido a blanco', ...SCREEN_EFFECTS }) },
             { ...duration(TIMING.sceneFade), when: ({ effect }) => effect === 'black' || effect === 'white' }, ...SCREEN_FIELDS,
         ],
         initial: { target: '', effect: 'black' },

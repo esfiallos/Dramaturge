@@ -35,11 +35,16 @@ export const TIMING = Object.freeze({
     /** Cambio de escena: cada mitad del fundido y la pausa a pantalla cubierta. */
     sceneFade:  800,
     sceneHold:  300,
-    /** El iris, cada mitad; las demás, enteras. */
+    /** El iris, las líneas y los párpados, cada mitad; las demás, enteras. */
     iris:       1100,
     wipe:       1000,
     clock:      1400,
     burn:       2000,
+    slash:      1100,
+    shards:     1500,
+    lines:      900,
+    eyes:       1300,
+    whip:       750,
 });
 
 /** Curvas con el nombre que tienen en el guion. */
