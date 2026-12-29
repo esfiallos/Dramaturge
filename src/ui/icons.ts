@@ -35,6 +35,7 @@ const PATHS = {
     expand:   '<path d="M4.5 9V4.5H9M15 4.5h4.5V9M19.5 15v4.5H15M9 19.5H4.5V15"/>',
     key:      '<circle cx="8" cy="8" r="4"/><path d="M11 11l8.5 8.5M16 16l2.5-2.5M13.5 13.5l2-2"/>',
     bag:      '<path d="M5 9h14l1 10.5H4zM8.5 9V7.5a3.5 3.5 0 0 1 7 0V9"/>',
+    star:     '<path d="M12 4.2l2.4 4.9 5.4.8-3.9 3.8.9 5.4-4.8-2.5-4.8 2.5.9-5.4-3.9-3.8 5.4-.8z"/>',
     mic:      '<rect x="9" y="4" width="6" height="10" rx="3"/><path d="M6 11.5a6 6 0 0 0 12 0M12 17.5v3"/>',
 } as const;
 

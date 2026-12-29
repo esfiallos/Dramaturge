@@ -16,6 +16,9 @@
 .insert > button, .insert .menu > button { display: inline-flex; align-items: center; gap: .4rem; min-height: 34px; padding: .2rem .8rem; font: 500 .95rem var(--font-ui); color: var(--tint); background: var(--wash); border: 1.5px solid transparent; border-radius: 1rem; cursor: pointer; }
 .insert > button:hover, .insert .menu > button:hover, .insert [aria-expanded="true"] { border-color: var(--tint) !important; }
 
+.insert > .insert__find { color: #fff; background: var(--teal); }
+.insert__find kbd { padding: 0 .4rem; font: 500 .85rem var(--font-ui); color: inherit; background: rgb(255 255 255 / .18); border: 0; border-radius: .35rem; }
+
 .links { display: flex; flex-wrap: wrap; gap: .5rem; }
 
 .menu { position: relative; }

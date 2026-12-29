@@ -122,7 +122,7 @@ El goto usa la ruta relativa sin extensión: `goto cap01/scene_02_pass`
 Para escribir y probar escenas sin ejecutar el juego completo: `/dev/editor.html`
 
 - **Escribir:** en una línea vacía, lo que se teclea es narración. Enter tras un diálogo sigue con el mismo personaje; Enter en uno vacío sale de él.
-- **Insertar:** con los botones, o con `/` en una línea vacía (`/zoom`, `/entra`…).
+- **Insertar:** con «Insertar» (`Ctrl+K`), que busca por nombre o por lo que hace, o con `/` en una línea vacía (`/zoom`, `/entra`…). La estrella pone o quita una acción de la barra.
 - **Cambiar datos:** clic en una etiqueta o en un diálogo abre su ficha, con lo que hay en el proyecto.
 - **Reparto:** encima de la página se ve siempre cuántos son y quiénes, con su retrato. Al añadir o quitar a alguien se resalta y se avisa. El botón, o pulsar esa tira, abre los personajes con su cara para marcar quién participa, y permite crear uno nuevo. Quien habla o entra se añade solo.
 - **Quién está en escena:** «Mover» y «Sale» ofrecen solo a quien ha entrado. Si no ha entrado, la revisión avisa y «Que entre antes» añade su entrada. Hablar *fuera de escena* es válido y no da aviso.

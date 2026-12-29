@@ -8,6 +8,8 @@ export interface FinderItem {
     label: string;
     help?: string;
     icon?: IconName;
+    /** Color del icono: un `data-group`. */
+    tint?: string;
     /** Título bajo el que aparece. */
     group?: string;
     /** Dato corto a la derecha. */
@@ -56,9 +58,9 @@ export function openFinder({ title, placeholder, items, none }: Options): Promis
         ]) : [h('p', { class: 'blank' }, none)]));
         mark(Math.max(0, Math.min(index, shown.length - 1)));
     };
-    const row = ({ id, label, help, icon: name, note, current, action }: FinderItem, index: number) => h('div', { class: 'finder__row', role: 'presentation' },
+    const row = ({ id, label, help, icon: name, tint, note, current, action }: FinderItem, index: number) => h('div', { class: 'finder__row', role: 'presentation' },
         h('div', { class: 'finder__item', role: 'option', id: `finder-${index}`, on: { click: () => choose(id), pointermove: () => { if (active !== index) mark(index, false); } } },
-            name ? h('span', { class: 'finder__icon', html: icon(name) }) : null,
+            name ? h('span', { class: 'finder__icon', 'data-group': tint, html: icon(name) }) : null,
             h('span', { class: 'finder__text' }, label, help ? h('small', {}, help) : null),
             note || current ? h('small', {}, [current ? 'Actual' : '', note].filter(Boolean).join(' · ')) : null),
         action ? h('button', {
