@@ -28,6 +28,7 @@ export default defineConfig({
 
     server: {
         open: '/dev/editor.html', // npm run dev → abre el editor
+        watch: { ignored: ['**/src-tauri/**'] }, // miles de archivos al compilar el escritorio
     },
 
     build: {

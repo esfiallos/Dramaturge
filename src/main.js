@@ -65,8 +65,8 @@ async function start() {
 
 start();
 
-// En desarrollo el Service Worker interferiría con el HMR de Vite.
-if ('serviceWorker' in navigator && import.meta.env.PROD) {
+// En desarrollo el Service Worker interferiría con el HMR de Vite. En escritorio sobra: los archivos ya están en el equipo.
+if ('serviceWorker' in navigator && import.meta.env.PROD && !('__TAURI_INTERNALS__' in window)) {
     window.addEventListener('load', () => {
         navigator.serviceWorker.register(`${import.meta.env.BASE_URL}sw.js`)
             .catch((error) => console.warn('[SW] Error al registrar:', error));

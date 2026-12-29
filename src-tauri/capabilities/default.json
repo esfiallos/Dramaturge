@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "El juego es solo una web: no pide nada al sistema.",
+  "windows": ["main"],
+  "permissions": []
+}

@@ -6,7 +6,10 @@
   "scripts": {
     "dev": "vite",
     "build": "cross-env NODE_ENV=production vite build",
+    "build:desktop": "cross-env VITE_BASE=/ npm run build",
     "preview": "vite preview",
+    "desktop:dev": "tauri dev",
+    "desktop:build": "tauri build",
     "test": "vitest run",
     "test:watch": "vitest",
     "typecheck": "tsc -p ."
@@ -16,6 +19,7 @@
     "@codemirror/commands": "^6.11.2",
     "@codemirror/state": "^6.7.6",
     "@codemirror/view": "^6.44.4",
+    "@tauri-apps/cli": "^2.13.1",
     "cross-env": "^10.1.0",
     "typescript": "~5.9",
     "vite": "^7.3.1",

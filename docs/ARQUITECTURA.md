@@ -410,6 +410,22 @@ quedarse. El handler devuelve `'retry'`: la instrucción se repetirá al avanzar
 
 ---
 
+## Escritorio (Tauri)
+
+`src-tauri/` abre el juego compilado en una ventana. No lleva nada del juego: `npm run desktop:build` compila la web con
+base `/` y la mete en un instalador (`src-tauri/target/release/bundle/nsis/`). `npm run desktop:dev` abre la ventana con el juego en desarrollo.
+
+Hace falta una vez: Rust (`winget install --id Rustlang.Rustup`) y las herramientas de C++ de Visual Studio
+(«Desarrollo para el escritorio con C++»). `npx tauri info` dice si falta algo.
+
+- **Antes de publicar una novela**, cambiar `productName`, el título de la ventana y sobre todo `identifier` en `tauri.conf.json`:
+  de él depende la carpeta de las partidas. Cambiarlo después, o activar `useHttpsScheme`, deja sin partidas a quien ya juega.
+- Los iconos salen de una imagen: `npx tauri icon public/assets/icons/icon-512.png`.
+- La versión es la de `package.json`. El service worker no se usa: los archivos ya están en el equipo.
+- Las letras vienen de Google Fonts: sin internet se ven las del sistema.
+
+---
+
 ## Idiomas
 
 `t(texto)` (`src/core/i18n.ts`) devuelve el texto en el idioma del jugador. **La clave es el texto original**:

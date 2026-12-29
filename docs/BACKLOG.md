@@ -179,7 +179,7 @@ A 3 pts/semana, **el MVP (solo Must) son ~53 sprints ≈ 12–13 meses** (el edi
 |---|---|---|---|---|---|
 | DRM-110 | Táctil: tocar para avanzar, deslizar para el backlog | 2 | M | X2 | Pasa por el InputGate; probado en móvil real. |
 | DRM-111 | PWA offline con precache generado en build | 3 | S | X3 | Hecho sin `vite-plugin-pwa`: instalable en móvil y lo ya visto se juega sin conexión. Falta descargar la novela entera de una vez y el aviso de "nueva versión". |
-| DRM-112 | Empaquetado desktop con Tauri | 3 | S | X4 | Ejecutable de Windows; saves en almacenamiento persistente. |
+| DRM-112 | Empaquetado desktop con Tauri | 3 | S | X4 | Ejecutable de Windows; saves en almacenamiento persistente. Preparado en `src-tauri/`; falta compilarlo y probarlo (necesita Rust). |
 | ✅ DRM-132 | Traducciones | 5 | S | — | Selector en Ajustes, interfaz en inglés, página «Idiomas» con lo que falta; las partidas valen en todos los idiomas. |
 | ✅ DRM-133 | Menús, paneles y aspecto propios | 5 | S | — | Página «Interfaz»: colores, letras, marcos, orden de botones, paneles y CSS. |
 | ✅ DRM-134 | Galería con cajas cerradas y texto propio | 2 | S | — | Se ve cuántas hay sin revelarlas; al ampliar, pantalla entera, descripción y texto aparte. |
