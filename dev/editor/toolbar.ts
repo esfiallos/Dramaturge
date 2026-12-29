@@ -1,10 +1,11 @@
-// dev/editor/toolbar.ts — botones para insertar comandos y menús desplegables.
+// dev/editor/toolbar.ts — la barra de insertar y los menús desplegables.
 
-import { COMMANDS, type Command, type Group } from '../../src/core/lang/commands.ts';
+import type { Command, Group } from '../../src/core/lang/commands.ts';
 import { TEXT_COLORS, type TextStyle } from '../../src/core/markup.ts';
 import { richAttributes } from '../../src/modules/richText.ts';
 import { h } from '../../src/ui/dom.ts';
 import { icon, type IconName } from '../../src/ui/icons.ts';
+import type { Tool } from './tools.ts';
 
 export const GROUPS: { id: Group; label: string; icon: IconName }[] = [
     { id: 'text',   label: 'Texto',     icon: 'pen' },
@@ -19,9 +20,6 @@ export const GROUPS: { id: Group; label: string; icon: IconName }[] = [
 export const groupIcon = (group: Group) => GROUPS.find(({ id }) => id === group)!.icon;
 
 export const commandIcon = ({ id, group }: Command): IconName => (id === 'title' ? 'title' : id === 'choice' ? 'choice' : id === 'option' ? 'next' : groupIcon(group));
-
-/** Comandos que se ofrecen, en orden. */
-export const OFFERED = COMMANDS.filter(({ hidden }) => !hidden);
 
 interface MenuItem { label: string | Node; help?: string; run: () => void }
 
@@ -98,26 +96,18 @@ function styleMenu(onStyle: (style: TextStyle | null) => void): HTMLElement {
     return menu;
 }
 
-export function mountInsertBar(container: HTMLElement, { onInsert, onCast, onVoice, onStyle }: {
-    onInsert: (command: Command) => void; onCast: () => void; onVoice: () => void; onStyle: (style: TextStyle | null) => void;
-}): void {
-    const button = (label: string, help: string, name: IconName, run: () => void): HTMLElement => {
-        const element = document.createElement('button');
-        element.type = 'button';
-        element.title = help;
-        element.innerHTML = `${icon(name)}${label}`;
-        element.addEventListener('click', run);
-        return element;
+/** «Insertar», los favoritos y los estilos. No crece con el motor: lo demás se busca. */
+export function createInsertBar(container: HTMLElement, { onFind, onUse, onStyle }: {
+    onFind: () => void; onUse: (tool: Tool) => void; onStyle: (style: TextStyle | null) => void;
+}) {
+    const find = h('button', { type: 'button', class: 'insert__find', title: 'Buscar cualquier acción por su nombre o por lo que hace', html: `${icon('plus')}Insertar <kbd>Ctrl+K</kbd>`, on: { click: onFind } });
+    const style = styleMenu(onStyle);
+    style.dataset.group = 'text';
+    return {
+        render(favorites: Tool[]) {
+            container.replaceChildren(find, ...favorites.map((tool) => h('button', {
+                type: 'button', title: tool.help, 'data-group': tool.group, html: `${icon(tool.icon)}${tool.label}`, on: { click: () => onUse(tool) },
+            })), style);
+        },
     };
-    for (const group of GROUPS) {
-        const commands = OFFERED.filter((command) => command.group === group.id);
-        const elements = group.id === 'text' || group.id === 'note' || commands.length === 1
-            ? commands.map((command) => button(command.label, command.help, commandIcon(command), () => onInsert(command)))
-            : [menuButton(`${icon(group.icon)}${group.label} ▾`,
-                commands.map((command) => ({ label: command.label, help: command.help, run: () => onInsert(command) })))];
-        if (group.id === 'actor') elements.unshift(button('Reparto', 'Elegir quién participa en la escena.', group.icon, onCast));
-        if (group.id === 'text') elements.push(styleMenu(onStyle), button('Voz', 'Poner voz al diálogo del cursor, o al último antes de él.', 'mic', onVoice));
-        elements.forEach((element) => { element.dataset.group = group.id; });
-        container.append(...elements);
-    }
 }

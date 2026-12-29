@@ -21,7 +21,8 @@ import { sceneName } from '../scenes/rules.ts';
 import type { Project } from '../project.ts';
 import { takeFor } from '../voices/lines.ts';
 import * as editing from './editing.ts';
-import { commandIcon, OFFERED } from './toolbar.ts';
+import { commandIcon } from './toolbar.ts';
+import { findTools, mostUsed, usedIn, type Tool } from './tools.ts';
 
 export type Mode = 'writing' | 'code';
 
@@ -35,8 +36,8 @@ interface Options {
     carried: () => string[];
     /** Voz de un diálogo: abrir su menú, escucharla o ponerle un audio soltado encima. */
     onVoice: (action: 'menu' | 'play' | 'file', statement: Statement, file?: File) => void;
-    /** «Voz» desde el menú «/». */
-    onAddVoice: () => void;
+    /** Una acción del menú «/» que no es un comando. */
+    onTool: (tool: Tool) => void;
 }
 
 /** Cambio ya preparado por `editing.ts`: no se vuelve a adaptar. */
@@ -384,32 +385,19 @@ const code: Extension = [highlight, lineNumbers(), highlightActiveLine(), keymap
 
 // ─── Menú «/» ─────────────────────────────────────────────────────────────────
 
-const plain = (text: string) => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
-
-/** Comandos cuyo nombre o ayuda contiene lo escrito; antes los que empiezan por ello. */
-export function findCommands(query: string): Command[] {
-    const wanted = plain(query);
-    const score = ({ id, label, help }: Command) => {
-        if (plain(label).startsWith(wanted) || id.startsWith(wanted)) return 0;
-        if (plain(label).includes(wanted)) return 1;
-        return plain(help).includes(wanted) ? 2 : 3;
-    };
-    return OFFERED.map((command) => ({ command, rank: score(command) }))
-        .filter(({ rank }) => rank < 3).sort((a, b) => a.rank - b.rank).map(({ command }) => command);
-}
-
-function slashMenu(insert: (command: Command) => void, addVoice: (view: EditorView) => void) {
+/** Con «/» solo, primero lo que más usa la escena. */
+function slashMenu(use: (tool: Tool) => void) {
     return (completion: CompletionContext): CompletionResult | null => {
         const match = completion.matchBefore(/^\s*\/[\p{L} ]*/u);
         if (!match) return null;
         const query = match.text.trim().slice(1);
+        const used = usedIn(completion.state.field(statementsField));
+        const first = query ? [] : mostUsed(used);
         return {
             from: match.to - query.length,
             filter: false,
-            options: [
-                ...(query && 'voz'.startsWith(plain(query)) ? [{ label: 'Voz', detail: 'Se pega al diálogo de arriba.', apply: addVoice }] : []),
-                ...findCommands(query).map((command) => ({ label: command.label, detail: command.help, apply: () => insert(command) })),
-            ],
+            options: [...first, ...findTools(query, used).filter((tool) => !first.includes(tool))]
+                .map((tool) => ({ label: tool.label, detail: tool.help, apply: () => use(tool) })),
         };
     };
 }
@@ -418,7 +406,7 @@ function slashMenu(insert: (command: Command) => void, addVoice: (view: EditorVi
 
 export type ScriptEditor = ReturnType<typeof createScriptEditor>;
 
-export function createScriptEditor({ parent, text, mode, onChange, onSelect, carried, onVoice, onAddVoice }: Options) {
+export function createScriptEditor({ parent, text, mode, onChange, onSelect, carried, onVoice, onTool }: Options) {
     const modeSlot = new Compartment();
     let content: Pick<Project, 'actors' | 'puzzles' | 'scenes' | 'backgrounds' | 'music' | 'sounds'> & Partial<Pick<Project, 'cgs' | 'places'>> =
         { actors: [], puzzles: [], scenes: [], backgrounds: [], music: [], sounds: [] };
@@ -429,12 +417,13 @@ export function createScriptEditor({ parent, text, mode, onChange, onSelect, car
         view.focus();
     };
 
-    /** Quita lo escrito tras «/» antes de abrir el menú de la voz. */
-    const addVoice = () => {
+    /** Quita lo escrito tras «/» antes de abrir lo que no es un comando. */
+    const use = (tool: Tool) => {
+        if (tool.command) return insert(tool.command);
         const [source, list] = context(view.state);
         const typed = editing.statementAt(source, list, view.state.selection.main.head);
         if (typed) applyEdit(view, editing.remove(source, list, typed), 'delete');
-        onAddVoice();
+        onTool(tool);
     };
     const dialogueAt = (pos: number) => {
         const line = view.state.doc.lineAt(pos).number - 1;
@@ -460,7 +449,7 @@ export function createScriptEditor({ parent, text, mode, onChange, onSelect, car
             { key: 'Mod-i', run: () => style({ italic: true }) || true },
         ])),
         history(), drawSelection(),
-        autocompletion({ override: [slashMenu(insert, addVoice)], icons: false, maxRenderedOptions: 60 }),
+        autocompletion({ override: [slashMenu(use)], icons: false, maxRenderedOptions: 60 }),
         keymap.of([...defaultKeymap, ...historyKeymap]),
         EditorState.tabSize.of(4),
         EditorView.contentAttributes.of({ 'aria-label': 'Guion', spellcheck: 'true', lang: 'es' }),

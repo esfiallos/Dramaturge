@@ -8,11 +8,13 @@ import { createCast, createCastStrip } from './editor/cast.ts';
 import { createScriptEditor, type Mode } from './editor/document.ts';
 import { createFiles } from './editor/files.ts';
 import { createInspector } from './editor/inspector.ts';
-import { menuButton, mountInsertBar } from './editor/toolbar.ts';
+import { createInsertBar, GROUPS, menuButton } from './editor/toolbar.ts';
+import { favorites, findTools, mostUsed, toggleFavorite, usedIn, type Tool } from './editor/tools.ts';
 import { loadProject, type Project } from './project.ts';
 import { createScenePanel } from './scenes/panel.ts';
 import { pickScene, rememberScene } from './scenes/picker.ts';
 import { mergeScenes, sceneName, shortName } from './scenes/rules.ts';
+import { openFinder, type FinderItem } from './shared/finder.ts';
 import { download, escapeHtml, toast } from './shared/shell.js';
 import { createDubbing, STATE_LABELS } from './voices/dubbing.ts';
 import { h } from '../src/ui/dom.ts';
@@ -40,7 +42,7 @@ const editor = createScriptEditor({
     onSelect: selectionChanged,
     carried,
     onVoice: (...args) => { if (project) dubbing.onVoice(...args); },
-    onAddVoice: () => { if (project) dubbing.addVoice(); },
+    onTool: useTool,
 });
 
 /** Si a esta escena se llega sin fundido, cualquiera puede seguir en pantalla. */
@@ -70,11 +72,48 @@ const inspector = createInspector(byId('inspector'), {
             dubbing.controls(line)) : null;
     },
 });
-mountInsertBar(byId('insert-bar'), {
-    onInsert: editor.insert, onCast: openCast,
-    onVoice: () => { if (project) dubbing.addVoice(); },
+
+// ─── Insertar ─────────────────────────────────────────────────────────────────
+
+function useTool({ id, command }: Tool) {
+    if (command) editor.insert(command);
+    else if (id === 'cast') openCast();
+    else if (project) dubbing.addVoice();
+}
+
+/** Todas las acciones, con buscador. La estrella las pone o las quita de la barra. */
+async function findTool() {
+    if (document.querySelector('dialog[open]')) return;
+    const used = usedIn(editor.statements());
+    const first = mostUsed(used);
+    const chosen = await openFinder({
+        title: 'Insertar', placeholder: 'Qué quieres que pase', none: 'Nada hace eso. Prueba con otra palabra.',
+        items(query) {
+            const starred = favorites();
+            const item = (tool: Tool, group: string): FinderItem => {
+                const pressed = starred.includes(tool);
+                return {
+                    id: tool.id, label: tool.label, help: tool.help, icon: tool.icon, group, tint: tool.group,
+                    action: { label: pressed ? 'Quitar de la barra' : 'Poner en la barra', icon: 'star', pressed, run() { toggleFavorite(tool.id); bar.render(favorites()); } },
+                };
+            };
+            if (query.trim()) return findTools(query, used).map((tool) => item(tool, ''));
+            return [
+                ...first.map((tool) => item(tool, 'Lo más usado en esta escena')),
+                ...findTools('').filter((tool) => !first.includes(tool)).map((tool) => item(tool, GROUPS.find(({ id }) => id === tool.group)!.label)),
+            ];
+        },
+    });
+    const tool = findTools('').find(({ id }) => id === chosen);
+    if (tool) useTool(tool);
+}
+
+const bar = createInsertBar(byId('insert-bar'), {
+    onFind: findTool, onUse: useTool,
     onStyle: (style) => { if (!editor.style(style)) toast('Selecciona antes un trozo de diálogo o de narración', true); },
 });
+
+bar.render(favorites());
 
 function selectionChanged() {
     byId('status-pos').textContent = `Línea ${editor.cursorLine() + 1}`;
@@ -277,6 +316,7 @@ document.addEventListener('keydown', (event) => {
     }
     if (event.key.toLowerCase() === 's') { event.preventDefault(); save(); }
     if (event.key.toLowerCase() === 'p') { event.preventDefault(); void searchScene(); }
+    if (event.key.toLowerCase() === 'k' && !event.shiftKey) { event.preventDefault(); event.stopPropagation(); void findTool(); }
 }, { capture: true });
 
 new BroadcastChannel('dan-debug').addEventListener('message', ({ data }) => {
