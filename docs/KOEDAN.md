@@ -394,7 +394,7 @@ puzzle P01 pass:"¡Lo lograste!" fail:"Casi. Sigue pensando."
 
 Abre el acertijo con ese ID: el archivo `public/puzzles/P01.json`, que se crea en `/dev/puzzles.html`. El texto de `pass` o `fail` se muestra como narración al resolver. El resultado queda en `flag.P01_result` como `true` o `false`, disponible para condicionales inmediatamente después.
 
-Si tiene puntos, resolverlo los suma al **puntaje acumulado** de la partida, menos lo que resten las pistas abiertas. Fallarlo no suma nada. El puntaje se guarda en el save y se consulta con `if score` (ver Condicionales).
+Si tiene puntos, resolverlo los suma al **puntaje acumulado** de la partida, menos lo que resten los fallos y las pistas abiertas. Fallarlo no suma nada. El puntaje se guarda en el save y se consulta con `if score` (ver Condicionales).
 
 El acertijo ocupa su propia pantalla. Al responder se pasa a la de resolución, donde un personaje piensa y reacciona según el resultado; después la escena sigue con el texto de `pass` o `fail`. Dejarlo sin resolver cuenta como fallo.
 
@@ -422,6 +422,15 @@ set inventory.remove llave_maestra
 ```
 
 El inventario es un array de strings sin duplicados. Persiste en el save.
+
+### Monedas de pista
+
+```
+coins +1
+coins +3
+```
+
+Da monedas al jugador, que ve un aviso breve. Se gastan solas al abrir pistas en los acertijos que las piden (ver [`ACERTIJOS.md`](ACERTIJOS.md)). Se guardan en la partida. Su nombre se elige en `/dev/interface.html` → «Puntos y monedas».
 
 ---
 

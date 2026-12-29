@@ -3,6 +3,7 @@
 // Une las reglas (PuzzleSystem) con sus dos pantallas: el acertijo y la resolución.
 // Las coloca justo encima de `game`, así la pausa y sus submenús quedan por delante.
 
+import type { PointNames } from '../core/interface.ts';
 import type { HostSprites, PuzzleSession, PuzzleView, Verdict } from '../modules/PuzzleSystem.ts';
 import type { PuzzleAnswer, PuzzleData } from '../modules/puzzle/types.ts';
 import { preloadSprites } from './hostSprite.ts';
@@ -17,6 +18,10 @@ export interface PuzzleFlowOptions {
     /** Sin definir, no hay botón de pausa (vista previa de /dev). */
     onPause?: () => void;
     confirmGiveUp(): Promise<boolean>;
+    /** Cómo llama la novela a los puntos. */
+    points?: PointNames;
+    /** Y a las monedas de pista. */
+    coins?: PointNames;
 }
 
 export class PuzzleFlow implements PuzzleView {
@@ -27,7 +32,7 @@ export class PuzzleFlow implements PuzzleView {
     constructor(screens: ScreenManager, options: PuzzleFlowOptions) {
         this.#screens = screens;
         this.#puzzle  = new PuzzleScreen(options);
-        this.#verdict = new VerdictScreen();
+        this.#verdict = new VerdictScreen(options.points);
         screens.register(this.#puzzle, this.#verdict);
     }
 

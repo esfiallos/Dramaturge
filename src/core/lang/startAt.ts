@@ -8,7 +8,7 @@ const LASTING = new Set<string>([
     'PAWN_LOAD', 'SPRITE_SHOW', 'SPRITE_HIDE', 'SPRITE_MOVE', 'BG_CHANGE', 'BG_MOTION', 'FX_VIGNETTE', 'FRAME', 'MOOD', 'WEATHER', 'TEXT_MODE',
     'CARD', 'REVEAL', // abren la ficha; al preparar la escena la tarjeta no se ve
     'CAMERA_ZOOM', 'CAMERA_PAN', 'CAMERA_ROLL', 'CAMERA_RESET',
-    'ACT', 'SET_FLAG', 'INVENTORY_ADD', 'INVENTORY_REMOVE',
+    'ACT', 'SET_FLAG', 'INVENTORY_ADD', 'INVENTORY_REMOVE', 'COINS',
 ]);
 
 const isIf = (type: string) => type.startsWith('IF_');

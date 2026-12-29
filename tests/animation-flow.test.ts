@@ -391,6 +391,8 @@ describe('La voz va con su bloque', () => {
 
     it('al saltar texto leído no hay voces', async () => {
         const { engine, audio, start } = createStage();
+        vi.spyOn(engine.readLines, 'has').mockReturnValue(true);
+        vi.spyOn(engine.readLines, 'hasScene').mockReturnValue(true);
         engine.skipMode = true;
         await start(script);
         expect(audio.playVoice).not.toHaveBeenCalled();

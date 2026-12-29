@@ -150,6 +150,12 @@ export function buildMap({ start, scenes, puzzles, titles, moments, endings }: S
     /** Finales que alguna escena pide por su nombre, y si alguna deja que lo decidan las reglas. */
     const forced = new Set<string>();
     let decided = false;
+    /** Acertijos con pistas de pago, y dónde salen. */
+    const paid = new Set(puzzles.filter(({ text }) => {
+        try { return JSON.parse(text).hintCoins > 0; } catch { return false; }
+    }).map(({ id }) => id));
+    const payers: { scene: string; line: number; puzzleId: string }[] = [];
+    let givesCoins = false;
 
     const fact = (id: string): Fact => {
         let found = facts.get(id);
@@ -234,8 +240,10 @@ export function buildMap({ start, scenes, puzzles, titles, moments, endings }: S
                     change(`item:${instruction.item}`, line, `pierde ${instruction.item}`);
                     fact(`item:${instruction.item}`);
                     break;
+                case 'COINS': givesCoins = true; break;
                 case 'PUZZLE': {
                     const { puzzleId } = instruction;
+                    if (paid.has(puzzleId)) payers.push({ scene, line, puzzleId });
                     used.add(puzzleId);
                     const id = `flag:${puzzleId}_result`;
                     for (const value of ['true', 'false']) if (!fact(id).values.includes(value)) fact(id).values.push(value);
@@ -294,6 +302,7 @@ export function buildMap({ start, scenes, puzzles, titles, moments, endings }: S
 
     const { main, loose, roots } = arrange(nodes, start);
     for (const scene of roots) warn(scene, 1, 'No se llega desde el principio. Si es un ensayo, es normal.');
+    if (!givesCoins) for (const { scene, line, puzzleId } of payers) warn(scene, line, `Las pistas de ${puzzleId} cuestan monedas, pero ninguna escena las da: añade «Dar monedas».`);
     for (const node of nodes.values()) node.warnings.sort((a, b) => a.line - b.line);
 
     const endingProblems = new Map(endings.map((ending, index) => {

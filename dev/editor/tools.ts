@@ -27,6 +27,7 @@ const WORDS: Record<string, string> = {
     roll: 'girar ladear', shake: 'terremoto golpe sacudida', music: 'canción banda sonora bgm', sound: 'efecto ruido se',
     puzzle: 'puzzle enigma', choice: 'decisión opciones ramas', flag: 'variable marca flag', 'if-flag': 'condición variable marca flag',
     'if-item': 'condición inventario', 'if-score': 'condición puntaje', 'item-add': 'inventario conseguir', 'item-remove': 'inventario perder',
+    coins: 'dinero pista premio coins',
     goto: 'saltar cambiar capítulo', parallel: 'mientras simultáneo', act: 'capítulo', ending: 'terminar fin', title: 'separador sección', note: 'comentario',
 };
 

@@ -9,5 +9,7 @@
     ]
   },
   "score": 20,
+  "failCost": 2,
+  "minScore": 10,
   "attempts": 3
 }

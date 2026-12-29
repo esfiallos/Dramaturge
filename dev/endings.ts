@@ -10,7 +10,7 @@ import { buildMap, editorLink, factOf, type StoryMap } from './branches/map.ts';
 import { idFrom } from './characters/rules.ts';
 import { ask } from './editor/dialog.ts';
 import { askable, factLabel, isNumeric, OPERATORS, ruleFor, tryEnding, valueLabel, watched, whenText } from './endings/rules.ts';
-import { loadScripts, openEndings, openSceneList, ProjectError, saveEndings } from './project.ts';
+import { loadProject, loadScripts, openEndings, openSceneList, ProjectError, saveEndings } from './project.ts';
 import { editItem, moveItem } from './shared/list.ts';
 import { sceneField } from './scenes/picker.ts';
 import { mergeScenes, type SceneInfo } from './scenes/rules.ts';
@@ -20,6 +20,7 @@ const byId = (id: string) => document.getElementById(id)!;
 
 let scripts: Awaited<ReturnType<typeof loadScripts>>;
 let sceneList: SceneInfo[] = [];
+let images: string[] = [];
 let endings: EndingData[] = [];
 let version: string | null = null;
 let current: string | null = null;
@@ -28,7 +29,8 @@ let map: StoryMap;
 const trial: Record<string, string> = {};
 
 async function reload(): Promise<void> {
-    const [files, saved, named] = await Promise.all([loadScripts(), openEndings(), openSceneList()]);
+    const [files, saved, named, project] = await Promise.all([loadScripts(), openEndings(), openSceneList(), loadProject()]);
+    images = project.images.filter((image) => /^(cg|bg)\//.test(image));
     scripts = files;
     sceneList = mergeScenes(files.scenes.map(({ scene }) => scene), named.scenes);
     ({ endings, version } = saved);
@@ -109,6 +111,13 @@ function number(key: string, label: string, value: string, pick: (value: string)
     return h('label', { class: 'field' }, label, input);
 }
 
+function written(key: string, label: string, value = '', save: (value: string | undefined) => void, rows = 0): HTMLElement {
+    const input = rows ? h('textarea', { rows, 'data-focus': key }) : h('input', { autocomplete: 'off', 'data-focus': key });
+    input.value = value;
+    input.addEventListener('change', () => save(input.value.trim() || undefined));
+    return h('label', { class: 'field' }, label, input);
+}
+
 function fields(item: EndingData): HTMLElement[] {
     const save = (changes: Partial<EndingData>) => change((all) => editItem(all, item.id, changes), 'Final guardado');
     const { when = [] } = item;
@@ -138,6 +147,11 @@ function fields(item: EndingData): HTMLElement[] {
                 (next) => saveRules(when.map((other, at) => (at === index ? next : other))),
                 () => saveRules(when.filter((_, at) => at !== index)))),
             h('button', { type: 'button', class: 'btn', html: `${icon('plus')}Añadir regla`, 'data-focus': 'add', on: { click: () => saveRules([...when, ruleFor('score', [])]) } })),
+        h('h3', {}, 'En la galería'),
+        h('p', { class: 'muted' }, 'Hasta llegar a él, el jugador ve un «?» y la pista. El nombre no se adelanta.'),
+        written('hint', 'Pista (opcional)', item.hint, (hint) => save({ hint })),
+        choice('image', 'Imagen', 'Sin imagen', images.map((image) => [image, image]), item.image ?? '', (image) => save({ image: image || undefined })),
+        written('text', 'Lo que se lee al verlo (opcional)', item.text, (text) => save({ text }), 3),
         h('p', { class: 'muted' }, `Para probarlo sin cumplir sus reglas, escribe «ending ${item.id}» en el guion.`),
         h('button', { type: 'button', class: 'btn btn--danger', html: `${icon('trash')}Eliminar final`, on: { click: () => remove(item) } }),
     ];
@@ -219,7 +233,7 @@ async function remove({ id, name }: EndingData): Promise<void> {
 byId('btn-new').addEventListener('click', create);
 // Al volver, por si los guiones cambiaron. Si se está escribiendo, se espera.
 addEventListener('focus', () => {
-    if (document.activeElement?.matches('input, select') || document.querySelector('dialog[open]')) return;
+    if (document.activeElement?.matches('input, select, textarea') || document.querySelector('dialog[open]')) return;
     queue = queue.then(reload).catch(() => {});
 });
 

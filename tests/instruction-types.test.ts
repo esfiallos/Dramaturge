@@ -22,7 +22,7 @@ const ALL_TYPES: Record<InstructionType, true> = {
     CARD: true, CARD_PLACE: true, REVEAL: true,
     WAIT: true, PUZZLE: true, CHOICE: true, GOTO: true, ACT: true, ENDING: true,
     FX_SHAKE: true, FX_FLASH: true, FX_VIGNETTE: true, FX_SPLAT: true, MOOD: true, WEATHER: true, TEXT_MODE: true, NVL_CLEAR: true,
-    SET_FLAG: true, INVENTORY_ADD: true, INVENTORY_REMOVE: true, UNLOCK: true,
+    SET_FLAG: true, INVENTORY_ADD: true, INVENTORY_REMOVE: true, COINS: true, UNLOCK: true,
     COND_JUMP: true, JUMP: true, UNKNOWN: true,
 };
 
@@ -68,6 +68,7 @@ describe('DRM-012 — instrucciones tipadas', () => {
             'set flag.x = 1',
             'set inventory.add llave',
             'set inventory.remove llave',
+            'coins +1',
             'unlock cg_01',
             'if score >= 1',
             'hide valeria',

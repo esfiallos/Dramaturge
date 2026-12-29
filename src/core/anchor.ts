@@ -28,6 +28,17 @@ const markOf = (instruction: Instruction): string => {
 /** Huellas de una escena, en una sola cadena: es lo que se guarda. */
 export const marksOf = (instructions: Instruction[]): string => instructions.map(markOf).join(' ');
 
+/** Con qué se recuerda cada instrucción leída: lo que dice y, si se repite en la escena, qué vez es. */
+export function readingIds(marks: string): string[] {
+    const times = new Map<string, number>();
+    return (marks ? marks.split(' ') : []).map((mark) => {
+        const time = (times.get(mark) ?? 0) + 1;
+        times.set(mark, time);
+        const id = mark.slice(mark.indexOf('.') + 1);
+        return time === 1 ? id : `${id}~${time}`;
+    });
+}
+
 export interface Place {
     index: number;
     /** False si lo que se leía ya no está: es el sitio más cercano. */

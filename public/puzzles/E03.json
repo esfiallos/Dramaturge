@@ -18,6 +18,8 @@
     "La del medio es un 6. Las otras dos suman 6, y una es el doble de la otra."
   ],
   "score": 30,
+  "failCost": 3,
+  "minScore": 15,
   "hintCost": 10,
   "attempts": 4,
   "explanation": "La del medio es la mitad de doce: 6. Las otras suman 6 y una dobla a la otra: 4 y 2.",

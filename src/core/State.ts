@@ -94,6 +94,8 @@ export interface GameStateSnapshot {
     inventory: string[];
     /** Puntaje acumulado de puzzles (DRM-079). Ausente en saves anteriores. */
     score: number;
+    /** Monedas de pista. Ausente en partidas antiguas. */
+    coins?: number;
     audioSettings: AudioSettings;
     /** Acertijo ya contestado cuyo texto de resultado se estaba leyendo. */
     answeredPuzzle?: string | null;
@@ -103,6 +105,8 @@ export interface GameStateSnapshot {
     ending?: string | null;
     /** Pistas abiertas de cada acertijo. */
     hintsOpened?: Record<string, number>;
+    /** Fallos en cada acertijo. */
+    puzzleFails?: Record<string, number>;
     /** Personajes ya presentados, en orden: tienen ficha. */
     met?: string[];
     /** Datos descubiertos de sus fichas: `valeria.secreto`. */
@@ -158,11 +162,7 @@ export class GameState {
     /** Índice de la próxima instrucción a ejecutar. */
     currentIndex: number;
 
-    /**
-     * Cantidad de instrucciones leídas en la escena actual.
-     * La instrucción `i` cuenta como leída si `i < highWaterMark`.
-     * El modo skip solo avanza hasta este punto — nunca más allá.
-     */
+    /** Solo en partidas antiguas: cuántas instrucciones se habían leído. Ahora lo recuerda `ReadProgress`. */
     highWaterMark: number;
 
     /** Huellas de la escena en la que valen esos dos índices. Null en partidas antiguas. */
@@ -189,8 +189,14 @@ export class GameState {
     /** Acertijo ya contestado cuyo texto de resultado se está leyendo: al cargar no se repite. */
     answeredPuzzle: string | null;
 
+    /** Monedas para abrir pistas: las da `coins +1`. */
+    coins: number;
+
     /** Pistas abiertas de cada acertijo: volver a entrar no las devuelve gratis. */
     hintsOpened: Record<string, number>;
+
+    /** Fallos en cada acertijo: cargar o volver a entrar no devuelve el premio entero. */
+    puzzleFails: Record<string, number>;
 
     met: string[];
     revealed: string[];
@@ -224,8 +230,10 @@ export class GameState {
         this.flags         = snapshot.flags         ?? {};
         this.inventory     = snapshot.inventory     ?? [];
         this.score         = snapshot.score         ?? 0;
+        this.coins         = snapshot.coins         ?? 0;
         this.answeredPuzzle = snapshot.answeredPuzzle ?? null;
         this.hintsOpened   = snapshot.hintsOpened   ?? {};
+        this.puzzleFails   = snapshot.puzzleFails   ?? {};
         this.met           = [...snapshot.met ?? []];
         this.revealed      = [...snapshot.revealed ?? []];
         this.act           = snapshot.act           ?? null;
@@ -329,8 +337,10 @@ export class GameState {
             flags:         { ...this.flags },
             inventory:     [...this.inventory],
             score:         this.score,
+            coins:         this.coins,
             answeredPuzzle: this.answeredPuzzle,
             hintsOpened:   { ...this.hintsOpened },
+            puzzleFails:   { ...this.puzzleFails },
             met:           [...this.met],
             revealed:      [...this.revealed],
             act:           this.act,
@@ -368,8 +378,10 @@ export class GameState {
         this.flags         = {};
         this.inventory     = [];
         this.score         = 0;
+        this.coins         = 0;
         this.answeredPuzzle = null;
         this.hintsOpened   = {};
+        this.puzzleFails   = {};
         this.met           = [];
         this.revealed      = [];
         this.act           = null;

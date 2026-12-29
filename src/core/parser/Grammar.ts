@@ -163,6 +163,9 @@ export const KDN_GRAMMAR = {
     // set inventory.remove llave_maestra
     INVENTORY_REMOVE: /^set\s+inventory\.remove\s+(?<item>\w+)/,
 
+    // coins +1
+    COINS: /^coins\s+\+\s*(?<amount>[1-9]\d*)(?=\s*(?:#|$))/,
+
     // ── Galería ───────────────────────────────────────────────────────────────
     // unlock cg_01
     // unlock cg_reunion title:"La reunión"

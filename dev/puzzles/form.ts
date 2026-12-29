@@ -1,12 +1,14 @@
 // dev/puzzles/form.ts — fichas del acertijo: enunciado, piezas, respuesta, pistas y acompañante.
 
 import { ANSWERS, type Entry, PIECES } from '../../src/modules/puzzle/catalog.ts';
-import { type AnswerSpec, type AnswerType, MAX_HINTS, type Piece, type PieceType, type PuzzleFile } from '../../src/modules/puzzle/types.ts';
+import { type AnswerSpec, type AnswerType, MAX_HINTS, type Piece, type PieceType, type PuzzleFile, scoreWith } from '../../src/modules/puzzle/types.ts';
 import type { Problem } from '../../src/modules/puzzle/validate.ts';
 import { h } from '../../src/ui/dom.ts';
 import type { Project } from '../project.ts';
 import { fieldRow, type FormContext, selectInput, small } from './fields.ts';
 
+/** Ficha en la que se cambia cada dato que no tiene la suya. */
+const home: Record<string, string> = { text: 'title', score: 'score', failCost: 'score', minScore: 'score', attempts: 'score', explanation: 'score', hintCost: 'hints', hintCoins: 'hints' };
 const HINT_NAMES = ['Pista 1, la más vaga', 'Pista 2', 'Pista 3, la más clara'];
 
 export function createForm(container: HTMLElement, onChange: () => void) {
@@ -83,7 +85,7 @@ export function createForm(container: HTMLElement, onChange: () => void) {
 
     function hintsCard(): HTMLElement {
         const hints = puzzle.hints ??= [];
-        return card('hints', 'Pistas y puntos', 'Cada pista que se abre resta puntos. Si no hay pistas, el botón no aparece.', [
+        return card('hints', 'Pistas', 'Si no hay ninguna, el botón no aparece.', [
             ...HINT_NAMES.slice(0, Math.min(hints.length + 1, MAX_HINTS)).map((label, i) => {
                 const area = h('textarea', { rows: 2, 'aria-label': label, on: {
                     input: () => { hints[i] = area.value; context.changed(); },
@@ -94,9 +96,29 @@ export function createForm(container: HTMLElement, onChange: () => void) {
                 return h('div', { class: 'row' }, h('span', { class: 'row__label' }, label), area);
             }),
             h('div', { class: 'numbers' },
-                fieldRow(puzzle, { key: 'score', label: 'Puntos', kind: 'number' }, context),
-                fieldRow(puzzle, { key: 'hintCost', label: 'Resta por pista', kind: 'number' }, context),
-                fieldRow(puzzle, { key: 'attempts', label: 'Intentos', kind: 'number' }, context)),
+                fieldRow(puzzle, { key: 'hintCost', label: 'Puntos', kind: 'number' }, context),
+                fieldRow(puzzle, { key: 'hintCoins', label: 'Monedas', kind: 'number' }, context)),
+            h('p', { class: 'muted' }, 'Lo que cuesta cada pista; con 0 en las dos, son gratis. Las monedas se consiguen en el guion con «Dar monedas».')]);
+    }
+
+    function scoreCard(): HTMLElement {
+        const example = h('p', { class: 'muted' });
+        const ladder = () => {
+            const { score = 0, attempts = Infinity } = puzzle;
+            const prizes = [...new Set(Array.from({ length: Math.min(attempts, 50) }, (_, fails) => scoreWith(puzzle, 0, fails)))];
+            const shown = prizes.length > 5 ? [...prizes.slice(0, 4), '…', prizes.at(-1)] : prizes;
+            example.textContent = !score ? 'Sin puntos, el acertijo solo cuenta como resuelto o no.'
+                : prizes.length > 1 ? `Según los fallos, se gana: ${shown.join(' → ')}.` : `Se ganan ${score}, falle las veces que falle.`;
+        };
+        const scoring: FormContext = { ...context, changed: () => { ladder(); context.changed(); } };
+        ladder();
+        return card('score', 'Puntos e intentos', 'Cada fallo resta de lo que vale, hasta el mínimo. Nunca quita puntos ya ganados.', [
+            h('div', { class: 'numbers' },
+                fieldRow(puzzle, { key: 'score', label: 'Vale', kind: 'number' }, scoring),
+                fieldRow(puzzle, { key: 'failCost', label: 'Por fallo', kind: 'number' }, scoring),
+                fieldRow(puzzle, { key: 'minScore', label: 'Mínimo', kind: 'number' }, scoring)),
+            example,
+            fieldRow(puzzle, { key: 'attempts', label: 'Límite de intentos', kind: 'number', optional: true, help: 'Vacío: se puede fallar sin límite. Al agotarlos, la historia sigue como fallado.' }, scoring),
             fieldRow(puzzle, { key: 'explanation', label: 'Explicación', kind: 'textarea', optional: true, help: 'Aparece al acertar: por qué era esa la respuesta.' }, context)]);
     }
 
@@ -123,7 +145,7 @@ export function createForm(container: HTMLElement, onChange: () => void) {
             card('title', 'Enunciado', null, [
                 fieldRow(puzzle, { key: 'title', label: 'Título', kind: 'text' }, context),
                 fieldRow(puzzle, { key: 'text', label: 'Lo que se pregunta', kind: 'textarea' }, context)]),
-            ...puzzle.pieces.map(pieceCard), pieceMenu(), answerCard(), hintsCard(), hostCard());
+            ...puzzle.pieces.map(pieceCard), pieceMenu(), answerCard(), hintsCard(), scoreCard(), hostCard());
         container.scrollTop = scrollTop;
     }
 
@@ -146,7 +168,6 @@ export function createForm(container: HTMLElement, onChange: () => void) {
             container.scrollTop = 0;
         },
         showProblems(problems: Problem[]) {
-            const home: Record<string, string> = { text: 'title', score: 'hints', hintCost: 'hints', attempts: 'hints' };
             container.querySelectorAll<HTMLElement>('[data-at]').forEach((section) => {
                 section.querySelector('.card__problems')!.replaceChildren(...problems
                     .filter(({ at }) => (home[at] ?? at) === section.dataset.at)
@@ -154,7 +175,6 @@ export function createForm(container: HTMLElement, onChange: () => void) {
             });
         },
         goTo(at: string) {
-            const home: Record<string, string> = { text: 'title', score: 'hints', hintCost: 'hints', attempts: 'hints' };
             const section = container.querySelector<HTMLElement>(`[data-at="${home[at] ?? at}"]`);
             section?.scrollIntoView({ block: 'center' });
             section?.querySelector<HTMLElement>('.card__body :is(input, textarea, select)')?.focus({ preventScroll: true });

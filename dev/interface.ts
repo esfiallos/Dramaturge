@@ -3,9 +3,11 @@
 import {
     arrangeMenu, type ArtName, type ColorName, type FontRole, type InterfaceData, type MenuName, type PanelBlock, type PanelData,
 } from '../src/core/interface.ts';
+import type { PointNames } from '../src/core/interface.ts';
 import type { TitleCondition } from '../src/core/titles.ts';
 import { h } from '../src/ui/dom.ts';
 import { icon, type IconName } from '../src/ui/icons.ts';
+import { coinsText, pointsText } from '../src/core/points.ts';
 import { allColors, DEFAULT_FONTS, FONTS } from '../src/ui/theme.ts';
 import { idFrom } from './characters/rules.ts';
 import { ask } from './editor/dialog.ts';
@@ -60,7 +62,7 @@ function change(edit: (ui: InterfaceData) => InterfaceData, message = 'Guardado'
 const MENU_NAMES: Record<MenuName, string> = { title: 'Menú de la portada', pause: 'Menú de pausa', hud: 'Barra del juego' };
 /** Qué pantalla enseña cada parte. */
 const PREVIEWS: [value: string, label: string][] = [['', 'Portada'], ['pause', 'Pausa'], ['game', 'Diálogo'], ['settings', 'Ajustes']];
-const PREVIEW_OF: Record<string, string> = { colors: 'game', art: 'game', css: '', 'menu:title': '', 'menu:pause': 'pause', 'menu:hud': 'game' };
+const PREVIEW_OF: Record<string, string> = { colors: 'game', art: 'game', css: '', points: 'game', 'menu:title': '', 'menu:pause': 'pause', 'menu:hud': 'game' };
 const panels = () => ui.panels ?? [];
 const currentPanel = () => panels().find(({ id }) => `panel:${id}` === current);
 
@@ -91,7 +93,7 @@ function render(): void {
             h('strong', {}, name),
             warnings ? h('small', { class: 'version__warning' }, warnings === 1 ? '1 aviso' : `${warnings} avisos`) : null));
     byId('title-list').replaceChildren(
-        h('h3', {}, 'Aspecto'), row('colors', 'Colores y letras', colorProblems(ui.theme?.colors).length), row('art', 'Marcos'), row('css', 'CSS propio'),
+        h('h3', {}, 'Aspecto'), row('colors', 'Colores y letras', colorProblems(ui.theme?.colors).length), row('art', 'Marcos'), row('css', 'CSS propio'), row('points', 'Puntos y monedas'),
         h('h3', {}, 'Menús'), ...(Object.keys(MENU_NAMES) as MenuName[]).map((name) => row(`menu:${name}`, MENU_NAMES[name])),
         h('h3', {}, 'Paneles propios'),
         ...(panels().length ? panels().map((panel) => row(`panel:${panel.id}`, panel.title, panelProblems(ui, panel, project).length))
@@ -106,6 +108,7 @@ function render(): void {
     byId('title-form').replaceChildren(...(
         panel ? panelFields(panel)
         : current === 'art' ? artFields()
+        : current === 'points' ? pointFields()
         : current === 'css' ? cssFields()
         : current.startsWith('menu:') ? menuFields(current.slice('menu:'.length) as MenuName)
         : themeFields()));
@@ -138,6 +141,28 @@ function textField(key: string, label: string, value: string, save: (value: stri
     return h('label', { class: 'field' }, label, input);
 }
 const same = (values: string[]) => values.map((value): [string, string] => [value, value]);
+
+// ─── Puntos ───────────────────────────────────────────────────────────────────
+
+function pointFields(): HTMLElement[] {
+    const names = (key: 'points' | 'coins', one: string, many: string) => {
+        const save = (changes: PointNames) => change((all) => compact({ ...all, [key]: compact({ ...all[key], ...changes }) }), 'Nombre guardado');
+        return [
+            textField(`${key}:one`, 'Cuando es uno', ui[key]?.one ?? '', (value) => save({ one: value }), { placeholder: one }),
+            textField(`${key}:many`, 'Cuando son varios', ui[key]?.many ?? '', (value) => save({ many: value }), { placeholder: many }),
+        ];
+    };
+    return [
+        h('h3', {}, 'Puntos'),
+        h('p', { class: 'muted' }, 'Cómo se llaman los puntos que dan los acertijos. Cuánto vale cada uno se elige en su ficha, en Acertijos.'),
+        ...names('points', 'estrella', 'estrellas'),
+        h('p', { class: 'muted' }, `El jugador leerá «Ganas ${pointsText(20, ui.points)}» y «Ganas ${pointsText(1, ui.points)}».`),
+        h('h3', {}, 'Monedas'),
+        h('p', { class: 'muted' }, 'Se consiguen en la historia con «Dar monedas» y se gastan en abrir pistas.'),
+        ...names('coins', 'moneda', 'monedas'),
+        h('p', { class: 'muted' }, `El jugador leerá «Consigues ${coinsText(1, ui.coins)}» y «Tienes ${coinsText(3, ui.coins)}».`),
+    ];
+}
 
 // ─── Aspecto ──────────────────────────────────────────────────────────────────
 

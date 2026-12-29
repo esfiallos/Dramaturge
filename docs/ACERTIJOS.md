@@ -55,7 +55,14 @@ símbolos. Alfabeto de 27 letras con Ñ; las tildes se quitan al cifrar.
 ## Pistas, puntos e intentos
 
 - Hasta tres pistas, de la más vaga a la más clara. Cada una resta «Resta por pista» del premio,
-  que nunca baja de 0. Quedan abiertas en la partida: salir y volver no las devuelve.
+  sin bajar del mínimo. Quedan abiertas en la partida: salir y volver no las devuelve.
+- Una pista también puede costar monedas (`hintCoins`), que la historia da con `coins +1`. Si no alcanzan, no se puede abrir.
+  «Ramas» avisa si un acertijo las pide y ninguna escena las da.
+- Cada acertijo tiene su valor (`score`). Cada fallo le resta `failCost`, y nunca da menos de `minScore`.
+  Los fallos se guardan en la partida (`puzzleFails`): cargar no devuelve el premio entero. Dejarlo no cuenta como fallo.
+- Fallar solo rebaja lo que se gana en ese acertijo: nunca quita puntos ya ganados.
+- Sin `attempts` se puede fallar sin límite.
+- El nombre de los puntos lo pone la novela en `/dev/interface.html` → «Puntos y monedas» (`points` y `coins` de `interface.json`).
 - Los puntos se suman a `score` solo al acertar. El resultado queda en `flag.<ID>_result`.
 - Al agotar los intentos, o al dejarlo, la historia sigue con el texto de `fail`.
 

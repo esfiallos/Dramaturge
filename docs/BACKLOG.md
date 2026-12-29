@@ -17,7 +17,7 @@
 
 **Pendiente de comprobar:** las transiciones y el clima en un móvil.
 
-**Pendiente de hacer, entre lo más cercano:** lectura global entre partidas (DRM-091), galería de finales (DRM-092), monedas de pista (DRM-074), buscar dentro del guion y volver a jugar una escena desde el tapiz.
+**Pendiente de hacer, entre lo más cercano:** buscar dentro del guion y volver a jugar una escena desde el tapiz.
 
 ---
 
@@ -134,7 +134,7 @@ A 3 pts/semana, **el MVP (solo Must) son ~53 sprints ≈ 12–13 meses** (el edi
 | DRM-071 | Portar MULTIPLE_CHOICE / FREE_TEXT / INVENTORY a plugins | 2 | M | P1 | Comportamiento idéntico; tests. |
 | DRM-072 | Layout común de pantalla de puzzle | 3 | M | P4 | Enunciado, área interactiva, botones Pista/Enviar/Salir, animación de correcto/incorrecto; táctil y ratón. |
 | DRM-073 | Configuración por puzzle | 3 | M | P2 | Intentos, obligatorio/opcional, puntaje base y penalización, política al agotar intentos; definidos en `puzzles.json`. |
-| DRM-074 | Monedas de pista | 3 | M | P3 | Se ganan con `coins +1` (o hotspots) y se gastan por pista con coste por pista; persisten en el save; UI de pistas con 3 niveles. |
+| ✅ DRM-074 | Monedas de pista | 3 | M | P3 | Se ganan con `coins +1` (o hotspots) y se gastan por pista con coste por pista; persisten en el save; UI de pistas con 3 niveles. |
 | ✅ DRM-079 | Puntaje acumulado (estilo *picarats*) | 1 | M | P7 | `PuzzleResult.score` se suma al estado; consultable en condiciones (`if score >= 100`). |
 | DRM-075 | Tipo: candado / combinación | 2 | M | P5 | Ruedas numéricas o de símbolos configurables. |
 | DRM-076 | Tipo: ordenar / arrastrar piezas | 3 | M | P5 | Arrastrar con ratón y táctil; validación del orden. |
@@ -148,8 +148,8 @@ A 3 pts/semana, **el MVP (solo Must) son ~53 sprints ≈ 12–13 meses** (el edi
 | ID | Historia | Pts | Prio | Ref | Criterios de aceptación |
 |---|---|---|---|---|---|
 | ✅ DRM-090 | `endings.json` + evaluador de reglas | 2 | M | F1 | `ending` evalúa las reglas en orden (puntaje, flags) y salta a la escena final correspondiente; tests de tabla. |
-| DRM-091 | Lectura global entre partidas | 3 | M | F3 | Registro persistente de líneas leídas por escena + ID estable; el skip solo salta texto leído en cualquier partida. |
-| DRM-092 | Galería de finales | 2 | S | F2 | Finales alcanzados visibles en el menú; los no alcanzados como `?`. |
+| ✅ DRM-091 | Lectura global entre partidas | 3 | M | F3 | Registro persistente de líneas leídas por escena + ID estable; el skip solo salta texto leído en cualquier partida. |
+| ✅ DRM-092 | Galería de finales | 2 | S | F2 | Finales alcanzados visibles en el menú; los no alcanzados como `?`. |
 
 ## E7 — Editor del guionista
 

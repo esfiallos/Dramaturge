@@ -265,6 +265,12 @@ export class InstructionExecutor {
             return 'next';
         },
 
+        COINS: async ({ amount }) => {
+            this.#hooks.getState().coins += Number(amount);
+            if (!this.#hooks.getSkipMode()) this.#renderer.showNotice(t('Consigues {monedas}', { monedas: this.#hooks.coinsText(Number(amount)) }));
+            return 'next';
+        },
+
         REVEAL: async (instruction) => {
             const epoch     = this.#epoch;
             const character = await this.#getOrLoadCharacter(instruction.actor);
@@ -713,6 +719,7 @@ export class InstructionExecutor {
             return 'next';
         }
         state.ending = ending.name;
+        this.#hooks.onEnding(ending.id);
         if (!ending.scene) return 'next';
         return this.#navigateToScene({ type: 'GOTO', target: ending.scene, effect: 'black', line });
     }

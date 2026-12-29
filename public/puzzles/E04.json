@@ -33,6 +33,8 @@
     "Ni Elisa ni Bruno llevaban la pala."
   ],
   "score": 40,
+  "failCost": 4,
+  "minScore": 20,
   "hintCost": 10,
   "attempts": 3,
   "explanation": "La pala no era de Bruno ni de Elisa, así que era de Tomás. Elisa iba a oscuras: el farol lo llevaba Bruno.",

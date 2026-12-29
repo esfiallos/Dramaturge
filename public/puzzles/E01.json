@@ -22,7 +22,10 @@
     "Gira el disco hasta que la F de fuera quede sobre la A de dentro."
   ],
   "score": 30,
-  "hintCost": 5,
+  "failCost": 3,
+  "minScore": 15,
+  "hintCost": 0,
+  "hintCoins": 1,
   "attempts": 3,
   "explanation": "Cada letra avanzó cinco puestos: «La llave duerme bajo el roble».",
   "host": {

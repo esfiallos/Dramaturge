@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { buildMap } from '../dev/branches/map.ts';
 import { askable, ruleFor, tryEnding, whenText } from '../dev/endings/rules.ts';
 import type { GameContent } from '../src/core/content.ts';
-import { pickEnding, type EndingData } from '../src/core/endings.ts';
+import { endingItems, pickEnding, type EndingData } from '../src/core/endings.ts';
 import { Dramaturge } from '../src/core/Engine.ts';
 import type { EngineAudio, EngineRenderer } from '../src/core/EngineHooks.ts';
 import { startAt } from '../src/core/lang/startAt.ts';
@@ -50,6 +50,21 @@ describe('act y ending en el motor', () => {
         await run('set inventory.add llave\nending   # se decide aquí');
         expect(goto).toHaveBeenCalledExactlyOnceWith('fin/puerta', expect.objectContaining({ effect: 'black' }));
         expect(engine.state.ending).toBe('La puerta');
+    });
+    it('avisa del final al que se llega, para la galería', async () => {
+        const { engine, run } = setup();
+        const reached = new Set<string>();
+        engine.onEnding = (id) => reached.add(id);
+        await run('ending');
+        expect([...reached]).toEqual(['normal']);
+        const items = endingItems([{ ...ENDINGS[0], image: 'cg/a.png' }, { ...ENDINGS[2], image: 'cg/b.png' }], reached);
+        expect(items.map(({ unlocked, sources }) => [unlocked, sources.length])).toEqual([[false, 0], [true, 1]]);
+    });
+    it('coins suma monedas a la partida', async () => {
+        const { engine, run } = setup();
+        await run('coins +1\ncoins +2   # y dos más');
+        expect(engine.state.coins).toBe(3);
+        expect(new KParser().parse('coins 1\ncoins +0\ncoins').every(({ type }) => type === 'UNKNOWN')).toBe(true);
     });
     it('con nombre lleva a ese, se cumpla o no', async () => {
         const { goto, run } = setup();

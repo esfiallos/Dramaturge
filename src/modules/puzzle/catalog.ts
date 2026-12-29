@@ -163,6 +163,6 @@ export const TEMPLATES: PuzzleTemplate[] = [
 export function createPuzzle({ pieces, answer }: PuzzleTemplate): PuzzleFile {
     return {
         title: '', text: '', pieces: pieces.map((type) => PIECES[type].create()), answer: ANSWERS[answer].create(),
-        hints: [], score: 20, hintCost: 5, attempts: 3,
+        hints: [], score: 20, failCost: 2, minScore: 5, hintCost: 5,
     };
 }

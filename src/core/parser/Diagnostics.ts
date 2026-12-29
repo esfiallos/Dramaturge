@@ -55,6 +55,7 @@ export const KEYWORD_USAGE: Readonly<Record<string, string>> = {
     'ending':     '`ending`, para el final que toque, o `ending id_del_final`',
     'fx':         '`fx shake 0.4s`, `fx flash white 0.3s`, `fx vignette on` o `fx splat ink|blood|mud|rain|petals [cantidad 0–1] [duración]`',
     'set':        '`set flag.nombre = valor`, `set inventory.add ítem` o `set inventory.remove ítem`',
+    'coins':      '`coins +1`, con las monedas que se consiguen',
     'unlock':     '`unlock cg_id [title:"Título"]`',
     'if':         '`if flag.nombre == valor`, `if score >= 100` o `if inventory.has ítem`',
     'choice':     '`choice`, solo, en su propia línea; dentro, sus `option`, y `endchoice` para cerrarlo',
