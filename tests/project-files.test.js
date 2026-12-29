@@ -27,7 +27,7 @@ const save = (path, body, headers) =>
 
 it('lista el contenido del proyecto', async () => {
     expect(await (await fetch(`${base}/content`)).json())
-        .toEqual({ scenes: ['cap01/a'], backgrounds: ['forest'], music: [], sounds: [], images: ['bg/forest.jpg'], puzzles: [], sprites: [], spriteFolders: [], voices: [], voiceUses: [], continued: [], flags: [], unlocks: [] });
+        .toEqual({ scenes: ['cap01/a'], backgrounds: ['forest'], music: [], sounds: [], images: ['bg/forest.jpg'], puzzles: [], sprites: [], spriteFolders: [], voices: [], voiceUses: [], continued: [], flags: [], unlocks: [], moved: {} });
 });
 
 it('sabe a qué escenas se llega sin fundido', async () => {
@@ -251,3 +251,46 @@ it('guarda el nombre, el orden y el estado de las escenas', async () => {
     for (const bad of [{}, [{ scene: '../a' }], [{ scene: 'a', status: 'x' }], [{ scene: 'a', title: 1 }], [{ scene: 'a' }, { scene: 'a' }]]) expect((await put(bad)).status).toBe(400);
     expect((await put([{ scene: 'cap01/a', title: 'El bosque', status: 'ready' }])).status).toBe(200);
 });
+
+it('renombra una escena en todo lo que la usa y recuerda su nombre antiguo', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'taller-'));
+    const files = { 'public/scripts/cap01/a.dan': 'wait 1s\r\ngoto cap01/a', 'public/scripts/cap01/b.dan': 'narrate "cap01/a"\ngoto cap01/a',
+        'public/title.json': '[{"id":"t","name":"T","when":{"scene":"cap01/a"}},{"id":"u","name":"U"}]', 'public/story.json': '[{"id":"s","title":"S","when":{"scene":"cap01/a"}}]',
+        'public/endings.json': '[{"id":"e","name":"E","scene":"cap01/a"}]', 'public/scenes.json': '[{"scene":"cap01/b"},{"scene":"cap01/a","title":"A"}]',
+        'src/novel.ts': "x = { startScene: 'cap01/a' }" };
+    for (const [name, text] of Object.entries(files)) {
+        await mkdir(join(root, name, '..'), { recursive: true });
+        await writeFile(join(root, name), text);
+    }
+    const handler = createHandler(join(root, 'public'));
+    const own = createServer((request, response) => handler(request, response, () => response.end()));
+    await new Promise((done) => own.listen(0, '127.0.0.1', done));
+    const call = (path, method, body) => fetch(`http://127.0.0.1:${own.address().port}/__taller${path}`, { method, body: body && JSON.stringify(body) });
+    const rename = async (from, to, version) => call(`/scene-name?path=${from}`, 'PUT', { to, version: version ?? (await (await call(`/scene?path=${from}`)).json()).version });
+    const text = (name) => readFile(join(root, name), 'utf8');
+    try {
+        for (const bad of ['../x', 'cap 1/x', 'cap-1/x', '', 'CAP01/B']) expect((await rename('cap01/a', bad)).status).toBe(400);
+        expect((await rename('cap01/a', 'cap02/z', 'otra')).status).toBe(409);
+        expect(await text('public/scripts/cap01/a.dan')).toBe(files['public/scripts/cap01/a.dan']);
+
+        expect((await rename('cap01/a', 'cap02/z')).status).toBe(200);
+        expect(await text('public/scripts/cap02/z.dan')).toBe('wait 1s\r\ngoto cap02/z');
+        expect(await text('public/scripts/cap01/b.dan')).toBe('narrate "cap01/a"\ngoto cap02/z');
+        expect((await (await call('/content')).json())).toMatchObject({ scenes: ['cap01/b', 'cap02/z'], moved: { 'cap01/a': 'cap02/z' } });
+        for (const name of ['title', 'story', 'endings', 'scenes']) {
+            const saved = await text(`public/${name}.json`);
+            expect(saved).toContain('"cap02/z"');
+            expect(saved).not.toContain('cap01/a');
+        }
+        expect(await text('src/novel.ts')).toBe("x = { startScene: 'cap02/z' }");
+
+        // El nombre antiguo es de las partidas guardadas: otra escena no puede quedárselo, pero sí volver.
+        expect((await call('/scene?path=cap01/a', 'PUT', { text: '', version: null })).status).toBe(400);
+        expect((await rename('cap01/b', 'cap01/a')).status).toBe(400);
+        expect((await rename('cap02/z', 'cap01/a')).status).toBe(200);
+        expect(JSON.parse(await text('public/moved.json'))).toEqual({ 'cap02/z': 'cap01/a' });
+    } finally {
+        own.close();
+        await rm(root, { recursive: true });
+    }
+}, 20_000); // muchos archivos: con el disco ocupado tarda

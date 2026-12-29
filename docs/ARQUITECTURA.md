@@ -268,6 +268,8 @@ dentro de la escena: un clic no podría completarlas ni salir de ella detenerlas
     currentFile:   'cap01/scene_01',     // sin extensión .dan
     currentIndex:  4,                    // la frase en pantalla al guardar: se vuelve a mostrar
     highWaterMark: 12,                   // controla hasta dónde llega el skip
+    saveVersion:   2,
+    script:        'NARRATE.ksajo6 …',   // huellas de la escena: sitúan la partida si el guion cambia
     flags:         { conoce_aldric: true },
     inventory:     ['llave_maestra'],
     visualState: {
@@ -364,6 +366,26 @@ usa y condiciones que nunca se cumplen. No simula partidas: una condición solo 
 imposible si ningún guion puede darle ese valor.
 
 `/dev/editor.html?escena=cap01/scene_01&linea=12` abre el guion en esa línea.
+
+---
+
+## Partidas y cambios del guion
+
+Cada partida guarda una huella de todas las instrucciones de su escena (`script`). Al cargar,
+`relocate()` (`src/core/anchor.ts`) las compara con las de ahora y sitúa la frase que se leía:
+
+- Se añadieron o quitaron líneas en otra parte: sigue en la misma frase.
+- La frase se corrigió, o cambió de pose o de voz: sigue en ella.
+- La frase ya no está: sigue por el punto más cercano y el jugador ve un aviso.
+
+Solo se sitúa la lectura. Lo que hagan las líneas añadidas por encima (una marca, un fondo)
+no ocurre en esa partida.
+
+Las partidas sin huellas (`saveVersion` ausente) siguen por su índice. Al renombrar una escena,
+el taller apunta el nombre antiguo en `public/moved.json`, y ninguna otra puede quedárselo.
+«Saltar lo leído» entre partidas sigue siendo por índice, aproximado, hasta DRM-091.
+
+`public/sw.js` pide primero a la red la página, los guiones y los JSON; sin conexión usa lo guardado.
 
 ---
 

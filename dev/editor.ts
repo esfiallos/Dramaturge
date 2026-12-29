@@ -161,6 +161,15 @@ const scenePanel = createScenePanel(scenesNav, {
         if (info) void files.duplicate(path, shortName(info));
     },
     onSearch: searchScene,
+    canRename() {
+        if (!files.path() || !files.isDirty()) return true;
+        toast('Guarda antes la escena abierta: el cambio puede tocar su guion', true);
+        return false;
+    },
+    async onRenamed() {
+        await refreshProject();
+        await files.refresh();
+    },
     onChanged: refreshProject,
     onDeleted(path) { if (path === files.path()) files.detach(); },
 });
@@ -279,6 +288,7 @@ addEventListener('beforeunload', () => localStorage.setItem('dan_script', editor
 
 async function refreshProject() {
     project = await loadProject();
+    files.follow(project.moved);
     editor.setProject(project);
     inspector.setProject(project);
     scenePanel.render();

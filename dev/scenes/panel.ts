@@ -5,10 +5,10 @@ import { h } from '../../src/ui/dom.ts';
 import { icon } from '../../src/ui/icons.ts';
 import { ask } from '../editor/dialog.ts';
 import { menuButton } from '../editor/toolbar.ts';
-import { deleteScene, loadScripts, openEndings, openScene, openSceneList, openStory, openTitles, ProjectError, saveSceneList } from '../project.ts';
+import { deleteScene, loadScripts, openEndings, openScene, openSceneList, openStory, openTitles, ProjectError, renameScene, saveSceneList } from '../project.ts';
 import { toast } from '../shared/shell.js';
 import { recentScenes } from './picker.ts';
-import { editScene, groupScenes, mergeScenes, moveScene, sceneName, sceneUses, shortName, STATUSES, statusLabel, type SceneInfo } from './rules.ts';
+import { editScene, FOLDER, folderOf, groupScenes, mergeScenes, moveScene, pathFor, sceneName, sceneUses, shortName, STATUSES, statusLabel, type SceneInfo } from './rules.ts';
 
 const CLOSED = 'dan_closed_chapters';
 const RECENTS = 3;
@@ -23,12 +23,15 @@ interface Callbacks {
     onCreate: (folder: string) => void;
     onDuplicate: (path: string) => void;
     onSearch: () => void;
+    /** False si no es buen momento; ya lo ha avisado. */
+    canRename: () => boolean;
+    onRenamed: () => Promise<void>;
     /** Cambiaron los datos, el orden o los archivos: hay que volver a leer el proyecto. */
     onChanged: () => Promise<void>;
     onDeleted: (path: string) => void;
 }
 
-export function createScenePanel(container: HTMLElement, { scenes, current, onOpen, onCreate, onDuplicate, onSearch, onChanged, onDeleted }: Callbacks) {
+export function createScenePanel(container: HTMLElement, { scenes, current, onOpen, onCreate, onDuplicate, onSearch, canRename, onRenamed, onChanged, onDeleted }: Callbacks) {
     const closed = new Set<string>(JSON.parse(localStorage.getItem(CLOSED) ?? '[]'));
 
     /** De uno en uno, y siempre sobre lo que hay en el disco. */
@@ -56,12 +59,43 @@ export function createScenePanel(container: HTMLElement, { scenes, current, onOp
         if (answer) await change((all) => editScene(all, info.scene, { title: answer.text }), 'Título guardado');
     }
 
+    async function usesOf(path: string): Promise<string[]> {
+        const [{ scenes: scripts }, { titles }, { moments }, { endings }] = await Promise.all([loadScripts(), openTitles(), openStory(), openEndings()]);
+        return sceneUses(path, { start: NOVEL.startScene, scripts, titles, moments, endings });
+    }
+
+    async function rename({ scene }: SceneInfo): Promise<void> {
+        if (!canRename()) return;
+        try {
+            const [uses, { version }] = await Promise.all([usesOf(scene), openScene(scene)]);
+            const others = scenes().map((info) => info.scene).filter((path) => path !== scene);
+            const answer = await ask({
+                title: 'Renombrar o mover', message: `Cambia el archivo ${scene}.dan. Las partidas guardadas en esta escena la seguirán.${uses.length ? ' También se corrige, sin que hagas nada:' : ''}`,
+                list: uses.length ? uses : undefined,
+                input: {
+                    label: 'Nombre del archivo', value: scene.split('/').at(-1)!,
+                    validate: (text, folder) => (folder && !FOLDER.test(folder) ? 'La carpeta solo admite letras sin tilde, números, _ y /. Ejemplo: cap02'
+                        : !pathFor(text, folder, others) ? 'Escribe un nombre, con alguna letra o número.' : null),
+                },
+                folder: { label: 'Capítulo (carpeta)', value: folderOf(scene), options: [...new Set(scenes().map((info) => folderOf(info.scene)))].filter(Boolean) },
+                actions: [{ value: 'ok', label: 'Cambiar' }],
+            });
+            const to = answer && pathFor(answer.text, answer.folder, others);
+            if (!to || to === scene) return;
+            // Detrás de lo que se esté guardando: comparten archivo.
+            await (queue = queue.then(() => renameScene(scene, to, version)));
+            toast(`Ahora es ${to}.dan`);
+            await onRenamed();
+        } catch (error) {
+            queue = Promise.resolve();
+            toast((error as Error).message, true);
+        }
+    }
+
     async function remove(info: SceneInfo): Promise<void> {
         try {
             const name = sceneName(scenes(), info.scene);
-            const [{ scenes: scripts }, { titles }, { moments }, { endings }, { version }] =
-                await Promise.all([loadScripts(), openTitles(), openStory(), openEndings(), openScene(info.scene)]);
-            const uses = sceneUses(info.scene, { start: NOVEL.startScene, scripts, titles, moments, endings });
+            const [uses, { version }] = await Promise.all([usesOf(info.scene), openScene(info.scene)]);
             if (uses.length) {
                 await ask({ title: `${name} está en uso`, message: 'No se puede borrar mientras algo la use:', list: uses, actions: [] });
                 return;
@@ -91,6 +125,7 @@ export function createScenePanel(container: HTMLElement, { scenes, current, onOp
             })),
             ...(position > 0 ? [{ label: 'Subir', run: move(-1) }] : []),
             ...(position < last ? [{ label: 'Bajar', run: move(1) }] : []),
+            { label: 'Renombrar o mover…', run: () => { void rename(info); } },
             { label: 'Duplicar…', run: () => onDuplicate(info.scene) },
             { label: 'Borrar…', run: () => { void remove(info); } },
         ], 'scene-row__menu');

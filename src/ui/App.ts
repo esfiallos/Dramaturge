@@ -10,10 +10,11 @@ import type { ChoiceQuestion } from '../core/EngineHooks.ts';
 import { FlagHistory } from '../core/FlagHistory.ts';
 import { galleryItems, type CgData } from '../core/gallery.ts';
 import { Character } from '../core/models/Character.ts';
+import { currentFile, type MovedScenes } from '../core/moved.ts';
 import { ReadProgress } from '../core/ReadProgress.ts';
 import type { SaveManager } from '../core/SaveManager.ts';
 import type { SceneManager } from '../core/SceneManager.js';
-import type { AudioSettings, SaveSlotId } from '../core/State.ts';
+import type { AudioSettings, GameState, SaveSlotId } from '../core/State.ts';
 import { loadSeen, saveSeen, tapestry, type StoryMoment } from '../core/story.ts';
 import { pickTitle, type TitleProgress, type TitleVersion } from '../core/titles.ts';
 import type { AudioManager } from '../modules/Audio.js';
@@ -48,6 +49,8 @@ export interface AppServices {
     engine: Dramaturge;
     saveManager: SaveManager;
     sceneManager: SceneManager;
+    /** Escenas que cambiaron de nombre. */
+    moved: MovedScenes;
     puzzleSystem: PuzzleSystem;
     audio: AudioManager;
     /** Portadas de la novela, en orden. */
@@ -170,6 +173,7 @@ export class App {
     async start(services: AppServices, { scene = null, title = null, story = null }: StartOptions = {}): Promise<void> {
         this.#services = services;
         this.#titlePreview = title;
+        this.#read.follow(services.moved);
         this.#title.setHasStory(services.moments.length > 0);
         this.#pause.setHasStory(services.moments.length > 0);
         services.engine.renderer.setTextSpeed(loadTextSpeed());
@@ -391,9 +395,9 @@ export class App {
 
     async #loadFrom(slotId: SaveSlotId): Promise<void> {
         await this.#exclusive('Abriendo tu partida…', async () => {
-            const { engine, audio, saveManager } = this.#services;
+            const { engine, audio } = this.#services;
             // Siempre de la DB: el motor modifica el objeto que recibe.
-            const saved = await saveManager.load(slotId);
+            const saved = await this.#open(slotId);
             if (!saved) throw new Error(`Ranura "${slotId}" vacía`);
             if (this.#volumeChanged) saved.audioSettings = { ...engine.state.audioSettings };
 
@@ -402,11 +406,19 @@ export class App {
             if (!saved.visualState?.bgm) audio.stopBGM(200);
             const file = saved.currentFile;
             await this.#loadScene(file.replace(/\.dan$/, ''));
-            await engine.resumeFromState(saved);
+            if (!await engine.resumeFromState(saved)) this.#toast.show('Esta escena ha cambiado: sigues por el punto más cercano.');
             engine.highWaterMark = Math.max(engine.highWaterMark, this.#read.get(file));
             this.#enterGame();
             void engine.next();
         });
+    }
+
+    /** Una partida, con el nombre que su escena tiene ahora. */
+    async #open(slotId: SaveSlotId): Promise<GameState | null> {
+        const { saveManager, moved } = this.#services;
+        const saved = await saveManager.load(slotId);
+        if (saved) saved.currentFile = currentFile(moved, saved.currentFile);
+        return saved;
     }
 
     async #loadScene(target: string): Promise<void> {
@@ -443,9 +455,8 @@ export class App {
     // ── Ranuras ────────────────────────────────────────────────────────────
 
     async #loadSlots(): Promise<SlotStates> {
-        const { saveManager } = this.#services;
         return Object.fromEntries(await Promise.all(
-            SLOT_CONFIG.IDS.map(async (id) => [id, await saveManager.load(id)] as const)));
+            SLOT_CONFIG.IDS.map(async (id) => [id, await this.#open(id)] as const)));
     }
 
     async #saveTo(slotId: SaveSlotId): Promise<void> {

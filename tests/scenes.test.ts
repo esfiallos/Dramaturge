@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { editScene, findScenes, groupScenes, mergeScenes, moveScene, sceneName, sceneUses, type SceneInfo } from '../dev/scenes/rules.ts';
+import { addMove, editScene, findScenes, groupScenes, mergeScenes, moveScene, pathFor, renameInScript, sceneName, sceneUses, type SceneInfo } from '../dev/scenes/rules.ts';
 
 const paths = (scenes: SceneInfo[]) => scenes.map(({ scene }) => scene);
 const scenes: SceneInfo[] = [
@@ -50,5 +50,23 @@ describe('organizador de escenas', () => {
         });
         expect(uses).toEqual(['Es la primera escena de la novela', 'Se llega desde cap01/a, línea 3', 'Cuenta el final «Luz»',
             'La portada «Noche» sale al llegar a ella', 'El momento «Llegada» se teje al llegar a ella']);
+    });
+
+    it('da un nombre de archivo que un `goto` entiende, sin pisar otro', () => {
+        expect(pathFor('El Árbol caído', 'cap01', ['cap02/el_arbol_caido'])).toBe('cap01/el_arbol_caido');
+        expect(pathFor('A', 'cap01', ['cap01/a'])).toBe('cap01/a_2');
+        expect(pathFor('B', '', [])).toBe('b');
+        expect(pathFor('¿?', 'cap01', [])).toBe('');
+    });
+
+    it('cambia solo los `goto` de verdad y respeta el resto del archivo', () => {
+        const text = '# goto cap01/a\r\nnarrate "ve a cap01/a"\r\n  goto cap01/a fade:black\r\ngoto cap01/ab\r\ngoto cap01/a # cap01/a';
+        expect(renameInScript(text, 'cap01/a', 'cap02/z')).toBe('# goto cap01/a\r\nnarrate "ve a cap01/a"\r\n  goto cap02/z fade:black\r\ngoto cap01/ab\r\ngoto cap02/z # cap01/a');
+    });
+
+    it('los nombres antiguos llevan siempre al último, también al volver atrás', () => {
+        const once = addMove({}, 'a', 'b');
+        expect(addMove(once, 'b', 'c')).toEqual({ a: 'c', b: 'c' });
+        expect(addMove(once, 'b', 'a')).toEqual({ b: 'a' });
     });
 });

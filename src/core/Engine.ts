@@ -13,6 +13,7 @@
 //   InstructionExecutor gestiona personajes, sprites, backlog y diálogos.
 //   La comunicación entre ambos es exclusivamente a través de EngineHooks.
 
+import { marksOf, relocate } from './anchor.ts';
 import { GameState, type AudioSettings, type SaveSlotId, type VisualState } from './State.ts';
 import { InstructionExecutor } from './InstructionExecutor.ts';
 import type { GameContent } from './content.ts';
@@ -128,6 +129,9 @@ export class Dramaturge {
     /** Índice de la última frase mostrada; -1 si ninguna en esta escena. */
     #lineIndex = -1;
 
+    /** Huellas de la escena cargada. */
+    #marks = '';
+
     /** true entre cargar una partida y ejecutar su primera instrucción. */
     #isResuming = false;
 
@@ -187,6 +191,7 @@ export class Dramaturge {
     /** Carga instrucciones parseadas y reinicia el cursor de ejecución. */
     async loadScript(parsedInstructions: Instruction[]): Promise<void> {
         this.instructions  = parsedInstructions;
+        this.#marks        = marksOf(parsedInstructions);
         this.currentIndex  = 0;
         this.#resumeIndex  = 0;
         this.#lineIndex    = -1;
@@ -229,19 +234,26 @@ export class Dramaturge {
         this.renderer.clearScene(options);
     }
 
-    /** Restaura el engine desde un GameState guardado. */
-    async resumeFromState(savedState: GameState): Promise<void> {
+    /**
+     * Restaura el engine desde un GameState guardado, con su escena ya cargada.
+     * @returns false si el guion cambió y lo que se leía ya no está: se sigue por lo más cercano
+     */
+    async resumeFromState(savedState: GameState): Promise<boolean> {
         this.#stopVoice();
         this.state         = savedState;
-        this.currentIndex  = savedState.currentIndex;
-        this.#resumeIndex  = savedState.currentIndex;
+        const place        = relocate(savedState.script, this.#marks, savedState.currentIndex);
+        this.currentIndex  = place.index;
+        this.#resumeIndex  = place.index;
         this.#isResuming   = true;
-        this.highWaterMark = savedState.highWaterMark ?? 0;
+        // Cuenta lo leído: la última leída, y una más.
+        const read         = savedState.highWaterMark ?? 0;
+        this.highWaterMark = read && relocate(savedState.script, this.#marks, read - 1).index + 1;
 
         this.#restoreAudioVolumes(savedState.audioSettings);
         await this.#restoreVisualState(savedState.visualState);
 
-        console.log(`[Engine] Reanudando desde índice ${this.currentIndex}.`);
+        console.log(`[Engine] Reanudando desde índice ${this.currentIndex}${place.exact ? '' : ' (aproximado: el guion cambió)'}.`);
+        return place.exact;
     }
 
     /**
@@ -252,6 +264,7 @@ export class Dramaturge {
         this.#run++;
         this.state.reset();
         this.instructions  = [];
+        this.#marks        = '';
         this.currentIndex  = 0;
         this.#resumeIndex  = 0;
         this.#isResuming   = false;
@@ -319,6 +332,8 @@ export class Dramaturge {
         clearTimeout(this.#autosaveTimer ?? undefined);
 
         if (this.#saveManager && this.state) {
+            // Tras un salto, los índices guardados aún serían los de la escena anterior.
+            this.#syncStateSnapshot();
             this.#saveManager.save(this.state, 'autosave')
                 .catch(err => console.error('[Engine] Autosave urgente falló:', err));
         }
@@ -481,6 +496,7 @@ export class Dramaturge {
     #syncStateSnapshot(): void {
         this.state.currentIndex  = this.#resumeIndex;
         this.state.highWaterMark = this.highWaterMark;
+        this.state.script        = this.#marks;
         this.state.playTime     += Math.floor(this.sessionElapsedMs / 1000);
         this.#sessionStartTimestamp = Date.now();
     }

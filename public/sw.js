@@ -1,16 +1,17 @@
 // public/sw.js
 //
-// Service Worker de Dramaturge — cache-first.
+// Service Worker de Dramaturge.
 // Estrategia:
 //   - En install: precachea el shell de la app (html, js, css).
-//   - En fetch: sirve desde caché si existe; si no, descarga, cachea y devuelve.
+//   - En fetch: la página, los guiones y los JSON, de la red (sin conexión, de la caché);
+//     lo demás, de la caché si existe y si no, descarga, cachea y devuelve.
 //   - Assets del juego (sprites, audio, cg, scripts .dan) se cachean en el
 //     primer acceso y se sirven offline desde entonces.
 //
 // VERSIÓN: incrementar CACHE_NAME al hacer cambios que requieran invalidar caché.
 // El SW viejo se elimina automáticamente al activarse el nuevo.
 
-const CACHE_NAME = 'dramaturge-v3';
+const CACHE_NAME = 'dramaturge-v4';
 
 // Shell mínimo — se precachea en install para garantizar arranque offline.
 // Rutas relativas al scope del SW (raíz del sitio en producción).
@@ -49,7 +50,34 @@ self.addEventListener('activate', (event) => {
     self.clients.claim();
 });
 
-// ── Fetch — cache-first ───────────────────────────────────────────────────────
+// ── Fetch ─────────────────────────────────────────────────────────────────────
+
+/** Lo que cambia en cada entrega sin cambiar de nombre: página, guiones y datos de la novela. */
+const isStory = (request, { pathname }) => request.mode === 'navigate' || /\.(?:html|dan|json)$/.test(pathname);
+
+/** De la red, y se guarda. Solo respuestas válidas: ni errores ni opacas de CORS. */
+async function download(request) {
+    const response = await fetch(request);
+    if (response.status === 200 && response.type !== 'opaque') {
+        const cache = await caches.open(CACHE_NAME);
+        // Clonar antes de consumir: response solo puede leerse una vez.
+        await cache.put(request, response.clone()).catch(() => {}); // sin espacio, se sirve igual
+    }
+    return response;
+}
+
+/** Primero la red, para no jugar a una versión vieja; sin conexión, lo guardado. */
+async function networkFirst(request) {
+    try {
+        // Sin fiarse de la caché del navegador: pregunta si ha cambiado.
+        return await download(request.mode === 'navigate' ? request : new Request(request, { cache: 'no-cache' }));
+    } catch (error) {
+        const saved = await caches.match(request) ?? (request.mode === 'navigate' ? await caches.match('./index.html') : null);
+        if (saved) return saved;
+        throw error;
+    }
+}
+
 self.addEventListener('fetch', (event) => {
     // Solo interceptar GET. POST/PUT/DELETE van directo a la red.
     if (event.request.method !== 'GET') return;
@@ -58,31 +86,6 @@ self.addEventListener('fetch', (event) => {
     const url = new URL(event.request.url);
     if (url.origin !== self.location.origin) return;
 
-    event.respondWith(
-        caches.match(event.request).then((cached) => {
-            if (cached) return cached;
-
-            // No está en caché — fetch a la red, cachear y devolver.
-            return fetch(event.request).then((response) => {
-                // Solo cachear respuestas válidas (no errores, no opacas de CORS).
-                if (!response || response.status !== 200 || response.type === 'opaque') {
-                    return response;
-                }
-
-                // Clonar antes de consumir — response solo puede leerse una vez.
-                const toCache = response.clone();
-                caches.open(CACHE_NAME).then((cache) => {
-                    cache.put(event.request, toCache);
-                });
-
-                return response;
-            }).catch(() => {
-                // Sin red y sin caché — para navegación devolver index.html como fallback.
-                if (event.request.destination === 'document') {
-                    return caches.match('./index.html');
-                }
-                // Para otros recursos (audio, imagen) simplemente fallar silenciosamente.
-            });
-        })
-    );
+    event.respondWith(isStory(event.request, url) ? networkFirst(event.request)
+        : caches.match(event.request).then((saved) => saved ?? download(event.request)));
 });
