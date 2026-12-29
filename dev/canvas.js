@@ -38,7 +38,8 @@ if (script.trim()) boot().catch(fail);
 else fail(new Error('No hay guion que mostrar. Escribe una escena en el editor.'));
 
 async function boot() {
-    applyInterface(await loadInterface());
+    const ui = await loadInterface();
+    applyInterface(ui);
     let engine;
     const game = document.createElement('section');
     const choices = new ChoicePanel();
@@ -46,7 +47,7 @@ async function boot() {
     const screens = new ScreenManager(document.getElementById('stage'));
     screens.register({ name: 'game', root: game });
     screens.replace('game');
-    const puzzles = new PuzzleFlow(screens, { confirmGiveUp: async () => true });
+    const puzzles = new PuzzleFlow(screens, { confirmGiveUp: async () => true, points: ui.points });
 
     const renderer = new Renderer();
     const parser   = new KParser();

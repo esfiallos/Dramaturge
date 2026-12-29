@@ -60,10 +60,15 @@ export interface PuzzleFile {
     answer: AnswerSpec;
     /** De la más vaga a la más clara. */
     hints?: string[];
+    /** Puntos que vale. Fallar y abrir pistas solo rebajan lo que se gana: nunca quitan de lo ganado. */
     score?: number;
+    /** Puntos que resta cada fallo. */
+    failCost?: number;
+    /** Lo que se gana como poco al acertar. */
+    minScore?: number;
     /** Puntos que resta cada pista abierta. */
     hintCost?: number;
-    /** Intentos antes de darlo por fallado. 1 por defecto. */
+    /** Intentos antes de darlo por fallado. Sin él, los que hagan falta. */
     attempts?: number;
     /** Por qué era esa la respuesta; se muestra al acertar. */
     explanation?: string;
@@ -81,6 +86,6 @@ export type PuzzleAnswer = string | number[] | string[] | { x: number; y: number
 
 export const MAX_HINTS = 3;
 
-/** Puntos que da acertar con esas pistas abiertas. */
-export const scoreWith = ({ score = 0, hintCost = 0 }: PuzzleFile, hintsOpened: number) =>
-    Math.max(0, score - hintCost * hintsOpened);
+/** Puntos que da acertar con esas pistas abiertas y esos fallos. */
+export const scoreWith = ({ score = 0, hintCost = 0, failCost = 0, minScore = 0 }: PuzzleFile, hintsOpened: number, fails: number) =>
+    Math.max(Math.min(minScore, score), score - hintCost * hintsOpened - failCost * fails);

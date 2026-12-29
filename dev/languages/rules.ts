@@ -7,7 +7,7 @@ import type { CharacterData } from '../../src/core/models/Character.ts';
 import { KParser } from '../../src/core/parser/Parser.ts';
 import type { StoryMoment } from '../../src/core/story.ts';
 import type { InterfaceData } from '../../src/core/interface.ts';
-import { mapCg, mapCharacter, mapInterface, mapMoment, mapPlace, mapTitle, type TextMap } from '../../src/core/texts.ts';
+import { mapCg, mapCharacter, mapEnding, mapInterface, mapMoment, mapPlace, mapTitle, type TextMap } from '../../src/core/texts.ts';
 import type { TitleVersion } from '../../src/core/titles.ts';
 import { mapPuzzle } from '../../src/modules/puzzle/texts.ts';
 import type { PuzzleFile } from '../../src/modules/puzzle/types.ts';
@@ -79,7 +79,7 @@ export function collectTexts(sources: TextSources): TextGroup[] {
         ] },
         { id: 'gallery', name: 'Galería', kind: 'data', entries: sources.cgs.flatMap((item) => collect('Ilustración', (map) => mapCg(item, map))) },
         { id: 'story', name: 'Historia', kind: 'data', entries: sources.moments.flatMap((item) => collect('Momento', (map) => mapMoment(item, map))) },
-        { id: 'endings', name: 'Finales', kind: 'data', entries: sources.endings.map(({ name }) => ({ text: name, note: 'Final' })) },
+        { id: 'endings', name: 'Finales', kind: 'data', entries: sources.endings.flatMap((ending) => collect('Final', (map) => mapEnding(ending, map))) },
         { id: 'interface', name: 'Paneles y botones propios', kind: 'data', entries: collect('Interfaz de la novela', (map) => mapInterface(sources.ui, map)) },
         { id: 'places-names', name: 'Nombres de escenas', kind: 'data', entries: sources.scenes
             .flatMap(({ scene }) => scene.split('/')).filter((part) => !/^(cap|scene)_?0*\d+$/.test(part))

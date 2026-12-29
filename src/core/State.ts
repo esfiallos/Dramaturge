@@ -103,6 +103,8 @@ export interface GameStateSnapshot {
     ending?: string | null;
     /** Pistas abiertas de cada acertijo. */
     hintsOpened?: Record<string, number>;
+    /** Fallos en cada acertijo. */
+    puzzleFails?: Record<string, number>;
     /** Personajes ya presentados, en orden: tienen ficha. */
     met?: string[];
     /** Datos descubiertos de sus fichas: `valeria.secreto`. */
@@ -188,6 +190,9 @@ export class GameState {
     /** Pistas abiertas de cada acertijo: volver a entrar no las devuelve gratis. */
     hintsOpened: Record<string, number>;
 
+    /** Fallos en cada acertijo: cargar o volver a entrar no devuelve el premio entero. */
+    puzzleFails: Record<string, number>;
+
     met: string[];
     revealed: string[];
 
@@ -222,6 +227,7 @@ export class GameState {
         this.score         = snapshot.score         ?? 0;
         this.answeredPuzzle = snapshot.answeredPuzzle ?? null;
         this.hintsOpened   = snapshot.hintsOpened   ?? {};
+        this.puzzleFails   = snapshot.puzzleFails   ?? {};
         this.met           = [...snapshot.met ?? []];
         this.revealed      = [...snapshot.revealed ?? []];
         this.act           = snapshot.act           ?? null;
@@ -327,6 +333,7 @@ export class GameState {
             score:         this.score,
             answeredPuzzle: this.answeredPuzzle,
             hintsOpened:   { ...this.hintsOpened },
+            puzzleFails:   { ...this.puzzleFails },
             met:           [...this.met],
             revealed:      [...this.revealed],
             act:           this.act,
@@ -366,6 +373,7 @@ export class GameState {
         this.score         = 0;
         this.answeredPuzzle = null;
         this.hintsOpened   = {};
+        this.puzzleFails   = {};
         this.met           = [];
         this.revealed      = [];
         this.act           = null;

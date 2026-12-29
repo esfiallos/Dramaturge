@@ -10,7 +10,9 @@ import type { Dramaturge } from '../core/Engine.ts';
 import type { ChoiceQuestion } from '../core/EngineHooks.ts';
 import type { InterfaceData } from '../core/interface.ts';
 import { FlagHistory } from '../core/FlagHistory.ts';
+import { endingItems, loadReached, saveReached } from '../core/endings.ts';
 import { galleryItems, type CgData } from '../core/gallery.ts';
+import { mapEnding } from '../core/texts.ts';
 import { Character } from '../core/models/Character.ts';
 import { currentFile, type MovedScenes } from '../core/moved.ts';
 import { openReadProgress } from '../core/ReadProgress.ts';
@@ -177,6 +179,7 @@ export class App {
         this.#screens.register(this.#title, this.#game, this.#pause, this.#slots,
             this.#settings, this.#backlog, this.#gallery, this.#cast, this.#story, this.#panel);
         this.puzzles = new PuzzleFlow(this.#screens, {
+            points: shared.ui.points,
             onPause: () => this.#openPause(),
             confirmGiveUp: () => this.#modal.ask({
                 title: t('¿Dejar el acertijo?'),
@@ -198,6 +201,7 @@ export class App {
         this.#title.setHasStory(services.moments.length > 0);
         this.#pause.setHasStory(services.moments.length > 0);
         services.engine.renderer.setTextSpeed(loadTextSpeed());
+        services.engine.onEnding = (id) => saveReached(loadReached().add(id));
         services.engine.onLineRead = () => this.#flags.record(services.engine.state.flags);
         services.engine.onScriptEnd = () => {
             const { ending } = services.engine.state;
@@ -393,8 +397,9 @@ export class App {
     }
 
     async #openGallery(): Promise<void> {
-        const { cgs, saveManager } = this.#services;
-        this.#gallery.render(galleryItems(cgs, await saveManager.listUnlockedCGs()));
+        const { cgs, content, saveManager } = this.#services;
+        const [unlocked, endings] = await Promise.all([saveManager.listUnlockedCGs(), content.endings.all()]);
+        this.#gallery.render(galleryItems(cgs, unlocked), endingItems(endings.map((ending) => mapEnding(ending, t)), loadReached()));
         this.#screens.open('gallery');
     }
 

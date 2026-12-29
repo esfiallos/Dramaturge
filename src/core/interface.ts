@@ -11,8 +11,17 @@ export interface InterfaceData {
     menus?: Partial<Record<MenuName, MenuItem[]>>;
     /** Pantallas propias de la novela: glosario, mapa, diario… */
     panels?: PanelData[];
+    /** Cómo se llaman los puntos de los acertijos. */
+    points?: PointNames;
     /** CSS propio. Va el último, así que manda sobre todo. */
     css?: string;
+}
+
+export interface PointNames {
+    /** `1 estrella` */
+    one?: string;
+    /** `20 estrellas` */
+    many?: string;
 }
 
 // ─── Aspecto ──────────────────────────────────────────────────────────────────

@@ -3,6 +3,7 @@
 
 import type { PlaceData } from './content.ts';
 import type { InterfaceData, PanelBlock } from './interface.ts';
+import type { EndingData } from './endings.ts';
 import type { CgData } from './gallery.ts';
 import type { CharacterData } from './models/Character.ts';
 import type { StoryMoment } from './story.ts';
@@ -24,10 +25,12 @@ export const mapCharacter = (character: CharacterData, map: TextMap): CharacterD
 });
 export const mapPlace  = (place: PlaceData, map: TextMap): PlaceData => edit(place, ['name', 'caption'], map);
 export const mapTitle  = (title: TitleVersion, map: TextMap): TitleVersion => edit(title, ['title', 'subtitle'], map);
+export const mapEnding = (ending: EndingData, map: TextMap): EndingData => edit(ending, ['name', 'hint', 'text'], map);
 export const mapCg     = (cg: CgData, map: TextMap): CgData => edit(cg, ['title', 'hint', 'text', 'note'], map);
 /** Los textos que ha escrito la novela; los botones del motor se traducen aparte. */
 export const mapInterface = (ui: InterfaceData, map: TextMap): InterfaceData => ({
     ...ui,
+    ...(ui.points && { points: edit(ui.points, ['one', 'many'], map) }),
     ...(ui.menus && { menus: Object.fromEntries(Object.entries(ui.menus).map(([name, items]) => [name, items.map((item) => edit(item, ['label'], map))])) }),
     ...(ui.panels && { panels: ui.panels.map((panel) => ({
         ...edit(panel, ['title'], map),

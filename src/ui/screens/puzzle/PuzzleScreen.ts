@@ -3,16 +3,16 @@
 
 import './puzzle.css';
 import { t } from '../../../core/i18n.ts';
+import type { PointNames } from '../../../core/interface.ts';
 import type { PuzzleSession } from '../../../modules/PuzzleSystem.ts';
 import { type PuzzleAnswer, type PuzzleData, scoreWith } from '../../../modules/puzzle/types.ts';
 import { iconButton } from '../../components/sheet.ts';
 import { h } from '../../dom.ts';
 import { setSprite } from '../../hostSprite.ts';
+import { pointsText } from '../../points.ts';
 import type { Screen } from '../../ScreenManager.ts';
 import { renderAnswer } from './answers.ts';
 import { assetUrl, renderPieces } from './pieces.ts';
-
-const points = (count: number) => (count === 1 ? t('1 punto') : t('{n} puntos', { n: count }));
 
 export class PuzzleScreen implements Screen {
     readonly name = 'puzzle';
@@ -25,12 +25,14 @@ export class PuzzleScreen implements Screen {
     readonly #area   = h('div', { class: 'puzzle__area' });
     readonly #hints  = h('div', { class: 'puzzle__hints', role: 'region', 'aria-label': t('Pistas'), hidden: true });
     readonly #hintButton: HTMLButtonElement;
+    readonly #points: PointNames | undefined;
     readonly #zoom: HTMLButtonElement;
     readonly #submit: HTMLButtonElement;
     #answer: PuzzleAnswer = null;
     #resolve: ((answer: PuzzleAnswer) => void) | null = null;
 
-    constructor(options: { onPause?: () => void; confirmGiveUp(): Promise<boolean> }) {
+    constructor(options: { onPause?: () => void; confirmGiveUp(): Promise<boolean>; points?: PointNames }) {
+        this.#points = options.points;
         this.#submit = h('button', { class: 'ticket ticket--gold', type: 'submit' }, t('Comprobar'));
         this.#hintButton = h('button', { class: 'puzzle__link', type: 'button', 'aria-expanded': 'false', on: {
             click: () => this.#toggleHints(this.#hints.hidden),
@@ -68,6 +70,7 @@ export class PuzzleScreen implements Screen {
     /** Muestra el acertijo y resuelve con la respuesta, o null si el jugador lo deja. */
     render(puzzle: PuzzleData, session: PuzzleSession): Promise<PuzzleAnswer> {
         if (!session.retry) this.#draw(puzzle, session);
+        this.#paintHints(puzzle, session);
         this.#setAnswer(this.#answer);
         return new Promise((resolve) => { this.#resolve = resolve; });
     }
@@ -76,7 +79,7 @@ export class PuzzleScreen implements Screen {
         this.#area.querySelector<HTMLElement>('[data-focus]')?.focus({ preventScroll: true });
     }
 
-    #draw(puzzle: PuzzleData, { inventory, host, hintsOpened, onHint }: PuzzleSession): void {
+    #draw(puzzle: PuzzleData, { inventory, host }: PuzzleSession): void {
         this.#answer = null;
         this.root.dataset.answer = puzzle.answer.type;
         this.root.toggleAttribute('data-pieces', puzzle.pieces.length > 0);
@@ -92,24 +95,24 @@ export class PuzzleScreen implements Screen {
         this.#area.replaceChildren(renderAnswer(puzzle.answer, { inventory, set: (answer) => this.#setAnswer(answer) }));
         this.#area.scrollTop = this.#pieces.parentElement!.scrollTop = 0;
         this.#toggleHints(false);
-        this.#paintHints(puzzle, hintsOpened, onHint);
     }
 
-    #paintHints(puzzle: PuzzleData, opened: number, onHint: () => void): void {
+    #paintHints(puzzle: PuzzleData, session: PuzzleSession): void {
+        const { hintsOpened: opened, fails, onHint } = session;
         const hints = puzzle.hints ?? [];
-        this.#meta.textContent = puzzle.score ? points(scoreWith(puzzle, opened)) : t('Acertijo');
+        this.#meta.textContent = puzzle.score ? pointsText(scoreWith(puzzle, opened, fails), this.#points) : t('Acertijo');
         this.#hintButton.hidden = !hints.length;
         this.#hintButton.textContent = t('Pistas ({n} de {total})', { n: opened, total: hints.length });
 
-        const loss = scoreWith(puzzle, opened) - scoreWith(puzzle, opened + 1);
+        const loss = scoreWith(puzzle, opened, fails) - scoreWith(puzzle, opened + 1, fails);
         this.#hints.replaceChildren(
             h('ol', {}, ...hints.slice(0, opened).map((hint) => h('li', {}, hint))),
             opened < hints.length
                 ? h('button', { type: 'button', class: 'ticket ticket--gold', on: { click: () => {
                     onHint();
-                    this.#paintHints(puzzle, opened + 1, onHint);
+                    this.#paintHints(puzzle, { ...session, hintsOpened: opened + 1 });
                     this.#hints.querySelector<HTMLElement>('button')?.focus();
-                } } }, loss ? t('Ver la pista {n} (−{puntos})', { n: opened + 1, puntos: points(loss) }) : t('Ver la pista {n}', { n: opened + 1 }))
+                } } }, loss ? t('Ver la pista {n} (−{puntos})', { n: opened + 1, puntos: pointsText(loss, this.#points) }) : t('Ver la pista {n}', { n: opened + 1 }))
                 : h('p', { class: 'puzzle__caption' }, t('No hay más pistas.')),
             h('button', { type: 'button', class: 'puzzle__link', on: { click: () => this.#toggleHints(false) } }, t('Volver al acertijo')));
     }

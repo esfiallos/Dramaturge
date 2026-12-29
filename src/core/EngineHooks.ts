@@ -126,6 +126,8 @@ export interface EngineHooks {
     /** Una elección siempre detiene el salto de texto. */
     stopSkip(): void;
     getSceneLoader(): SceneLoader | null;
+    /** La historia ha llegado a este final. */
+    onEnding(id: string): void;
     /** Bloquea o desbloquea el avance por input del jugador. */
     setBlocked(blocked: boolean): void;
     /** Suena la voz del bloque actual; `ended` se resuelve al terminar o cortarse. */

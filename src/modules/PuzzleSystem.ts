@@ -23,7 +23,11 @@ export interface Verdict {
     passed: boolean;
     /** Puntos ganados; 0 si falló. */
     score: number;
-    /** Intentos que quedan tras un fallo. */
+    /** Puntos que lleva la partida, con estos. */
+    total: number;
+    /** Tras un fallo que ha rebajado el premio, lo que vale ahora. */
+    worth?: number;
+    /** Intentos que quedan tras un fallo; `Infinity` si no hay límite. */
     attemptsLeft: number;
     /** Por qué era esa la respuesta; solo al acertar. */
     explanation?: string;
@@ -34,6 +38,8 @@ export interface PuzzleSession {
     inventory: string[];
     host: HostSprites;
     hintsOpened: number;
+    /** Fallos en este acertijo, en toda la partida. */
+    fails: number;
     onHint: () => void;
     /** Vuelve tras un fallo: se conserva lo que había en pantalla. */
     retry: boolean;
@@ -80,23 +86,32 @@ export class PuzzleSystem {
         const host = await this.#loadHost(puzzle);
         if (run !== this.#run) return { passed: false, score: 0 };
 
-        let attemptsLeft = Math.max(1, puzzle.attempts ?? 1);
+        let attemptsLeft = Math.max(1, puzzle.attempts ?? Infinity);
         let passed = false;
         let score = 0;
         let retry = false;
+        const worth = () => scoreWith(puzzle, state.hintsOpened[puzzleId] ?? 0, state.puzzleFails[puzzleId] ?? 0);
 
         do {
             const answer = await this.#view.ask(puzzle, {
                 inventory: [...state.inventory], host, retry,
                 hintsOpened: state.hintsOpened[puzzleId] ?? 0,
+                fails: state.puzzleFails[puzzleId] ?? 0,
                 onHint: () => { state.hintsOpened[puzzleId] = (state.hintsOpened[puzzleId] ?? 0) + 1; },
             });
             passed = isCorrect(puzzle.answer, answer);
-            score = passed ? scoreWith(puzzle, state.hintsOpened[puzzleId] ?? 0) : 0;
+            const before = worth();
+            score = passed ? before : 0;
+            // Dejarlo no es fallar: no rebaja el premio.
+            if (!passed && answer !== null) state.puzzleFails[puzzleId] = (state.puzzleFails[puzzleId] ?? 0) + 1;
             // Rendirse cierra el acertijo: no tiene sentido ofrecer otro intento.
             attemptsLeft = passed || answer === null ? 0 : attemptsLeft - 1;
             retry = await this.#view.showVerdict(
-                { passed, score, attemptsLeft, ...(passed && puzzle.explanation && { explanation: puzzle.explanation }) }, host);
+                {
+                    passed, score, total: state.score + score, attemptsLeft,
+                    ...(worth() < before && { worth: worth() }),
+                    ...(passed && puzzle.explanation && { explanation: puzzle.explanation }),
+                }, host);
         } while (retry);
 
         await this.#view.close();

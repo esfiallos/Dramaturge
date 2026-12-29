@@ -11,13 +11,14 @@ import { applyInterface } from '../../src/ui/theme.ts';
 import { PuzzleFlow } from '../../src/ui/PuzzleFlow.ts';
 import { ScreenManager } from '../../src/ui/ScreenManager.ts';
 
-applyInterface(await loadInterface());
+const ui = await loadInterface();
+applyInterface(ui);
 
 const message = document.getElementById('preview-message')!;
 const screens = new ScreenManager(document.getElementById('stage')!);
 screens.register({ name: 'game', root: document.createElement('section') });
 screens.replace('game');
-const flow = new PuzzleFlow(screens, { confirmGiveUp: async () => true });
+const flow = new PuzzleFlow(screens, { confirmGiveUp: async () => true, points: ui.points });
 
 let state = new GameState();
 let puzzle: PuzzleData;

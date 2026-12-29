@@ -5,13 +5,13 @@ import { imagesOf, type Problem, validatePuzzle } from '../../src/modules/puzzle
 import type { Project } from '../project.ts';
 
 /** Sin campos vacíos y siempre en el mismo orden, para que los cambios se lean bien en git. */
-export function serialize({ title, text, pieces, answer, hints, score, hintCost, attempts, explanation, host }: PuzzleFile): string {
+export function serialize({ title, text, pieces, answer, hints, score, failCost, minScore, hintCost, attempts, explanation, host }: PuzzleFile): string {
     const spec = answer.type === 'match' && answer.extra
         ? { ...answer, extra: answer.extra.filter((item) => item.trim()) }
         : answer.type === 'text' ? { ...answer, accept: answer.accept.filter((item, i) => item.trim() || i === 0) } : answer;
     const file: PuzzleFile = {
         title: title ?? '', text: text ?? '', pieces, answer: spec as AnswerSpec,
-        hints: hints?.length ? hints : undefined, score, hintCost: hints?.length ? hintCost : undefined, attempts,
+        hints: hints?.length ? hints : undefined, score, failCost, minScore, hintCost: hints?.length ? hintCost : undefined, attempts,
         explanation: explanation?.trim() ? explanation : undefined, host,
     };
     return `${JSON.stringify(file, null, 2)}\n`;

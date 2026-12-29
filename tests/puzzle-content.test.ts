@@ -76,7 +76,14 @@ describe('Respuestas', () => {
 
     it('las pistas restan puntos sin bajar de cero', () => {
         const puzzle = { score: 10, hintCost: 4 } as PuzzleFile;
-        expect([0, 1, 2, 3].map((hints) => scoreWith(puzzle, hints))).toEqual([10, 6, 2, 0]);
+        expect([0, 1, 2, 3].map((hints) => scoreWith(puzzle, hints, 0))).toEqual([10, 6, 2, 0]);
+    });
+    it('cada fallo rebaja el premio hasta el mínimo, y el mínimo nunca lo sube', () => {
+        const puzzle = { score: 30, failCost: 10, minScore: 15, hintCost: 1 } as PuzzleFile;
+        expect([0, 1, 2, 9].map((fails) => scoreWith(puzzle, 0, fails))).toEqual([30, 20, 15, 15]);
+        expect(scoreWith(puzzle, 2, 1)).toBe(18);
+        expect(scoreWith({ score: 5, minScore: 20 } as PuzzleFile, 0, 3)).toBe(5);
+        expect(scoreWith({} as PuzzleFile, 0, 3)).toBe(0);
     });
 });
 

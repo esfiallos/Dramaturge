@@ -84,6 +84,8 @@ export class Dramaturge {
     sceneLoader: SceneLoader | null = null;
     /** Avisa de cada línea leída. */
     onLineRead: (() => void) | null = null;
+    /** Avisa al llegar a un final, con su ID. */
+    onEnding: ((id: string) => void) | null = null;
     /** Avisa al agotar el guion sin un goto pendiente: fin de la historia disponible. */
     onScriptEnd: (() => void) | null = null;
 
@@ -528,6 +530,7 @@ export class Dramaturge {
             getChoiceResolver: () => this.choiceResolver,
             stopSkip:          () => { if (this.skipMode) this.#cancelSkipMode(); },
             getSceneLoader:    () => this.sceneLoader,
+            onEnding:          (id) => this.onEnding?.(id),
             setBlocked:        (blocked) => { this.isBlocked = blocked; },
             onVoice:           (ended) => { this.#voiceEnded = ended; },
             onTextComplete:    (text) => this.#onTextLineComplete(text),

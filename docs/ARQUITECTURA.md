@@ -378,6 +378,9 @@ En desarrollo, `/?interfaz=pause` (o `game`, `settings`, `panel:<id>`) enseña u
 une las dos cosas para la pantalla. Lo que falta se ve como una caja cerrada con su pista, sin título;
 `text` y `note` son los textos que elige el autor para cuando se amplía. Al pulsar la imagen ampliada, se queda sola.
 
+La pestaña «Finales» enseña `endings.json` igual: `endingItems` (`src/core/endings.ts`) junta los finales con los
+alcanzados en cualquier partida (`localStorage`, por ID). Los apunta `App` cuando el motor avisa con `onEnding`.
+
 ---
 
 ## Ramas — mapa de la historia

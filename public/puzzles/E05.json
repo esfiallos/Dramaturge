@@ -24,6 +24,8 @@
     "Busca un tronco que no crezca recto."
   ],
   "score": 20,
+  "failCost": 2,
+  "minScore": 10,
   "hintCost": 5,
   "attempts": 3,
   "explanation": "Es el único tronco torcido, a la derecha del sendero.",

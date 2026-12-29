@@ -53,11 +53,11 @@ describe('PuzzleSystem', () => {
         const { system, view } = setup(CHOICE, [RIGHT]);
         expect(await system.open('P1')).toEqual({ passed: true, score: 10 });
         expect(view.showVerdict).toHaveBeenCalledWith(
-            { passed: true, score: 10, attemptsLeft: 0 }, { thinking: '/s/a', pass: '/s/b', fail: '/s/c' });
+            { passed: true, score: 10, total: 10, attemptsLeft: 0 }, { thinking: '/s/a', pass: '/s/b', fail: '/s/c' });
         expect(view.close).toHaveBeenCalledOnce();
     });
-    it('sin `attempts` solo hay un intento', async () => {
-        const { system, view } = setup(CHOICE, [WRONG, RIGHT]);
+    it('con un solo intento, el primer fallo cierra', async () => {
+        const { system, view } = setup({ ...CHOICE, attempts: 1 }, [WRONG, RIGHT]);
         expect(await system.open('P1')).toEqual({ passed: false, score: 0 });
         expect(view.ask).toHaveBeenCalledOnce();
     });
@@ -90,6 +90,22 @@ describe('PuzzleSystem', () => {
         expect(view.showVerdict.mock.calls.map(([verdict]) => verdict.explanation)).toEqual([undefined, 'Por esto.']);
         expect(GameState.fromJSON(JSON.parse(JSON.stringify(state.toJSON()))).hintsOpened).toEqual({ P1: 1 });
         expect(GameState.fromJSON({}).hintsOpened).toEqual({});
+    });
+    it('sin límite de intentos se puede fallar siempre; cada fallo rebaja el premio y no quita lo ganado', async () => {
+        const { system, view, state } = setup({ ...CHOICE, score: 20, failCost: 5, minScore: 8 }, [WRONG, WRONG, WRONG, WRONG, RIGHT]);
+        state.addScore(100);
+        expect(await system.open('P1')).toEqual({ passed: true, score: 8 });
+        const verdicts = view.showVerdict.mock.calls.map(([verdict]) => verdict);
+        expect(verdicts.map(({ worth }) => worth)).toEqual([15, 10, 8, undefined, undefined]);
+        expect(verdicts.map(({ attemptsLeft }) => attemptsLeft)).toEqual([Infinity, Infinity, Infinity, Infinity, 0]);
+        expect([verdicts[0].total, verdicts[4].total]).toEqual([100, 108]);
+        expect(view.ask.mock.calls[1][1]).toMatchObject({ fails: 1, retry: true });
+        expect(GameState.fromJSON(JSON.parse(JSON.stringify(state.toJSON()))).puzzleFails).toEqual({ P1: 4 });
+    });
+    it('dejarlo no cuenta como fallo', async () => {
+        const { system, state } = setup({ ...CHOICE, failCost: 5 }, [null]);
+        await system.open('P1');
+        expect(state.puzzleFails).toEqual({});
     });
     it('un acertijo que no se puede cargar no detiene la historia', async () => {
         const error = vi.spyOn(console, 'error').mockImplementation(() => {});
