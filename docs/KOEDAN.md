@@ -179,6 +179,29 @@ end
 
 El separador entre efecto y tiempo puede ser espacio (`fade 2s`) o dos puntos (`fade:2s`) — ambas formas son equivalentes.
 
+### Transiciones de cine
+
+Sirven igual para cambiar de fondo (`bg.set`) y de escena (`goto`):
+
+```
+bg.set mansion iris at valeria
+goto cap02/scene_01 iris at valeria 1.2s
+goto cap02/scene_01 wipe right
+goto cap02/scene_01 clock
+goto cap02/scene_01 burn at center 2s
+```
+
+| Transición | Qué hace | Opciones | Sin duración |
+|---|---|---|---|
+| `iris` | Un círculo se cierra, se detiene un instante sobre algo y termina; lo nuevo se abre igual, desde el centro. Como el final de los dibujos animados. | `at` | 1,1 s para cerrar y otro tanto para abrir |
+| `wipe` | Cortinilla: una línea cruza la pantalla y trae lo nuevo. | lado: `left` (por defecto), `right`, `up`, `down` | 1 s |
+| `clock` | Barrido en círculo, como la cuenta atrás de una bobina. | — | 1,4 s |
+| `burn` | La película se quema desde un punto y debajo aparece lo nuevo. | `at` | 2 s |
+
+`at` recibe un personaje en escena (se centra en su cara), un sitio (`left`, `center`…) o una fracción (`0.3`). Sin él, el centro. El orden es siempre transición, lado o `at`, duración y, en `bg.set`, `nowait`.
+
+En `bg.set`, quien está en escena sigue en ella. Al saltar texto son instantáneas. Ensayo: `pruebas/transiciones`.
+
 ### Fondo vivo
 
 ```
@@ -187,7 +210,7 @@ bg.motion sway
 bg.motion off
 ```
 
-`drift` lo desplaza y acerca muy despacio; `sway` lo mece, como en un barco. No detiene la historia: sigue hasta `off` o hasta un `goto` con fundido, y se conserva al cambiar de fondo.
+`drift` lo desplaza y acerca muy despacio; `sway` lo mece, como en un barco. No detiene la historia: sigue hasta `off` o hasta un `goto` con transición, y se conserva al cambiar de fondo.
 
 ### Marcos
 
@@ -199,7 +222,7 @@ frame cinema
 frame off
 ```
 
-Rodea la escena: `lace`, encaje; `ornate`, ornamentado; `torn`, papel rasgado; `cinema`, bandas negras. Queda por debajo del cuadro de texto y no detiene la historia. Sigue hasta `off` o hasta un `goto` con fundido, y se guarda con la partida. Al pedir otro, el anterior se va a la vez.
+Rodea la escena: `lace`, encaje; `ornate`, ornamentado; `torn`, papel rasgado; `cinema`, bandas negras. Queda por debajo del cuadro de texto y no detiene la historia. Sigue hasta `off` o hasta un `goto` con transición, y se guarda con la partida. Al pedir otro, el anterior se va a la vez.
 
 ### Emociones
 
@@ -210,7 +233,7 @@ mood anxiety
 mood off
 ```
 
-Tiñe la escena entera: `joy`, luz cálida, colores vivos y destellos que suben; `sadness`, colores apagados, bordes que se cierran y un ritmo más lento (también el texto y los movimientos sin duración escrita); `anxiety`, latidos en los bordes, un temblor ligero y la imagen algo desdoblada. El tiempo es lo que tarda en notarse del todo; sin él, 2 s. No detiene la historia: sigue hasta `off` o hasta un `goto` con fundido, y se guarda con la partida. Al pedir otra, una se va mientras llega la otra.
+Tiñe la escena entera: `joy`, luz cálida, colores vivos y destellos que suben; `sadness`, colores apagados, bordes que se cierran y un ritmo más lento (también el texto y los movimientos sin duración escrita); `anxiety`, latidos en los bordes, un temblor ligero y la imagen algo desdoblada. El tiempo es lo que tarda en notarse del todo; sin él, 2 s. No detiene la historia: sigue hasta `off` o hasta un `goto` con transición, y se guarda con la partida. Al pedir otra, una se va mientras llega la otra.
 
 Si el jugador tiene activado «reducir movimiento» en su sistema, la ansiedad no tiembla: quedan los bordes y la imagen desdoblada.
 
@@ -276,19 +299,20 @@ Bloquea el avance durante el tiempo indicado, con el cuadro de texto retirado. U
 goto cap01/scene_02
 goto cap02/final_bueno
 goto cap02/scene_01 fade:black
-goto cap02/scene_01 fade:white
+goto cap02/scene_01 fade:white 2s
+goto cap02/scene_01 iris at valeria
 ```
 
 Carga otro archivo `.dan`. La ruta es relativa a `public/scripts/` y no incluye la extensión.
 
-El parámetro `fade` es opcional. Cuando se incluye, el motor ejecuta una transición estructural antes de cargar la escena nueva:
+La transición es opcional: `fade:black`, `fade:white` o una de las [transiciones de cine](#transiciones-de-cine). Con ella, el motor cierra la escena antes de cargar la nueva. Con un fundido:
 
-- La pantalla se funde al color indicado (~800ms)
+- La pantalla se funde al color indicado (~800ms, o la duración escrita)
 - Los sprites, fondo y estado visual del capítulo anterior se limpian mientras el color cubre la pantalla
 - La escena nueva carga, y la pantalla se descubre con lo primero que muestre: su fondo, un personaje o un texto
 - Un clic completa el fundido en marcha
 
-Usar `fade:black` o `fade:white` para cambios de capítulo o saltos narrativos importantes. Los `goto` sin fade son instantáneos, conservan lo que hay en escena y son adecuados para ramificaciones dentro del mismo capítulo.
+Usar una transición para cambios de capítulo o saltos narrativos importantes. Los `goto` sin transición son instantáneos, conservan lo que hay en escena y son adecuados para ramificaciones dentro del mismo capítulo.
 
 ### Elecciones
 

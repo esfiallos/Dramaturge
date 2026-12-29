@@ -105,6 +105,7 @@ gestiona en [`BACKLOG.md`](BACKLOG.md).
 - [x] Renderer en TypeScript y dividido: Director, Stage, Typewriter (DRM-016)
 - [x] Cargar vuelve a la frase o al acertijo en que se guardó
 - [x] Velocidad del texto en Ajustes; modo automático según la longitud
+- [x] Transiciones de cine en `bg.set` y `goto`: `iris`, `wipe`, `clock`, `burn` (parte de DRM-055)
 - [ ] Ajustar tiempos por defecto tras probarlos en un navegador a 60 fps
 
 ## Pantalla de título

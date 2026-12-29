@@ -204,7 +204,7 @@ narrate "Nadie respondió."
 
         await runScript(engine, 'bg.set forest fade 2s');
 
-        expect(renderer.changeBackground).toHaveBeenCalledWith('forest', 'fade', '2s');
+        expect(renderer.changeBackground).toHaveBeenCalledWith('forest', 'fade', '2s', expect.anything());
     });
 
     it('actualiza visualState.bg en el estado del juego', async () => {
@@ -446,7 +446,7 @@ describe('Integración — goto y escenas', () => {
 
         await runScript(engine, 'goto cap02/scene_01 fade:black');
 
-        expect(engine.sceneLoader).toHaveBeenCalledWith('cap02/scene_01', 'black');
+        expect(engine.sceneLoader).toHaveBeenCalledWith('cap02/scene_01', expect.objectContaining({ effect: 'black' }));
     });
 });
 

@@ -45,8 +45,8 @@ function isAudio(bytes, extension) {
     }
 }
 
-/** `goto` sin fundido: la escena siguiente conserva lo que hay en pantalla. */
-const PLAIN_GOTO = /^[ \t]*goto\s+([\w/]+)(?![\w/]|\s+fade:(?:black|white))/gm;
+/** `goto` sin transición: la escena siguiente conserva lo que hay en pantalla. */
+const PLAIN_GOTO = /^[ \t]*goto[ \t]+([\w/]+)[ \t]*(?=[\r\n#]|$)/gm;
 /** `actor:pose "texto" [voz]`, también con el texto en varias líneas. */
 const VOICED_LINE = /^[ \t]*(\w+):\w+\s+"(?:[^"\\]|\\.)*"[ \t]*\[(\w+)\]/gm;
 

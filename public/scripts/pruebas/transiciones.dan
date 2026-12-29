@@ -1,0 +1,9 @@
+# Prueba de las transiciones de cine. Escena de ensayo: no es parte de la historia.
+
+pawn valeria, miki
+bg.set forest fade 1s
+frame ornate
+show valeria:neutral at left
+show miki:neutral at right
+valeria:neutral "Primero, una {b}cortinilla{/b}: la línea trae otra cosa."
+goto pruebas/transiciones_2 wipe left

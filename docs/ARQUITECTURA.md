@@ -255,7 +255,7 @@ dentro de la escena: un clic no podría completarlas ni salir de ella detenerlas
 - **Posiciones en fracciones de pantalla**; `Stage` las pasa a píxeles al pintar.
 - Los métodos que animan se resuelven cuando la animación **empieza** y devuelven
   `{ finished }`. Así `nowait` sigue sin esperar, pero con la imagen ya cargada.
-- **Telón** entre escenas: `coverScreen()` cubre, y lo primero que muestre la escena nueva lo descubre.
+- **Telón** entre escenas: `coverScreen()` cubre, y lo primero que muestre la escena nueva lo descubre. Las formas están en `stage/curtain.ts`: el fundido y el iris cubren con un color; cortinilla, reloj y película quemada llevan una captura de lo que se veía y la retiran. `bg.set` usa el mismo telón.
 
 ---
 
@@ -287,8 +287,8 @@ dentro de la escena: un clic no podría completarlas ni salir de ella detenerlas
 
 ```
 goto cap01/scene_02
-  └─ SceneManager.goto(target, fadeColor)
-       └─ si fadeColor → transición DOM antes de cargar
+  └─ SceneManager.goto(target, transition)
+       └─ si transition → `coverScreen()` antes de cargar
        └─ fetchAndParseIfNeeded(target)   ← caché de instrucciones
        └─ engine.loadScript() + engine.next()
 

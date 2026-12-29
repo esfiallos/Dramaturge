@@ -192,6 +192,12 @@ describe('Puesta en escena', () => {
         ['camera shake 0.4s 0.8 nowait', { type: 'CAMERA_SHAKE', time: '0.4s', intensity: '0.8', nowait: true }],
         ['camera reset', { type: 'CAMERA_RESET' }],
         ['bg.set forest fade 2s nowait', { type: 'BG_CHANGE', target: 'forest', effect: 'fade', time: '2s', nowait: true }],
+        ['bg.set forest iris at valeria 1s', { type: 'BG_CHANGE', target: 'forest', effect: 'iris', at: 'valeria', time: '1s' }],
+        ['bg.set forest wipe right nowait', { type: 'BG_CHANGE', target: 'forest', effect: 'wipe', side: 'right', nowait: true }],
+        ['goto cap02/a', { type: 'GOTO', target: 'cap02/a' }],
+        ['goto cap02/a fade:white 2s', { type: 'GOTO', target: 'cap02/a', effect: 'white', time: '2s' }],
+        ['goto cap02/a iris at 0.3 1.2s', { type: 'GOTO', target: 'cap02/a', effect: 'iris', at: '0.3', time: '1.2s' }],
+        ['goto cap02/a burn at miki', { type: 'GOTO', target: 'cap02/a', effect: 'burn', at: 'miki' }],
         ['bg.set forest fade:2s', { type: 'BG_CHANGE', target: 'forest', effect: 'fade', time: '2s' }],
         ['bg.set forest fade 2', { type: 'BG_CHANGE', target: 'forest', effect: 'fade', time: '2' }],
     ])('%s', (line, expected) => {

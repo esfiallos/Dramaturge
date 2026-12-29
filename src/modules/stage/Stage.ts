@@ -336,6 +336,25 @@ export class Stage {
         return actor ? ACTOR_HEIGHT * (1 - headroom(actor.pose.texture)) - EYES_BELOW_TOP : null;
     }
 
+    /** Dónde se ve ahora la cara de un personaje, en fracciones de la pantalla; null si no está. */
+    faceOnScreen(id: string): { x: number; y: number } | null {
+        const actor = this.#actors.get(id);
+        if (!actor) return null;
+        const { width, height } = this.#app.screen;
+        const point = actor.view.toGlobal({ x: 0, y: -this.faceHeight(id)! / ACTOR_HEIGHT });
+        const inside = (value: number) => Math.min(Math.max(value, 0), 1);
+        return { x: inside(point.x / width), y: inside(point.y / height) };
+    }
+
+    /** La imagen de lo que se ve ahora, sin lo que va por encima del escenario. */
+    snapshot(): HTMLCanvasElement {
+        const { width, height } = this.#app.screen;
+        return this.#app.renderer.extract.canvas({
+            target: this.#app.stage, frame: new Rectangle(0, 0, width, height),
+            resolution: this.#app.renderer.resolution, clearColor: 0x000000,
+        }) as HTMLCanvasElement;
+    }
+
     #createPose(texture: Texture): Sprite {
         const sprite = new Sprite(texture);
         sprite.anchor.set(0.5, 1);

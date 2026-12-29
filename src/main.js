@@ -36,7 +36,7 @@ async function start() {
     const sceneManager = new SceneManager(engine, new KParser());
     const puzzleSystem = new PuzzleSystem(content, app.puzzles, NOVEL.puzzleHost, () => engine.state);
 
-    engine.sceneLoader    = (target, fadeColor) => sceneManager.goto(target, fadeColor);
+    engine.sceneLoader    = (target, transition) => sceneManager.goto(target, transition);
     engine.puzzleResolver = (puzzleId) => puzzleSystem.open(puzzleId);
     engine.choiceResolver = (question) => app.choose(question);
 

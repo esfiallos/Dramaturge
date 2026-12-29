@@ -79,7 +79,7 @@ describe('catálogo', () => {
     it.each(COMMANDS.map((command) => ({ id: command.id, command })))('$id acepta todas sus opciones', ({ command }) => {
         for (const field of command.fields) {
             for (const { value } of field.options ?? []) {
-                const base = { ...filled(command.initial), ...(field.key === 'side' && { effect: 'slide' }), ...(command.id === 'option' && { if: 'flag' }), [field.key]: value };
+                const base = { ...filled(command.initial), ...(field.key === 'side' && { effect: ['background', 'goto'].includes(command.id) ? 'wipe' : 'slide' }), ...(command.id === 'option' && { if: 'flag' }), [field.key]: value };
                 const line = formatInstruction(command.type, base);
                 const [statement] = parser.outline(line);
                 expect(valuesOf(statement.instruction)[field.key], line).toBe(value);

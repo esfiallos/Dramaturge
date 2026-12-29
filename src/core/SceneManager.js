@@ -9,17 +9,17 @@ import { TIMING } from '../modules/stage/presets.ts';
  * - Descargar archivos .dan desde `/public/scripts/` via fetch
  * - Parsear el contenido y entregarlo al Engine
  * - Mantener una caché en memoria de instrucciones ya parseadas
- * - Ejecutar transiciones de color al navegar entre capítulos
+ * - Echar el telón al navegar entre capítulos
  *
  * Convención de rutas:
  *   `'cap01/scene_02'` → fetch desde `/scripts/cap01/scene_02.dan`
  *
  * Integración con el Engine:
- *   `engine.sceneLoader = (target, fade) => sceneManager.goto(target, fade)`
+ *   `engine.sceneLoader = (target, transition) => sceneManager.goto(target, transition)`
  *
  * @example
  * const sceneManager = new SceneManager(engine, parser);
- * engine.sceneLoader = (target, fade) => sceneManager.goto(target, fade);
+ * engine.sceneLoader = (target, transition) => sceneManager.goto(target, transition);
  * await sceneManager.start('cap01/scene_01');
  */
 export class SceneManager {
@@ -64,23 +64,22 @@ export class SceneManager {
     }
 
     /**
-     * Cambia a otra escena, con transición de color opcional. No la ejecuta:
+     * Cambia a otra escena, con telón opcional. No la ejecuta:
      * lo llama la instrucción `goto`, y el Engine continúa con el guion nuevo.
-     * Inyectado en `engine.sceneLoader = (t, f) => sceneManager.goto(t, f)`.
      *
      * @param {string}                   target
-     * @param {'black' | 'white' | null} [fadeColor]
+     * @param {import('./parser/Instruction.ts').Transition | null} [transition]
      */
-    async goto(target, fadeColor = null) {
-        console.log(`[SceneManager] goto → "${target}"${fadeColor ? ` fade:${fadeColor}` : ''}.`);
+    async goto(target, transition = null) {
+        console.log(`[SceneManager] goto → "${target}"${transition ? ` (${transition.effect})` : ''}.`);
 
-        if (!fadeColor) {
+        if (!transition) {
             await this.loadOnly(target);
             return;
         }
 
         const { renderer } = this.#engine;
-        await renderer.coverScreen(fadeColor);
+        await renderer.coverScreen(transition);
         this.#engine.clearStage({ keepCover: true });
         await this.loadOnly(target);
         await renderer.pause(TIMING.sceneHold);

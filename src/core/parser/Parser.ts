@@ -17,6 +17,7 @@ import type {
     ParallelChild,
     ParallelInstruction,
     Side,
+    TransitionEffect,
     SplatKind,
     Timing,
 } from './Instruction.ts';
@@ -271,7 +272,7 @@ const PARSE_RULES: ParseRule[] = [
 
     // ── Escena y audio ─────────────────────────────────────────────────────
     rule('BG_CHANGE', KDN_GRAMMAR.BG_COMMAND, g => ({
-        target: g.target, effect: g.effect, time: g.time, ...(g.nowait && { nowait: true }),
+        target: g.target, effect: g.effect, ...(g.side && { side: g.side as Side }), ...(g.at && { at: g.at }), time: g.time, ...(g.nowait && { nowait: true }),
     })),
     rule('BG_MOTION', KDN_GRAMMAR.BG_MOTION, g => ({ motion: g.motion as 'drift' | 'sway' | 'off' })),
     rule('FRAME', KDN_GRAMMAR.FRAME, g => ({ style: g.style as FrameStyle | 'off', ...(g.time && { time: g.time }) })),
@@ -291,7 +292,9 @@ const PARSE_RULES: ParseRule[] = [
         puzzleId: g.puzzleId, passText: g.passText, failText: g.failText,
     })),
     rule('GOTO', KDN_GRAMMAR.GOTO, g => ({
-        target: g.target, fadeColor: g.fadeColor as 'black' | 'white' | undefined,
+        target: g.target,
+        ...((g.fade || g.effect) && { effect: (g.fade ?? g.effect) as TransitionEffect }),
+        ...(g.side && { side: g.side as Side }), ...(g.at && { at: g.at }), ...(g.time && { time: g.time }),
     })),
 
     // ── Efectos de pantalla ────────────────────────────────────────────────

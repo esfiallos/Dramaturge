@@ -2,6 +2,7 @@
 //
 // Contratos entre Engine, InstructionExecutor y el mundo exterior (DRM-014).
 
+import type { Transition } from './parser/Instruction.ts';
 import type { GameState } from './State.ts';
 import type { Renderer } from '../modules/Renderer.ts';
 import type { AudioManager } from '../modules/Audio.js';
@@ -75,7 +76,7 @@ export interface ChoiceQuestion {
 export type ChoiceResolver = (question: ChoiceQuestion) => Promise<number>;
 
 /** Carga y ejecuta otra escena `.dan`. */
-export type SceneLoader = (target: string, fadeColor: 'black' | 'white' | null) => Promise<void>;
+export type SceneLoader = (target: string, transition: Transition | null) => Promise<void>;
 
 // ─── Estado de escena ─────────────────────────────────────────────────────────
 

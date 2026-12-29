@@ -120,6 +120,21 @@ const entranceFields = (going: boolean): Field[] => [
     { ...duration(TIMING.sweep), when: ({ effect }) => effect === 'sweep' },
     { ...duration(TIMING.paper), when: ({ effect }) => effect === 'paper' },
 ];
+const SCREEN_EFFECTS = {
+    iris: 'Iris: un círculo se cierra y se abre', wipe: 'Cortinilla: una línea trae lo nuevo',
+    clock: 'Reloj: una aguja da la vuelta', burn: 'Película quemada',
+} as const;
+/** Lo que piden las transiciones de pantalla, en `bg.set` y `goto`. */
+const SCREEN_FIELDS: Field[] = [
+    {
+        key: 'side', label: 'Viene desde', kind: 'choice', optional: true, placeholder: 'Izquierda',
+        options: choice({ left: 'Izquierda', right: 'Derecha', up: 'Arriba', down: 'Abajo' }), when: ({ effect }) => effect === 'wipe',
+    },
+    { key: 'at', label: 'Centrado en', kind: 'target', optional: true, placeholder: 'El centro', when: ({ effect }) => effect === 'iris' || effect === 'burn' },
+    { ...duration(TIMING.iris), label: 'Cada mitad', when: ({ effect }) => effect === 'iris' },
+    ...(['wipe', 'clock', 'burn'] as const).map((name) => ({ ...duration(TIMING[name]), when: ({ effect }: Values) => effect === name })),
+];
+const isScreen = (effect?: string) => effect !== undefined && effect in SCREEN_EFFECTS;
 const FLAG_KEY: Field = { key: 'key', label: 'Dato', kind: 'name', help: 'Un nombre para recordarlo, sin espacios: miki_confio.' };
 const FLAG_VALUE: Field = { key: 'value', label: 'Valor', kind: 'name', help: 'true (sí), false (no), un número o una palabra.' };
 const OPERATOR: Field = { key: 'op', label: 'Comparación', kind: 'choice', options: choice(OPERATORS) };
@@ -133,7 +148,9 @@ const place = (slot = '') => (SLOTS as Record<string, string>)[slot]?.toLowerCas
 const time  = (value?: string) => value && value.replace(/ms$/, ' ms').replace(/(\d)s$/, '$1 s').replace('.', ',');
 const EFFECT_NAMES: Record<string, string> = {
     fade: 'fundido', dissolve: 'fundido', slide: 'desliza', zoom: 'zoom', silhouette: 'sombra', orbs: 'esferas de luz', sweep: 'barrido', paper: 'recorte de papel', page: 'pasa la página', none: 'sin animación',
+    iris: 'iris', wipe: 'cortinilla', clock: 'reloj', burn: 'película quemada', black: 'fundido a negro', white: 'fundido a blanco',
 };
+const centered = (v: Values, names: Names) => v.at && `en ${v.at in SLOT_X || !Number.isNaN(Number(v.at)) ? place(v.at) : names.actor(v.at)}`;
 const effect = (v: Values) => v.effect && [EFFECT_NAMES[v.effect] ?? v.effect, v.side && SIDES[v.side as keyof typeof SIDES]].filter(Boolean).join(' ');
 const tail   = (v: Values) => join(time(v.time), v.nowait && 'sin esperar');
 const flagText = (value = '') => (value === 'true' ? 'sí' : value === 'false' ? 'no' : value);
@@ -208,12 +225,12 @@ export const COMMANDS: Command[] = [
         id: 'background', type: 'BG_CHANGE', group: 'scene', label: 'Fondo', help: 'Cambia el lugar.',
         fields: [
             { key: 'target', label: 'Fondo', kind: 'background' },
-            { key: 'effect', label: 'Transición', kind: 'choice', optional: true, placeholder: 'Fundido', options: choice({ page: 'Pasar la página', none: 'De golpe' }) },
-            { ...duration(TIMING.background), when: ({ effect }) => effect !== 'none' && effect !== 'page' },
-            { ...duration(TIMING.page), when: ({ effect }) => effect === 'page' }, NOWAIT,
+            { key: 'effect', label: 'Transición', kind: 'choice', optional: true, placeholder: 'Fundido', options: choice({ page: 'Pasar la página', ...SCREEN_EFFECTS, none: 'De golpe' }) },
+            { ...duration(TIMING.background), when: ({ effect }) => effect !== 'none' && effect !== 'page' && !isScreen(effect) },
+            { ...duration(TIMING.page), when: ({ effect }) => effect === 'page' }, ...SCREEN_FIELDS, NOWAIT,
         ],
         initial: { target: '' },
-        summary: (v) => join(`Fondo: ${v.target}`, effect(v), tail(v)),
+        summary: (v, names) => join(`Fondo: ${v.target}`, effect(v), centered(v, names), tail(v)),
     },
     {
         id: 'motion', type: 'BG_MOTION', group: 'scene', label: 'Fondo vivo', help: 'El fondo se mueve despacio hasta que lo detengas o cambie la escena con fundido.',
@@ -407,10 +424,11 @@ export const COMMANDS: Command[] = [
         id: 'goto', type: 'GOTO', group: 'logic', label: 'Ir a otra escena', help: 'Continúa la historia en otro archivo.',
         fields: [
             { key: 'target', label: 'Escena', kind: 'scene' },
-            { key: 'fadeColor', label: 'Transición', kind: 'choice', optional: true, placeholder: 'Ninguna: sigue en el mismo lugar', options: choice({ black: 'Fundido a negro', white: 'Fundido a blanco' }) },
+            { key: 'effect', label: 'Transición', kind: 'choice', optional: true, placeholder: 'Ninguna: sigue en el mismo lugar', options: choice({ black: 'Fundido a negro', white: 'Fundido a blanco', ...SCREEN_EFFECTS }) },
+            { ...duration(TIMING.sceneFade), when: ({ effect }) => effect === 'black' || effect === 'white' }, ...SCREEN_FIELDS,
         ],
-        initial: { target: '', fadeColor: 'black' },
-        summary: (v, names) => join(`Ir a ${names.scene(v.target!)}`, v.fadeColor && `fundido a ${COLORS[v.fadeColor as keyof typeof COLORS]}`),
+        initial: { target: '', effect: 'black' },
+        summary: (v, names) => join(`Ir a ${names.scene(v.target!)}`, effect(v), centered(v, names), time(v.time)),
     },
 
     { id: 'title', type: 'COMMENT', group: 'note', label: 'Título', help: 'Separa las partes de la escena. El jugador no lo ve.', fields: [], initial: { text: EMPTY_TITLE }, summary: () => 'Título' },

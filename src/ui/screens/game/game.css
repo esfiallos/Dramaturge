@@ -4,6 +4,12 @@
 #click-zone { position: absolute; inset: 0; z-index: 30; cursor: pointer; }
 /* La opacidad de los fundidos y del cuadro la anima el Renderer: aquí no hay transiciones. */
 #scene-transition { position: absolute; inset: 0; z-index: 35; pointer-events: none; opacity: 0; background: var(--night); }
+.curtain__picture { position: absolute; inset: 0; overflow: hidden; }
+.curtain__picture > canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.curtain__fire { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; fill: none; stroke-linejoin: round; }
+.curtain__char  { stroke: #1a0b05; stroke-width: 3.4rem; filter: blur(.5rem); opacity: .85; }
+.curtain__glow  { stroke: #ff6a1f; stroke-width: 1.1rem; filter: blur(.4rem); }
+.curtain__ember { stroke: #ffd98a; stroke-width: .28rem; }
 
 #fx-vignette-overlay { position: absolute; inset: 0; z-index: 15; pointer-events: none; opacity: 0; background: radial-gradient(ellipse at center, transparent 55%, rgba(0, 0, 0, .72) 100%); }
 #fx-flash-overlay { position: absolute; inset: 0; z-index: 20; pointer-events: none; opacity: 0; }

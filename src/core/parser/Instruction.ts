@@ -84,6 +84,10 @@ export interface NarrateInstruction extends Base<'NARRATE'> {
 export interface BgChangeInstruction extends Base<'BG_CHANGE'>, Timing {
     target: string;
     effect?: string;
+    /** Con `wipe`: por dónde llega. */
+    side?: Side;
+    /** Con `iris` y `burn`: personaje o sitio donde se centra. */
+    at?: string;
 }
 
 /** `bg.motion drift`: el fondo se mueve sin parar hasta `off`. */
@@ -145,10 +149,19 @@ export interface PuzzleInstruction extends Base<'PUZZLE'> {
     failText: string;
 }
 
-/** `goto cap02/scene_01 fade:black` */
-export interface GotoInstruction extends Base<'GOTO'> {
+/** Cómo se pasa a otra escena. `black` y `white` son `fade:black` y `fade:white`. */
+export type TransitionEffect = 'black' | 'white' | 'iris' | 'wipe' | 'clock' | 'burn';
+
+export interface Transition {
+    effect: TransitionEffect;
+    side?: Side;
+    at?: string;
+    time?: string;
+}
+
+/** `goto cap02/scene_01 fade:black`  |  `goto cap02/scene_01 iris at valeria 1.2s`. Sin efecto, sigue en el mismo lugar. */
+export interface GotoInstruction extends Base<'GOTO'>, Partial<Transition> {
     target: string;
-    fadeColor?: 'black' | 'white';
 }
 
 // ─── Cámara ───────────────────────────────────────────────────────────────────

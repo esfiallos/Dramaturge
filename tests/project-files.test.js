@@ -32,8 +32,8 @@ it('lista el contenido del proyecto', async () => {
 
 it('sabe a qué escenas se llega sin fundido', async () => {
     const file = join(folder, 'scripts/cap01/saltos.dan');
-    await writeFile(file, 'if flag.a == true\n    goto cap01/b\nendif\n# goto cap01/x\ngoto cap01/c fade:black');
-    expect((await (await fetch(`${base}/content`)).json()).continued).toEqual(['cap01/b']);
+    await writeFile(file, 'if flag.a == true\n    goto cap01/b\nendif\n# goto cap01/x\ngoto cap01/c fade:black\ngoto cap01/d iris at miki\ngoto cap01/e # sigue');
+    expect((await (await fetch(`${base}/content`)).json()).continued).toEqual(['cap01/b', 'cap01/e']);
     await writeFile(file, '');
 });
 

@@ -46,6 +46,9 @@ const timing = ({ time, ease, nowait }: Values) =>
 const entrance = ({ effect, side }: Values) => words(effect,
     (effect === 'slide' || (effect === 'sweep' && (side === 'left' || side === 'right'))) && side);
 
+/** Detalles de una transición de pantalla: solo los que ese efecto usa. */
+const screen = ({ effect, side, at }: Values) => words(effect === 'wipe' && side, (effect === 'iris' || effect === 'burn') && at && `at ${at}`);
+
 type Writer = (values: Values) => string;
 
 const shake: Writer = (v) => words(`camera shake ${canonicalDuration(v.time)}`, v.intensity, v.nowait && 'nowait');
@@ -73,7 +76,7 @@ const WRITERS: Record<Exclude<MatchedInstruction['type'], 'UNKNOWN'> | 'COMMENT'
     SPRITE_MOVE: (v) => words(`move ${v.actor}`, v.slot && `to ${v.slot}`, v.scale && `scale ${v.scale}`,
         v.flip && 'flip', v.order, timing(v)),
 
-    BG_CHANGE: (v) => words(`bg.set ${v.target}`, v.effect || (v.time && 'fade'), timing({ ...v, ease: undefined })),
+    BG_CHANGE: (v) => words(`bg.set ${v.target}`, v.effect || (v.time && 'fade'), screen(v), timing({ ...v, ease: undefined })),
     BG_MOTION: (v) => `bg.motion ${v.motion}`,
     FRAME:     (v) => words(`frame ${v.style}`, v.time && canonicalDuration(v.time)),
     MOOD:      (v) => words(`mood ${v.mood}`, v.time && canonicalDuration(v.time)),
@@ -99,7 +102,8 @@ const WRITERS: Record<Exclude<MatchedInstruction['type'], 'UNKNOWN'> | 'COMMENT'
 
     WAIT:   (v) => `wait ${canonicalDuration(v.duration)}`,
     PUZZLE: (v) => `puzzle ${v.puzzleId} pass:${quote(v.passText)} fail:${quote(v.failText)}`,
-    GOTO:   (v) => words(`goto ${v.target}`, v.fadeColor && `fade:${v.fadeColor}`),
+    GOTO:   (v) => words(`goto ${v.target}`, v.effect && words(
+        v.effect === 'black' || v.effect === 'white' ? `fade:${v.effect}` : v.effect, screen(v), v.time && canonicalDuration(v.time))),
 
     SET_FLAG:         (v) => `set flag.${v.key} = ${v.value}`,
     INVENTORY_ADD:    (v) => `set inventory.add ${v.item}`,

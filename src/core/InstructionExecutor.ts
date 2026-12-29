@@ -360,7 +360,8 @@ export class InstructionExecutor {
             case 'BG_CHANGE':
                 visualState.bg = instruction.target;
                 return this.#renderer.changeBackground(
-                    instruction.target, instruction.effect, this.#hooks.getSkipMode() ? 0 : instruction.time);
+                    instruction.target, instruction.effect, this.#hooks.getSkipMode() ? 0 : instruction.time,
+                    { side: instruction.side, at: instruction.at });
 
             case 'BG_MOTION':
                 visualState.motion = instruction.motion === 'off' ? undefined : instruction.motion;
@@ -650,8 +651,9 @@ export class InstructionExecutor {
             console.warn(`[Executor] GOTO "${instruction.target}": sceneLoader no inyectado.`);
             return 'wait';
         }
-        if (instruction.fadeColor) this.#line = null; // el telón se lleva el cuadro
-        await sceneLoader(instruction.target, instruction.fadeColor ?? null);
+        const { target, effect, side, at, time } = instruction;
+        if (effect) this.#line = null; // el telón se lleva el cuadro
+        await sceneLoader(target, effect ? { effect, side, at, time } : null);
         return 'next'; // ya con el guion nuevo
     }
 

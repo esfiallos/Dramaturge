@@ -54,7 +54,7 @@ async function boot() {
     const sceneManager = new SceneManager(engine, parser);
     engine.puzzleResolver = (id) => puzzleSystem.open(id);
     engine.choiceResolver = (question) => choices.ask(question);
-    engine.sceneLoader    = (target, fade) => sceneManager.goto(target, fade);
+    engine.sceneLoader    = (target, transition) => sceneManager.goto(target, transition);
 
     const emitScript = () => emit('parsed', { instructions: engine.instructions });
     const emitStep = () => emit('step', {

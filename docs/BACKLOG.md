@@ -103,7 +103,7 @@ A 3 pts/semana, **el MVP (solo Must) son ~53 sprints ≈ 12–13 meses** (el edi
 | DRM-052 | Entradas/salidas: slide por cualquier lado, zoom, disolución, silueta | 3 | M | SC2 | Cada efecto disponible en `show`/`hide`; restauración correcta desde el save. |
 | DRM-053 | `move`: posiciones libres, orden z, escala, voltear | 3 | M | SC3 | `move valeria to 0.7 0.6s easeOut`; el resize mantiene posiciones relativas. |
 | DRM-054 | CG a pantalla completa con dissolve/wipe | 2 | M | SC4 | `cg show`/`cg hide`; desbloqueo automático en galería; restauración desde el save. |
-| DRM-055 | Transiciones con máscara (imagen de escala de grises) | 2 | M | SC4 | Usable en `bg`, `cg` y `goto`; máscaras en `assets/masks/`. |
+| DRM-055 | Transiciones con máscara (imagen de escala de grises) | 2 | M | SC4 | Usable en `bg`, `cg` y `goto`; máscaras en `assets/masks/`. Hechas sin imagen: `iris`, `wipe`, `clock` y `burn` en `bg.set` y `goto`. |
 | DRM-056 | Cámara: zoom, paneo, enfoque, shake generalizado | 3 | M | SC5 | Afecta fondo y sprites (no la UI); `camera reset`. |
 | DRM-057 | Partículas: lluvia, niebla, nieve, brasas | 3 | M | SC6 | `weather rain on/off` con intensidad; 60 fps en móvil medio. |
 | DRM-058 | Filtros de color: sepia, desaturar, tinte, glitch | 2 | M | SC6 | Por capa (fondo / personajes / todo); con transición. |
