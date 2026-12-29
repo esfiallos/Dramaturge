@@ -164,3 +164,14 @@ it('con una sola visita ya se puede jugar sin conexión: se guarda todo menos im
     online = false;
     expect(await text('scripts/a.dan')).toBe('guion 2');
 });
+
+it('guarda de entrada las letras del motor y las que elige la novela, y ninguna más', async () => {
+    const font = (name) => `assets/fonts/${name}.woff2`;
+    const names = ['alegreya-400_700-latin', 'alegreya-sans-500-latin', 'alegreya-400_700-greek', 'lora-italic-400_700-latin', 'inter-400_700-latin'];
+    for (const name of names) server.set(font(name), name);
+    server.set('interface.json', JSON.stringify({ theme: { fonts: { body: 'Lora' } } }));
+    server.set('files.json', JSON.stringify(Object.fromEntries(names.map((name) => [font(name), 'x']))));
+    await install();
+    expect([...saved.keys()].filter((key) => key.includes('/fonts/')).map((key) => key.replace(/^.*fonts\/|\.woff2.*$/g, '')).sort())
+        .toEqual(['alegreya-400_700-latin', 'alegreya-sans-500-latin', 'lora-italic-400_700-latin']);
+});

@@ -26,6 +26,15 @@ self.addEventListener('activate', (event) => {
 
 /** Imágenes y audio: pesan demasiado para bajarlos todos de golpe; se guardan al usarse. */
 const MEDIA = /^assets\/[^/]+\//;
+/** Las letras del motor. La novela puede elegir otras en interface.json. */
+const FONTS = ['Almendra', 'Alegreya', 'Alegreya Sans'];
+
+/** Las letras que usa la novela, en alfabeto latino; los demás alfabetos se guardan al usarse. */
+async function fontFiles() {
+    const ui = await fetch(new Request(new URL('interface.json', self.location).href, { cache: 'no-cache' })).then((response) => response.json()).catch(() => null);
+    const names = [...FONTS, ...Object.values(ui?.theme?.fonts ?? {})].map((name) => String(name).toLowerCase().replaceAll(' ', '-'));
+    return (path) => names.some((name) => path.startsWith(`assets/fonts/${name}-`) && /^(?:-italic)?-[\d_]+-latin\.woff2$/.test(path.slice(`assets/fonts/${name}`.length)));
+}
 
 /** El código, los guiones y los datos. La primera visita los pide antes de que este archivo tome el control. */
 async function saveGame() {
@@ -40,8 +49,8 @@ async function saveGame() {
 
 /** Guarda lo que ha cambiado de una entrega a otra. Lo que falle se guardará al visitarlo. */
 async function saveChanged(before, list) {
-    const cache = await caches.open(CACHE_NAME);
-    const changed = Object.entries(list).filter(([path, mark]) => !MEDIA.test(path) && before[path] !== mark);
+    const [cache, isFont] = await Promise.all([caches.open(CACHE_NAME), fontFiles()]);
+    const changed = Object.entries(list).filter(([path, mark]) => (!MEDIA.test(path) || isFont(path)) && before[path] !== mark);
     await Promise.allSettled(changed.map(async ([path, mark]) => {
         const url = new URL(encodeURI(path), self.location);
         const file = await fetch(new Request(url.href, { cache: 'no-cache' }));

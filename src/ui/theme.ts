@@ -16,7 +16,7 @@ export const DEFAULT_COLORS: Record<ColorName, string> = {
     night: '#2c2140', slate: '#1b3640', red: '#b3202e', blue: '#1f5fa8', gold: '#8a5c00',
 };
 export const DEFAULT_FONTS: Record<FontRole, string> = { display: 'Almendra', body: 'Alegreya', ui: 'Alegreya Sans' };
-/** Letras que se pueden elegir; se cargan de Google Fonts. Otra cualquiera vale si está instalada o la trae el CSS propio. */
+/** Letras que se pueden elegir; van en el juego (`styles/fonts.css`). Otra cualquiera vale si está instalada o la trae el CSS propio. */
 export const FONTS = ['Almendra', 'Alegreya', 'Alegreya Sans', 'Cinzel', 'Cormorant Garamond', 'Crimson Pro', 'EB Garamond', 'IM Fell English',
     'Inter', 'Lora', 'Merriweather', 'Noto Sans', 'Noto Serif', 'Nunito', 'Playfair Display', 'Quicksand', 'Special Elite', 'VT323'];
 const FALLBACK: Record<FontRole, string> = { display: 'Georgia, serif', body: 'Georgia, serif', ui: "'Segoe UI', sans-serif" };
@@ -113,12 +113,6 @@ export function themeCss({ colors = {}, fonts = {}, art = {} }: Theme, base: str
 
 /** Viste la página. Hay que llamarlo antes de enseñar nada. */
 export function applyInterface({ theme = {}, css = '' }: InterfaceData): void {
-    const loaded = Object.values(DEFAULT_FONTS);
-    const wanted = [...new Set(Object.values(theme.fonts ?? {}))].filter((name) => FONTS.includes(name) && !loaded.includes(name));
-    if (wanted.length) {
-        const families = wanted.map((name) => `family=${encodeURIComponent(name).replace(/%20/g, '+')}`).join('&');
-        document.head.append(Object.assign(document.createElement('link'), { rel: 'stylesheet', href: `https://fonts.googleapis.com/css2?${families}&display=swap` }));
-    }
     const text = themeCss(theme, new URL(`${import.meta.env.BASE_URL}assets/`, location.href).href) + css;
     if (text) document.head.append(Object.assign(document.createElement('style'), { textContent: text }));
 }

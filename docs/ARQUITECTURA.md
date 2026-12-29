@@ -353,6 +353,8 @@ música; es la vista previa de `/dev/title.html`.
 
 - **`theme`**: colores, letras y marcos. `themeCss` (`src/ui/theme.ts`) calcula los tonos que derivan
   de cada color, repinta los marcos y escribe variables de `tokens.css`. Un color fijo en el CSS de una pantalla no cambia con el tema.
+  Las letras van en el juego: `src/ui/styles/fonts.css` y `public/assets/fonts/`, con sus licencias. Para ofrecer otra hay que
+  añadirla ahí y a `FONTS`; el navegador solo descarga las que se usan.
 - **`menus`**: orden, texto y visibilidad de los botones de la portada, la pausa y la barra. Los del motor
   están en `MENUS` (`src/core/interface.ts`); los que la novela no nombra salen en su sitio.
 - **`panels`**: pantallas propias hechas de títulos, textos, imágenes y botones a otros paneles. Un panel
@@ -422,7 +424,6 @@ Hace falta una vez: Rust (`winget install --id Rustlang.Rustup`) y las herramien
   de él depende la carpeta de las partidas. Cambiarlo después, o activar `useHttpsScheme`, deja sin partidas a quien ya juega.
 - Los iconos salen de una imagen: `npx tauri icon public/assets/icons/icon-512.png`.
 - La versión es la de `package.json`. El service worker no se usa: los archivos ya están en el equipo.
-- Las letras vienen de Google Fonts: sin internet se ven las del sistema.
 
 ---
 

@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { colorProblems, editButton, editPanel, editTheme, menusWith, moveButton, panelProblems, removePanel, togglePanelButton } from '../dev/interface/rules.ts';
 import { arrangeMenu, type InterfaceData, MENUS, type MenuName } from '../src/core/interface.ts';
 import { mapInterface } from '../src/core/texts.ts';
-import { contrast, DEFAULT_COLORS, mix, themeCss } from '../src/ui/theme.ts';
+import { contrast, DEFAULT_COLORS, FONTS, mix, themeCss } from '../src/ui/theme.ts';
 
 const tokens: string = readFileSync('src/ui/styles/tokens.css', 'utf8');
 const ids = (name: MenuName, ui: InterfaceData) => arrangeMenu(name, ui).map(({ id }) => id);
@@ -114,4 +114,11 @@ describe('Tema', () => {
         expect(colorProblems({ ink: '#e0d0c0' })).toHaveLength(1);
         expect(editTheme(editTheme({}, 'colors', { ink: '#000000' }), 'colors', { ink: undefined })).toEqual({});
     });
+});
+
+it('todas las letras que se pueden elegir van en el juego', () => {
+    const files = Object.keys(import.meta.glob('../public/assets/fonts/*.woff2')).map((path) => path.replace(/^.*\//, ''));
+    const css = readFileSync('src/ui/styles/fonts.css', 'utf8');
+    for (const name of FONTS) expect(css).toContain(`font-family: '${name}'`);
+    expect([...css.matchAll(/fonts\/([\w-]+\.woff2)/g)].map(([, file]) => file).sort()).toEqual(files.sort());
 });

@@ -19,7 +19,7 @@ Motor propio de novela visual (misterio, aventura, mundo fantástico). **Dramatu
 | Doblaje: reglas / panel, ficha y grabadora | `dev/voices/lines.ts` / `dubbing.ts`, `recorder.ts` |
 | Logo del motor | `src/ui/styles/art/logo.svg`, `public/assets/icons/` |
 | Flujo entre pantallas, teclado, guardar/cargar | `src/ui/App.ts` |
-| Colores, fuentes / marcos y botones | `src/ui/styles/tokens.css` / `components.css` |
+| Colores, fuentes / marcos y botones / archivos de letra | `src/ui/styles/tokens.css` / `components.css` / `fonts.css`, `public/assets/fonts/` |
 | Avance del guion / ejecutar una instrucción | `src/core/Engine.ts` / `src/core/InstructionExecutor.ts` |
 | Partidas que aguantan cambios del guion / escenas renombradas | `src/core/anchor.ts` / `src/core/moved.ts`, `public/moved.json` |
 | Lenguaje `.dan` (Koedan) | `src/core/parser/` |

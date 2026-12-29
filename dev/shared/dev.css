@@ -1,5 +1,5 @@
 /* Base visual de las herramientas. Colores en src/ui/styles/tokens.css. */
-@import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&display=swap');
+@import './fonts.css';
 
 *, *::before, *::after { box-sizing: border-box; margin: 0; }
 :root { --font-code: 'JetBrains Mono', Consolas, monospace; }
