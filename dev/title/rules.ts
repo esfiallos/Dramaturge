@@ -12,12 +12,22 @@ export function editCondition(when: TitleCondition | undefined, change: TitleCon
 }
 
 /** Cuándo sale, en palabras. */
-export function whenLabel({ when }: TitleVersion): string {
+export function whenLabel({ when }: Pick<TitleVersion, 'when'>): string {
     const parts = [
         when?.scene && `al llegar a ${when.scene}`,
         when?.flag && `con ${when.flag.key} = ${when.flag.value}`,
     ].filter(Boolean).join(' y ');
     return parts ? parts[0].toUpperCase() + parts.slice(1) : 'Siempre';
+}
+
+/** Condiciones que no se cumplirán nunca tal como están los guiones. */
+export function conditionProblems(when: TitleCondition | undefined, known: Pick<Project, 'scenes' | 'flags'>): string[] {
+    const problems: string[] = [];
+    if (when?.scene && !known.scenes.includes(when.scene)) problems.push(`No existe la escena ${when.scene}.`);
+    if (when?.flag && !known.flags.some(({ key, value }) => key === when.flag!.key && value === when.flag!.value)) {
+        problems.push(`Ninguna escena pone ${when.flag.key} = ${when.flag.value}.`);
+    }
+    return problems;
 }
 
 /** Lo que impide que la portada salga, o que salga entera. */
@@ -28,10 +38,7 @@ export function titleProblems(titles: TitleVersion[], id: string, known: Known):
 
     const cover = titles.slice(index + 1).find((version) => !version.when);
     if (cover) problems.push(`No saldrá nunca: «${cover.name}» va después y sale siempre. Sube «${cover.name}» o ponle una condición.`);
-    if (when?.scene && !known.scenes.includes(when.scene)) problems.push(`No existe la escena ${when.scene}.`);
-    if (when?.flag && !known.flags.some(({ key, value }) => key === when.flag!.key && value === when.flag!.value)) {
-        problems.push(`Ninguna escena pone ${when.flag.key} = ${when.flag.value}.`);
-    }
+    problems.push(...conditionProblems(when, known));
     if (image && !known.images.includes(image)) problems.push(`Falta la imagen ${image}: se verá el dibujo del motor.`);
     if (music && !known.music.includes(music)) problems.push(`Falta la música ${music}.`);
     if (sprite && !known.actors.find((actor) => actor.id === sprite.character)?.poses.includes(sprite.pose)) {

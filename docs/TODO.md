@@ -113,6 +113,12 @@ gestiona en [`BACKLOG.md`](BACKLOG.md).
 - [x] Portadas que cambian con la historia: título, fondo, personaje y música
 - [x] Página «Título» del taller, con vista previa
 
+## Historia
+
+- [x] Tapiz de momentos en el título y en la pausa, que se teje al vivirlos
+- [x] Página «Historia» del taller, con vista previa
+- [ ] Volver a jugar una escena desde el tapiz
+
 ## Editor de escritura
 
 - [x] Escritura visual sobre el `.dan`, con modo Código (CodeMirror 6)

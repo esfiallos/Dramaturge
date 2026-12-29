@@ -352,6 +352,21 @@ une las dos cosas para la pantalla.
 
 ---
 
+## Historia — el tapiz
+
+`public/story.json` es la lista de momentos, en orden. Se editan en `/dev/story.html`.
+`tapestry()` (`src/core/story.ts`) decide qué ve el jugador con las mismas condiciones que
+las portadas (`conditionMet`: escena alcanzada y marca, entre todas las partidas). De un
+momento sin vivir no sale nada: ni título, ni imagen, ni emblema.
+
+- Los conseguidos desde la última visita llevan `fresh` y se tejen delante del jugador;
+  los ya vistos se recuerdan en `localStorage` (`dramaturge.woven`).
+- `src/ui/screens/story/`: el paño es una rejilla de 12 columnas (pequeño 4, mediano 6,
+  grande 12). Sin imagen se borda un emblema de `emblems.ts`.
+- «Historia» aparece en el título y en la pausa solo si hay algún momento.
+
+---
+
 ## Elecciones
 
 El parser compila `choice … endchoice` a una sola instrucción `CHOICE` con el índice

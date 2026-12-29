@@ -31,11 +31,12 @@ export interface TitleProgress {
     had(flag: string, value: string): boolean;
 }
 
+export const conditionMet = (when: TitleCondition | undefined, progress: TitleProgress): boolean =>
+    (!when?.scene || progress.reached(when.scene)) && (!when?.flag || progress.had(when.flag.key, when.flag.value));
+
 /** La última de la lista cuya condición se cumple, o null si no hay ninguna. */
 export function pickTitle(versions: TitleVersion[], progress: TitleProgress): TitleVersion | null {
-    return versions.findLast(({ when }) =>
-        (!when?.scene || progress.reached(when.scene))
-        && (!when?.flag || progress.had(when.flag.key, when.flag.value))) ?? null;
+    return versions.findLast(({ when }) => conditionMet(when, progress)) ?? null;
 }
 
 /** Portadas de la novela. Si el archivo falla, el juego sigue con la del motor. */

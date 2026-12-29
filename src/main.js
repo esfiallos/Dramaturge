@@ -13,6 +13,7 @@ import { SaveManager }      from './core/SaveManager.ts';
 import { SceneManager }     from './core/SceneManager.js';
 import { GameState }        from './core/State.ts';
 import { loadGallery }      from './core/gallery.ts';
+import { loadStory }        from './core/story.ts';
 import { loadTitles }       from './core/titles.ts';
 import { AudioManager }     from './modules/Audio.js';
 import { PuzzleSystem }     from './modules/PuzzleSystem.ts';
@@ -40,12 +41,13 @@ async function start() {
     engine.puzzleResolver = (puzzleId) => puzzleSystem.open(puzzleId);
     engine.choiceResolver = (question) => app.choose(question);
 
-    const [titles, cgs] = await Promise.all([loadTitles(), loadGallery(), renderer.init()]);
+    const [titles, cgs, moments] = await Promise.all([loadTitles(), loadGallery(), loadStory(), renderer.init()]);
     // «Jugar escena» del editor abre /?escena=cap01/scene_02.
     // La página «Título» enseña una portada con /?portada=capitulo_1.
+    // La página «Historia» enseña el tapiz con /?historia=bosque.
     const query = new URLSearchParams(import.meta.env.DEV ? location.search : '');
-    await app.start({ content, engine, saveManager, sceneManager, puzzleSystem, audio, titles, cgs },
-        { scene: query.get('escena'), title: query.get('portada') });
+    await app.start({ content, engine, saveManager, sceneManager, puzzleSystem, audio, titles, cgs, moments },
+        { scene: query.get('escena'), title: query.get('portada'), story: query.get('historia') });
 }
 
 start();

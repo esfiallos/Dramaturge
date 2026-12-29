@@ -1,7 +1,7 @@
 // @ts-nocheck — corre en Node; el proyecto no incluye sus tipos.
 // dev/server/projectFiles.js — plugin de Vite, solo en `npm run dev`:
 // el editor lista, abre y guarda escenas en public/scripts/, acertijos en public/puzzles/
-// guarda los personajes, los lugares, las portadas y la galería en public/characters.json, places.json, title.json y gallery.json, y sube imágenes y voces a public/assets/.
+// guarda los personajes, los lugares, las portadas, la galería y el tapiz en public/characters.json, places.json, title.json, gallery.json y story.json, y sube imágenes y voces a public/assets/.
 
 import { createHash } from 'node:crypto';
 import { mkdir, readdir, readFile, realpath, unlink, writeFile } from 'node:fs/promises';
@@ -133,6 +133,7 @@ export function createHandler(publicDir) {
     const places     = resolve(publicDir, 'places.json');
     const titles     = resolve(publicDir, 'title.json');
     const gallery    = resolve(publicDir, 'gallery.json');
+    const story      = resolve(publicDir, 'story.json');
 
     /** Ruta del archivo, o error si un enlace simbólico lo saca de su carpeta. */
     async function inside(root, name) {
@@ -289,6 +290,8 @@ export function createHandler(publicDir) {
         'PUT /titles': async (_path, request) => save(titles, request, assertList('portadas', ({ name }) => typeof name === 'string' && name !== '')),
         'GET /gallery': () => openList(gallery),
         'PUT /gallery': async (_path, request) => save(gallery, request, assertList('ilustraciones', ({ title }) => typeof title === 'string' && title !== '')),
+        'GET /story': () => openList(story),
+        'PUT /story': async (_path, request) => save(story, request, assertList('momentos', ({ title }) => typeof title === 'string' && title !== '')),
         /** Escenas que presentan el lugar. */
         'GET /place-uses': async (id) => {
             if (!PUZZLE_ID.test(id ?? '')) throw new RequestError(400, 'ID no válido.');

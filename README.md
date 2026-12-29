@@ -107,6 +107,7 @@ Node.js 20.19+ o 22.12+ (requisito de Vite 7). Sin otras dependencias de sistema
 | `public/characters.json` | — | Personajes y sus poses · se edita en `/dev/characters.html` · lo lee `src/core/content.ts` |
 | `public/places.json` | — | Lugares, sus fondos y su tarjeta (`card place`) · se editan en `/dev/places.html` |
 | `public/gallery.json` | — | Ilustraciones desbloqueables, su orden y su pista · se editan en `/dev/gallery.html` |
+| `public/story.json` | — | Momentos del tapiz · se editan en `/dev/story.html` · los decide `src/core/story.ts` |
 | `public/title.json` | — | Portadas y cuándo sale cada una · se editan en `/dev/title.html` · elige `src/core/titles.ts` |
 | `src/modules/Renderer.ts` | `Renderer` | Lo que se ve en la escena: cuadro de texto, fundidos, efectos · letterbox 16:9 |
 | `src/modules/stage/` | `Director` · `Stage` | Reproducción de animaciones · fondo, personajes y cámara (PixiJS v8) · tiempos por defecto |
@@ -126,6 +127,7 @@ Node.js 20.19+ o 22.12+ (requisito de Vite 7). Sin otras dependencias de sistema
 | `characters.html` / `characters.ts` | `/dev/characters.html` | Personajes: subir imágenes, elegir poses, revisión de errores y guardado en el proyecto |
 | `places.html` / `places.ts` | `/dev/places.html` | Lugares: nombre, frase de su tarjeta y fondos de cada uno |
 | `gallery.html` / `gallery.ts` | `/dev/gallery.html` | Galería: ilustraciones que se desbloquean, su pista y dónde se consiguen |
+| `story.html` / `story.ts` | `/dev/story.html` | Tapiz de la historia: momentos, cuándo se tejen y vista previa |
 | `title.html` / `title.ts` | `/dev/title.html` | Pantalla de título: portadas, su condición, su aspecto y vista previa |
 | `canvas.html` / `canvas.js` | `/dev/canvas.html` | Vista previa de una escena; la usa el editor y se puede abrir aparte |
 | `debug.html` / `debug.js` | `/dev/debug.html` | Consola de estado del engine en tiempo real |
@@ -309,6 +311,7 @@ Ver [`docs/ARQUITECTURA.md`](docs/ARQUITECTURA.md) para el schema completo y reg
 | `/dev/characters.html` | Personajes: subir imágenes, elegir poses, revisión de errores y guardado en el proyecto |
 | `/dev/places.html` | Lugares y los fondos de cada uno |
 | `/dev/gallery.html` | Galería: ilustraciones que se desbloquean |
+| `/dev/story.html` | Historia: tapiz con los momentos importantes |
 | `/dev/title.html` | Pantalla de título: portadas que cambian con la historia |
 | `/dev/canvas.html` | Vista previa de una escena; la usa el editor y se puede abrir aparte |
 | `/dev/debug.html` | Consola de estado del engine en tiempo real |

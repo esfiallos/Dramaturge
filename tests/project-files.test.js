@@ -199,6 +199,13 @@ it('lista las marcas de los guiones y guarda las portadas', async () => {
     expect(JSON.parse(await readFile(join(folder, 'title.json'), 'utf8'))).toEqual([{ id: 'a', name: 'A' }]);
 });
 
+it('guarda los momentos de la historia', async () => {
+    const put = (list) => fetch(`${base}/story`, { method: 'PUT', body: JSON.stringify({ text: JSON.stringify(list), version: null }) });
+    expect(await (await fetch(`${base}/story`)).json()).toEqual({ text: '[]', version: null });
+    expect((await put([{ id: 'a' }])).status).toBe(400);
+    expect((await put([{ id: 'a', title: 'A' }])).status).toBe(200);
+});
+
 it('guarda la galería, sube ilustraciones y dice qué escena desbloquea cada una', async () => {
     const put = (list, version) => fetch(`${base}/gallery`, { method: 'PUT', body: JSON.stringify({ text: JSON.stringify(list), version }) });
     expect(await (await fetch(`${base}/gallery`)).json()).toEqual({ text: '[]', version: null });

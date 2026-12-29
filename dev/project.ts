@@ -4,6 +4,7 @@ import type { PlaceData } from '../src/core/content.ts';
 import type { CgData } from '../src/core/gallery.ts';
 import type { ProjectContent } from '../src/core/lang/content.ts';
 import type { CharacterData } from '../src/core/models/Character.ts';
+import type { StoryMoment } from '../src/core/story.ts';
 import type { TitleVersion } from '../src/core/titles.ts';
 
 const API = '/__taller';
@@ -116,6 +117,13 @@ export async function openGallery(): Promise<{ cgs: CgData[]; version: string | 
 }
 export const saveGallery = (cgs: CgData[], version: string | null) =>
     request<{ version: string }>('/gallery', json('PUT', { text: `${JSON.stringify(cgs, null, 4)}\n`, version }));
+/** `public/story.json`. */
+export async function openStory(): Promise<{ moments: StoryMoment[]; version: string | null }> {
+    const { text, version } = await request<{ text: string; version: string | null }>('/story');
+    return { moments: JSON.parse(text), version };
+}
+export const saveStory = (moments: StoryMoment[], version: string | null) =>
+    request<{ version: string }>('/story', json('PUT', { text: `${JSON.stringify(moments, null, 4)}\n`, version }));
 /** Sube una ilustración a `public/assets/cg/` y devuelve su ruta desde `public/assets/`. */
 export const uploadCg = async (name: string, file: Blob) =>
     (await request<{ src: string }>(at('cg', name), { method: 'PUT', body: file })).src;

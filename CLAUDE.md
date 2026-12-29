@@ -31,6 +31,7 @@ Motor propio de novela visual (misterio, aventura, mundo fantástico). **Dramatu
 | Fichas: pantalla / datos | `src/ui/screens/cast/` / `public/characters.json` |
 | Lugares y sus fondos: datos / página (`/dev/places.html`) y sus reglas | `public/places.json` / `dev/places.ts`, `dev/places/rules.ts` |
 | Portadas y cuándo sale cada una: datos / página (`/dev/title.html`) y sus reglas / cuál toca | `public/title.json` / `dev/title.ts`, `dev/title/rules.ts` / `src/core/titles.ts` |
+| Tapiz de la historia: datos / página (`/dev/story.html`) y sus reglas / qué se teje / pantalla | `public/story.json` / `dev/story.ts`, `dev/story/rules.ts` / `src/core/story.ts` / `src/ui/screens/story/` |
 | Galería: datos / página (`/dev/gallery.html`) y sus reglas / qué ve el jugador | `public/gallery.json` / `dev/gallery.ts`, `dev/gallery/rules.ts` / `src/core/gallery.ts` |
 | Estilos del texto (`{rojo}`, `{b}`): reglas / pintarlos / colores | `src/core/markup.ts` / `src/modules/richText.ts` / `tokens.css`, `rich.css` |
 | Elecciones: panel del juego / ficha del editor | `src/ui/screens/game/ChoicePanel.ts`, `choice.css` / `dev/editor/inspector.ts` |

@@ -14,7 +14,8 @@ import { ReadProgress } from '../core/ReadProgress.ts';
 import type { SaveManager } from '../core/SaveManager.ts';
 import type { SceneManager } from '../core/SceneManager.js';
 import type { AudioSettings, SaveSlotId } from '../core/State.ts';
-import { pickTitle, type TitleVersion } from '../core/titles.ts';
+import { loadSeen, saveSeen, tapestry, type StoryMoment } from '../core/story.ts';
+import { pickTitle, type TitleProgress, type TitleVersion } from '../core/titles.ts';
 import type { AudioManager } from '../modules/Audio.js';
 import type { PuzzleSystem } from '../modules/PuzzleSystem.ts';
 import type { Novel } from '../novel.ts';
@@ -32,6 +33,7 @@ import { PauseScreen } from './screens/pause/PauseScreen.ts';
 import { loadTextSpeed, saveTextSpeed } from './textSpeed.ts';
 import { type AudioChannel, SettingsScreen } from './screens/settings/SettingsScreen.ts';
 import { type SlotsMode, SlotsScreen, type SlotStates } from './screens/slots/SlotsScreen.ts';
+import { StoryScreen } from './screens/story/StoryScreen.ts';
 import { TitleScreen } from './screens/title/TitleScreen.ts';
 
 /** Descarta dobles clics y rebotes de teclado. */
@@ -52,6 +54,8 @@ export interface AppServices {
     titles: TitleVersion[];
     /** Ilustraciones que se pueden conseguir. */
     cgs: CgData[];
+    /** Momentos del tapiz, en orden. */
+    moments: StoryMoment[];
 }
 
 /** Atajos del taller; solo en desarrollo. */
@@ -60,6 +64,8 @@ export interface StartOptions {
     scene?: string | null;
     /** Enseña esta portada, sin música, se cumpla o no su condición. */
     title?: string | null;
+    /** Enseña el tapiz con todo tejido y este momento a la vista. Vacío: desde arriba. */
+    story?: string | null;
 }
 
 export class App {
@@ -82,6 +88,7 @@ export class App {
     readonly #backlog: BacklogScreen;
     readonly #gallery: GalleryScreen;
     readonly #cast: CastScreen;
+    readonly #story: StoryScreen;
 
     #services!: AppServices;
     #busy = false;
@@ -104,6 +111,7 @@ export class App {
             onContinue: () => this.#continueLatest(),
             onNewGame:  () => this.#newGame(),
             onLoad:     () => this.#openSlots('load'),
+            onStory:    () => this.#openStory(),
             onGallery:  () => this.#openGallery(),
             onSettings: () => this.#openSettings(),
         });
@@ -120,6 +128,7 @@ export class App {
             onSave:     () => this.#openSlots('save'),
             onLoad:     () => this.#openSlots('load'),
             onCast:     () => this.#openCast(),
+            onStory:    () => this.#openStory(),
             onBacklog:  () => this.#openBacklog(),
             onSettings: () => this.#openSettings(),
             onExit:     () => this.#exitToTitle(),
@@ -141,9 +150,10 @@ export class App {
         this.#backlog = new BacklogScreen({ onBack });
         this.#gallery = new GalleryScreen({ onBack });
         this.#cast = new CastScreen({ onBack });
+        this.#story = new StoryScreen({ onBack });
 
         this.#screens.register(this.#title, this.#game, this.#pause, this.#slots,
-            this.#settings, this.#backlog, this.#gallery, this.#cast);
+            this.#settings, this.#backlog, this.#gallery, this.#cast, this.#story);
         this.puzzles = new PuzzleFlow(this.#screens, {
             onPause: () => this.#openPause(),
             confirmGiveUp: () => this.#modal.ask({
@@ -157,9 +167,11 @@ export class App {
         document.body.append(this.#modal.root);
     }
 
-    async start(services: AppServices, { scene = null, title = null }: StartOptions = {}): Promise<void> {
+    async start(services: AppServices, { scene = null, title = null, story = null }: StartOptions = {}): Promise<void> {
         this.#services = services;
         this.#titlePreview = title;
+        this.#title.setHasStory(services.moments.length > 0);
+        this.#pause.setHasStory(services.moments.length > 0);
         services.engine.renderer.setTextSpeed(loadTextSpeed());
         services.engine.onLineRead = (file, count) => {
             this.#read.set(file, count);
@@ -174,6 +186,7 @@ export class App {
         document.addEventListener('keydown', (event) => this.#onKey(event));
         setInterval(() => this.#updateSceneLabel(), 1000);
         await this.#showTitle();
+        if (story !== null) this.#openStory(story);
         if (scene) await this.#newGame(scene);
     }
 
@@ -201,12 +214,11 @@ export class App {
         if (current === 'game' && this.#game.choices.onKey(event)) return;
         if (event.key === 'Escape') {
             if (current === 'gallery' && this.#gallery.closeViewer()) return;
+            if (current === 'story' && this.#story.closeViewer()) return;
             if (current === 'game' || current === 'puzzle' || current === 'verdict') this.#openPause();
             else this.#back();
-        } else if (current === 'gallery' && event.key === 'ArrowLeft') {
-            this.#gallery.step(-1);
-        } else if (current === 'gallery' && event.key === 'ArrowRight') {
-            this.#gallery.step(1);
+        } else if ((current === 'gallery' || current === 'story') && (event.key === 'ArrowLeft' || event.key === 'ArrowRight')) {
+            (current === 'gallery' ? this.#gallery : this.#story).step(event.key === 'ArrowLeft' ? -1 : 1);
         } else if (event.key.toLowerCase() === 'l' && !typing) {
             if (current === 'backlog') this.#back();
             else if (current === 'game') this.#openBacklog();
@@ -237,16 +249,19 @@ export class App {
         this.#title.setHasSaves(Object.values(await this.#loadSlots()).some(Boolean));
     }
 
+    /** Lo vivido entre todas las partidas. */
+    readonly #lived: TitleProgress = {
+        reached: (scene) => this.#read.get(`${scene}.dan`) > 0,
+        had: (flag, value) => this.#flags.had(flag, value),
+    };
+
     /** La portada cambia con la historia: se elige cada vez que se vuelve a ella. */
     async #dressTitle(): Promise<void> {
         const { titles, content, audio } = this.#services;
         const preview = this.#titlePreview;
         const version = preview !== null
             ? titles.find(({ id }) => id === preview) ?? null
-            : pickTitle(titles, {
-                reached: (scene) => this.#read.get(`${scene}.dan`) > 0,
-                had: (flag, value) => this.#flags.had(flag, value),
-            });
+            : pickTitle(titles, this.#lived);
 
         let sprite: string | null = null;
         if (version?.sprite) {
@@ -298,6 +313,20 @@ export class App {
         const { cgs, saveManager } = this.#services;
         this.#gallery.render(galleryItems(cgs, await saveManager.listUnlockedCGs()));
         this.#screens.open('gallery');
+    }
+
+    /** `preview`: desde el taller, con todo tejido y ese momento a la vista. */
+    #openStory(preview?: string): void {
+        const { moments } = this.#services;
+        if (preview !== undefined) {
+            this.#story.render(tapestry(moments, { reached: () => true, had: () => true }, new Set(moments.map(({ id }) => id))), preview);
+        } else {
+            const seen = loadSeen();
+            const pieces = tapestry(moments, this.#lived, seen);
+            this.#story.render(pieces);
+            saveSeen(new Set([...seen, ...pieces.filter(({ fresh }) => fresh).map(({ id }) => id)]));
+        }
+        this.#screens.open('story');
     }
 
     #updateSceneLabel(): void {

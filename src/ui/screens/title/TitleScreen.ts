@@ -12,6 +12,7 @@ export interface TitleActions {
     onContinue(): void;
     onNewGame(): void;
     onLoad(): void;
+    onStory(): void;
     onGallery(): void;
     onSettings(): void;
 }
@@ -27,12 +28,15 @@ export class TitleScreen implements Screen {
     readonly #continue: HTMLButtonElement;
     readonly #newGame: HTMLButtonElement;
     readonly #load: HTMLButtonElement;
+    readonly #story: HTMLButtonElement;
 
     constructor(novel: Novel, engineVersion: string, actions: TitleActions) {
         this.#novel = novel;
         this.#continue = iconButton('play', 'Continuar', actions.onContinue, 'btn btn--primary');
         this.#newGame  = iconButton('plus', 'Nueva partida', actions.onNewGame);
         this.#load     = iconButton('folder', 'Cargar partida', actions.onLoad);
+        this.#story    = iconButton('tapestry', 'Historia', actions.onStory);
+        this.#story.hidden = true;
 
         // El emblema cuelga de la pared como un cuadro.
         const emblem = novel.emblem
@@ -46,7 +50,7 @@ export class TitleScreen implements Screen {
                 emblem,
                 h('header', { class: 'title__name' }, this.#heading, this.#subtitle),
                 h('nav', { class: 'title__menu', 'aria-label': 'Menú principal' },
-                    this.#continue, this.#newGame, this.#load,
+                    this.#continue, this.#newGame, this.#load, this.#story,
                     iconButton('image', 'Galería', actions.onGallery),
                     iconButton('gear', 'Ajustes', actions.onSettings))),
             h('footer', { class: 'title__engine' },
@@ -71,6 +75,11 @@ export class TitleScreen implements Screen {
         this.root.classList.toggle('has-image', Boolean(path));
         if (path) this.#image.src = `${import.meta.env.BASE_URL}assets/${path}`;
         else this.#image.removeAttribute('src');
+    }
+
+    /** Sin momentos escritos no hay tapiz que enseñar. */
+    setHasStory(hasStory: boolean): void {
+        this.#story.hidden = !hasStory;
     }
 
     setHasSaves(hasSaves: boolean): void {
