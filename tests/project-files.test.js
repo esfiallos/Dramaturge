@@ -27,13 +27,13 @@ const save = (path, body, headers) =>
 
 it('lista el contenido del proyecto', async () => {
     expect(await (await fetch(`${base}/content`)).json())
-        .toEqual({ scenes: ['cap01/a'], backgrounds: ['forest'], music: [], sounds: [], images: ['bg/forest.jpg'], puzzles: [], sprites: [], spriteFolders: [], voices: [], voiceUses: [], continued: [] });
+        .toEqual({ scenes: ['cap01/a'], backgrounds: ['forest'], music: [], sounds: [], images: ['bg/forest.jpg'], puzzles: [], sprites: [], spriteFolders: [], voices: [], voiceUses: [], continued: [], flags: [], unlocks: [] });
 });
 
 it('sabe a qué escenas se llega sin fundido', async () => {
     const file = join(folder, 'scripts/cap01/saltos.dan');
-    await writeFile(file, 'if flag.a == true\n    goto cap01/b\nendif\n# goto cap01/x\ngoto cap01/c fade:black');
-    expect((await (await fetch(`${base}/content`)).json()).continued).toEqual(['cap01/b']);
+    await writeFile(file, 'if flag.a == true\n    goto cap01/b\nendif\n# goto cap01/x\ngoto cap01/c fade:black\ngoto cap01/d iris at miki\ngoto cap01/e # sigue');
+    expect((await (await fetch(`${base}/content`)).json()).continued).toEqual(['cap01/b', 'cap01/e']);
     await writeFile(file, '');
 });
 
@@ -180,4 +180,58 @@ it('guarda, sustituye y borra voces, y sabe qué líneas las usan', async () => 
     }
     expect((await at('voice', 'ANA_001.webm', { method: 'DELETE' })).status).toBe(200);
     expect((await at('voice', 'ANA_001.webm', { method: 'DELETE' })).status).toBe(404);
+});
+
+it('lista las marcas de los guiones y guarda las portadas', async () => {
+    const file = join(folder, 'scripts/cap01/marcas.dan');
+    await writeFile(file, 'set flag.fin = bueno\n    set flag.n = 1.0\nset flag.fin = bueno\n# set flag.no = true\npuzzle P01 pass:"a" fail:"b"');
+    const { flags } = await (await fetch(`${base}/content`)).json();
+    // Otras pruebas dejan sus propias escenas en la carpeta.
+    expect(flags.filter(({ key }) => ['fin', 'n', 'no', 'P01_result'].includes(key))).toEqual([
+        { key: 'fin', value: 'bueno' }, { key: 'n', value: '1' }, { key: 'P01_result', value: 'true' }, { key: 'P01_result', value: 'false' },
+    ]);
+    await writeFile(file, '');
+
+    const put = (list, version) => fetch(`${base}/titles`, { method: 'PUT', body: JSON.stringify({ text: JSON.stringify(list), version }) });
+    expect(await (await fetch(`${base}/titles`)).json()).toEqual({ text: '[]', version: null });
+    expect((await put([{ id: 'a', name: 'A' }], null)).status).toBe(200);
+    expect((await put([{ id: 'a', name: '' }], null)).status).toBe(400);
+    expect(JSON.parse(await readFile(join(folder, 'title.json'), 'utf8'))).toEqual([{ id: 'a', name: 'A' }]);
+});
+
+it('da todos los guiones y acertijos para el mapa de ramas', async () => {
+    const { scenes, puzzles } = await (await fetch(`${base}/scripts`)).json();
+    expect(scenes.length).toBeGreaterThan(0);
+    expect(scenes.every(({ scene, text }) => typeof scene === 'string' && typeof text === 'string')).toBe(true);
+    expect(Array.isArray(puzzles)).toBe(true);
+});
+
+it('guarda los momentos de la historia', async () => {
+    const put = (list) => fetch(`${base}/story`, { method: 'PUT', body: JSON.stringify({ text: JSON.stringify(list), version: null }) });
+    expect(await (await fetch(`${base}/story`)).json()).toEqual({ text: '[]', version: null });
+    expect((await put([{ id: 'a' }])).status).toBe(400);
+    expect((await put([{ id: 'a', title: 'A' }])).status).toBe(200);
+});
+
+it('guarda los finales y rechaza reglas que el motor no entiende', async () => {
+    const put = (list) => fetch(`${base}/endings`, { method: 'PUT', body: JSON.stringify({ text: JSON.stringify(list), version: null }) });
+    for (const bad of [[{ id: 'a' }], [{ id: 'a', name: 'A', when: {} }], [{ id: 'a', name: 'A', when: [{ type: 'GOTO' }] }]]) expect((await put(bad)).status).toBe(400);
+    expect((await put([{ id: 'a', name: 'A', when: [{ type: 'IF_SCORE', op: '>=', value: '5' }] }])).status).toBe(200);
+});
+
+it('guarda la galería, sube ilustraciones y dice qué escena desbloquea cada una', async () => {
+    const put = (list, version) => fetch(`${base}/gallery`, { method: 'PUT', body: JSON.stringify({ text: JSON.stringify(list), version }) });
+    expect(await (await fetch(`${base}/gallery`)).json()).toEqual({ text: '[]', version: null });
+    const { version } = await (await put([{ id: 'final', title: 'El final' }], null)).json();
+    for (const bad of [{}, [{ id: 'a b', title: 'x' }], [{ id: 'a' }]]) expect((await put(bad, version)).status).toBe(400);
+
+    const png = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0]);
+    expect(await (await at('cg', 'final.png', { method: 'PUT', body: png })).json()).toEqual({ src: 'cg/final.png' });
+    expect((await at('cg', 'final.webp', { method: 'PUT', body: png })).status).toBe(409);
+    expect((await at('cg', '../final.png', { method: 'PUT', body: png })).status).toBe(400);
+
+    await writeFile(join(folder, 'scripts/cap01/cg.dan'), '# unlock no\nunlock final\nif flag.a == 1\n  unlock final title:"Fin"\nendif');
+    const { images, unlocks } = await content();
+    expect(images).toContain('cg/final.png');
+    expect(unlocks).toEqual([{ scene: 'cap01/cg', cg: 'final' }]);
 });

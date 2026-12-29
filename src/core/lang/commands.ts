@@ -5,6 +5,7 @@
 // editor. Añadir un comando al lenguaje incluye añadirlo aquí.
 
 import { SLOT_X } from '../stagePosition.ts';
+import { plainText } from '../markup.ts';
 import { TIMING } from '../../modules/stage/presets.ts';
 import type { Statement } from '../parser/Parser.ts';
 import { EMPTY_TITLE, formatInstruction, INDENT, titleSpan, type Values, type WritableType } from './format.ts';
@@ -14,7 +15,7 @@ export type Group = 'text' | 'actor' | 'scene' | 'camera' | 'audio' | 'puzzle' |
 /** De dónde salen los valores posibles de un campo. */
 export type FieldKind =
     | 'actor' | 'pose' | 'background' | 'music' | 'sound' | 'puzzle' | 'scene'
-    | 'position' | 'target' | 'choice' | 'toggle' | 'duration' | 'number' | 'line' | 'text' | 'name' | 'voice' | 'cast' | 'place' | 'fact';
+    | 'position' | 'target' | 'choice' | 'toggle' | 'duration' | 'number' | 'line' | 'text' | 'name' | 'voice' | 'cast' | 'place' | 'fact' | 'cg' | 'ending';
 
 export interface Field {
     key: string;
@@ -40,6 +41,8 @@ export interface Names {
     scene(id: string): string;
     place(id: string): string;
     fact(actor: string, id: string): string;
+    cg(id: string): string;
+    ending(id: string): string;
 }
 
 export interface Command {
@@ -56,6 +59,8 @@ export interface Command {
     summary: (values: Values, names: Names) => string;
     /** Líneas que cierran un bloque. */
     closing?: WritableType[];
+    /** Todo el bloque, si al insertarlo trae más que la apertura y el cierre. */
+    block?: string[];
     /** No se ofrece para insertar. */
     hidden?: boolean;
 }
@@ -116,9 +121,25 @@ const entranceFields = (going: boolean): Field[] => [
     { ...duration(TIMING.sweep), when: ({ effect }) => effect === 'sweep' },
     { ...duration(TIMING.paper), when: ({ effect }) => effect === 'paper' },
 ];
+const SCREEN_EFFECTS = {
+    iris: 'Iris: un círculo se cierra y se abre', wipe: 'Cortinilla: una línea trae lo nuevo',
+    clock: 'Reloj: una aguja da la vuelta', burn: 'Película quemada',
+} as const;
+/** Lo que piden las transiciones de pantalla, en `bg.set` y `goto`. */
+const SCREEN_FIELDS: Field[] = [
+    {
+        key: 'side', label: 'Viene desde', kind: 'choice', optional: true, placeholder: 'Izquierda',
+        options: choice({ left: 'Izquierda', right: 'Derecha', up: 'Arriba', down: 'Abajo' }), when: ({ effect }) => effect === 'wipe',
+    },
+    { key: 'at', label: 'Centrado en', kind: 'target', optional: true, placeholder: 'El centro', when: ({ effect }) => effect === 'iris' || effect === 'burn' },
+    { ...duration(TIMING.iris), label: 'Cada mitad', when: ({ effect }) => effect === 'iris' },
+    ...(['wipe', 'clock', 'burn'] as const).map((name) => ({ ...duration(TIMING[name]), when: ({ effect }: Values) => effect === name })),
+];
+const isScreen = (effect?: string) => effect !== undefined && effect in SCREEN_EFFECTS;
 const FLAG_KEY: Field = { key: 'key', label: 'Dato', kind: 'name', help: 'Un nombre para recordarlo, sin espacios: miki_confio.' };
 const FLAG_VALUE: Field = { key: 'value', label: 'Valor', kind: 'name', help: 'true (sí), false (no), un número o una palabra.' };
 const OPERATOR: Field = { key: 'op', label: 'Comparación', kind: 'choice', options: choice(OPERATORS) };
+const POINTS: Field = { key: 'value', label: 'Puntos', kind: 'number', step: 1 };
 const ITEM: Field = { key: 'item', label: 'Objeto', kind: 'name', help: 'El mismo nombre que pide el acertijo: llave_maestra.' };
 
 // ─── Piezas de los resúmenes ──────────────────────────────────────────────────
@@ -128,7 +149,9 @@ const place = (slot = '') => (SLOTS as Record<string, string>)[slot]?.toLowerCas
 const time  = (value?: string) => value && value.replace(/ms$/, ' ms').replace(/(\d)s$/, '$1 s').replace('.', ',');
 const EFFECT_NAMES: Record<string, string> = {
     fade: 'fundido', dissolve: 'fundido', slide: 'desliza', zoom: 'zoom', silhouette: 'sombra', orbs: 'esferas de luz', sweep: 'barrido', paper: 'recorte de papel', page: 'pasa la página', none: 'sin animación',
+    iris: 'iris', wipe: 'cortinilla', clock: 'reloj', burn: 'película quemada', black: 'fundido a negro', white: 'fundido a blanco',
 };
+const centered = (v: Values, names: Names) => v.at && `en ${v.at in SLOT_X || !Number.isNaN(Number(v.at)) ? place(v.at) : names.actor(v.at)}`;
 const effect = (v: Values) => v.effect && [EFFECT_NAMES[v.effect] ?? v.effect, v.side && SIDES[v.side as keyof typeof SIDES]].filter(Boolean).join(' ');
 const tail   = (v: Values) => join(time(v.time), v.nowait && 'sin esperar');
 const flagText = (value = '') => (value === 'true' ? 'sí' : value === 'false' ? 'no' : value);
@@ -203,12 +226,12 @@ export const COMMANDS: Command[] = [
         id: 'background', type: 'BG_CHANGE', group: 'scene', label: 'Fondo', help: 'Cambia el lugar.',
         fields: [
             { key: 'target', label: 'Fondo', kind: 'background' },
-            { key: 'effect', label: 'Transición', kind: 'choice', optional: true, placeholder: 'Fundido', options: choice({ page: 'Pasar la página', none: 'De golpe' }) },
-            { ...duration(TIMING.background), when: ({ effect }) => effect !== 'none' && effect !== 'page' },
-            { ...duration(TIMING.page), when: ({ effect }) => effect === 'page' }, NOWAIT,
+            { key: 'effect', label: 'Transición', kind: 'choice', optional: true, placeholder: 'Fundido', options: choice({ page: 'Pasar la página', ...SCREEN_EFFECTS, none: 'De golpe' }) },
+            { ...duration(TIMING.background), when: ({ effect }) => effect !== 'none' && effect !== 'page' && !isScreen(effect) },
+            { ...duration(TIMING.page), when: ({ effect }) => effect === 'page' }, ...SCREEN_FIELDS, NOWAIT,
         ],
         initial: { target: '' },
-        summary: (v) => join(`Fondo: ${v.target}`, effect(v), tail(v)),
+        summary: (v, names) => join(`Fondo: ${v.target}`, effect(v), centered(v, names), tail(v)),
     },
     {
         id: 'motion', type: 'BG_MOTION', group: 'scene', label: 'Fondo vivo', help: 'El fondo se mueve despacio hasta que lo detengas o cambie la escena con fundido.',
@@ -263,10 +286,11 @@ export const COMMANDS: Command[] = [
     {
         id: 'cg', type: 'UNLOCK', group: 'scene', label: 'Desbloquear ilustración', help: 'La añade a la galería del jugador.',
         fields: [
-            { key: 'cgId', label: 'Ilustración', kind: 'name', help: 'Nombre del archivo en assets/cg, sin extensión.' },
-            { key: 'title', label: 'Título en la galería', kind: 'line', optional: true },
+            { key: 'cgId', label: 'Ilustración', kind: 'cg', help: 'Las ilustraciones, con su título y su imagen, se añaden en «Galería».' },
+            // Forma antigua: ahora el título está en la galería.
+            { key: 'title', label: 'Título si no está en la galería', kind: 'line', optional: true, when: ({ title }) => Boolean(title) },
         ],
-        initial: { cgId: 'cg_01' }, summary: (v) => `Desbloquea la ilustración ${v.title || v.cgId}`,
+        initial: { cgId: '' }, summary: (v, names) => `Desbloquea la ilustración: ${names.cg(v.cgId!)}`,
     },
 
     // ── Cámara ──
@@ -342,6 +366,28 @@ export const COMMANDS: Command[] = [
 
     // ── Historia ──
     {
+        id: 'choice', type: 'CHOICE', group: 'logic', label: 'Elección', help: 'El jugador elige entre varias opciones. Lo que hay bajo cada una ocurre solo si se elige.',
+        fields: [], initial: {}, summary: () => 'El jugador elige',
+        block: ['choice', `${INDENT}option "Primera opción"`, INDENT + INDENT, `${INDENT}option "Segunda opción"`, INDENT + INDENT, 'endchoice'],
+    },
+    {
+        id: 'option', type: 'OPTION', group: 'logic', label: 'Opción', help: 'Lo que lee el jugador. Al quitarla se va también lo que lleva dentro.', hidden: true,
+        fields: [
+            { key: 'text', label: 'Texto', kind: 'line' },
+            {
+                key: 'if', label: 'Se ofrece', kind: 'choice', optional: true, placeholder: 'Siempre',
+                options: choice({ flag: 'Si un dato lo cumple', item: 'Si lleva un objeto', score: 'Si tiene puntos' }),
+            },
+            ...[FLAG_KEY, OPERATOR, FLAG_VALUE].map((field) => ({ ...field, when: (v: Values) => v.if === 'flag' })),
+            { ...ITEM, when: (v) => v.if === 'item' },
+            ...[OPERATOR, POINTS].map((field) => ({ ...field, when: (v: Values) => v.if === 'score' })),
+        ],
+        initial: { text: 'Nueva opción' },
+        summary: (v) => join(plainText(v.text ?? ''), v.if === 'flag' && `solo si ${v.key} ${OPERATORS[v.op as keyof typeof OPERATORS]} ${flagText(v.value)}`,
+            v.if === 'item' && `solo si lleva ${v.item}`, v.if === 'score' && `solo si el puntaje ${OPERATORS[v.op as keyof typeof OPERATORS]} ${v.value}`),
+    },
+    { id: 'endchoice', type: 'ENDCHOICE', group: 'logic', label: 'Fin de la elección', help: 'A partir de aquí ocurre siempre, se elija lo que se elija.', fields: [], initial: {}, summary: () => 'Fin de la elección', hidden: true },
+    {
         id: 'if-flag', type: 'IF_FLAG', group: 'logic', label: 'Si… (dato)', help: 'Muestra una parte solo si un dato lo cumple.',
         fields: [FLAG_KEY, OPERATOR, FLAG_VALUE], initial: { key: 'nombre', op: '==', value: 'true' }, closing: ['ELSE', 'ENDIF'],
         summary: (v) => `Si ${v.key} ${OPERATORS[v.op as keyof typeof OPERATORS]} ${flagText(v.value)}`,
@@ -352,7 +398,7 @@ export const COMMANDS: Command[] = [
     },
     {
         id: 'if-score', type: 'IF_SCORE', group: 'logic', label: 'Si tiene puntos', help: 'Según los puntos de los acertijos.',
-        fields: [OPERATOR, { key: 'value', label: 'Puntos', kind: 'number', step: 1 }],
+        fields: [OPERATOR, POINTS],
         initial: { op: '>=', value: '50' }, closing: ['ELSE', 'ENDIF'],
         summary: (v) => `Si el puntaje ${OPERATORS[v.op as keyof typeof OPERATORS]} ${v.value}`,
     },
@@ -379,10 +425,22 @@ export const COMMANDS: Command[] = [
         id: 'goto', type: 'GOTO', group: 'logic', label: 'Ir a otra escena', help: 'Continúa la historia en otro archivo.',
         fields: [
             { key: 'target', label: 'Escena', kind: 'scene' },
-            { key: 'fadeColor', label: 'Transición', kind: 'choice', optional: true, placeholder: 'Ninguna: sigue en el mismo lugar', options: choice({ black: 'Fundido a negro', white: 'Fundido a blanco' }) },
+            { key: 'effect', label: 'Transición', kind: 'choice', optional: true, placeholder: 'Ninguna: sigue en el mismo lugar', options: choice({ black: 'Fundido a negro', white: 'Fundido a blanco', ...SCREEN_EFFECTS }) },
+            { ...duration(TIMING.sceneFade), when: ({ effect }) => effect === 'black' || effect === 'white' }, ...SCREEN_FIELDS,
         ],
-        initial: { target: '', fadeColor: 'black' },
-        summary: (v, names) => join(`Ir a ${names.scene(v.target!)}`, v.fadeColor && `fundido a ${COLORS[v.fadeColor as keyof typeof COLORS]}`),
+        initial: { target: '', effect: 'black' },
+        summary: (v, names) => join(`Ir a ${names.scene(v.target!)}`, effect(v), centered(v, names), time(v.time)),
+    },
+
+    {
+        id: 'act', type: 'ACT', group: 'logic', label: 'Empezar un acto', help: 'El jugador lo ve en sus partidas guardadas y en la pausa.',
+        fields: [{ key: 'title', label: 'Nombre del acto', kind: 'line' }],
+        initial: { title: 'Acto I' }, summary: (v) => `Empieza: ${v.title}`,
+    },
+    {
+        id: 'ending', type: 'ENDING', group: 'logic', label: 'Ir al final', help: 'Lleva al final que se haya ganado el jugador.',
+        fields: [{ key: 'id', label: 'Final', kind: 'ending', optional: true, placeholder: 'El que toque según sus reglas', help: 'Los finales y sus reglas están en «Finales».' }],
+        initial: {}, summary: (v, names) => (v.id ? `Va al final: ${names.ending(v.id)}` : 'Va al final que toque'),
     },
 
     { id: 'title', type: 'COMMENT', group: 'note', label: 'Título', help: 'Separa las partes de la escena. El jugador no lo ve.', fields: [], initial: { text: EMPTY_TITLE }, summary: () => 'Título' },
@@ -401,6 +459,7 @@ export function commandFor(instruction: Statement['instruction']): Command | nul
 
 /** El texto de un comando nuevo. Los bloques llegan cerrados y con sitio para escribir. */
 export function newCommandText(command: Command, values: Values, indent = ''): string {
+    if (command.block) return command.block.map((line) => indent + line).join('\n');
     const lines = [indent + formatInstruction(command.type, values)];
     for (const type of command.closing ?? []) lines.push(indent + INDENT, indent + formatInstruction(type, {}));
     return lines.join('\n');

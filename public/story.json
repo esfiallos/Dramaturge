@@ -1,0 +1,35 @@
+[
+    {
+        "id": "bosque",
+        "title": "El bosque de Aldenmoor",
+        "text": "Valeria vuelve cada año al mismo lugar. Este año, algo se siente distinto.",
+        "image": "bg/forest.jpg",
+        "size": "large",
+        "when": { "scene": "cap01/scene_01" }
+    },
+    {
+        "id": "miki",
+        "title": "Ya no estaba sola",
+        "text": "Miki sabía que vendría. Y, por primera vez en años, Valeria confió en alguien.",
+        "emblem": "moon",
+        "size": "small",
+        "place": "left",
+        "when": { "flag": { "key": "miki_confio", "value": "true" } }
+    },
+    {
+        "id": "llave",
+        "title": "La llave entre las raíces",
+        "text": "Al pie del árbol más viejo brillaba una llave. Nadie sabía qué abría.",
+        "emblem": "key",
+        "place": "right",
+        "when": { "flag": { "key": "cap01_completo", "value": "true" } }
+    },
+    {
+        "id": "mansion",
+        "title": "La mansión Voss",
+        "text": "Todos los retratos miraban desde el mismo ángulo, como si supieran algo.",
+        "emblem": "house",
+        "size": "large",
+        "when": { "scene": "cap02/scene_01" }
+    }
+]

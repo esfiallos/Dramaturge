@@ -1,0 +1,5 @@
+# Final de ensayo: farol encendido.
+pawn valeria
+bg.set forest fade 1s
+show valeria:neutral at center fade
+narrate "La luz del farol abre un camino entre los árboles."

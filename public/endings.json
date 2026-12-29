@@ -1,0 +1,15 @@
+[
+    {
+        "id": "luz",
+        "name": "La luz entre los árboles",
+        "scene": "pruebas/final_luz",
+        "when": [
+            { "type": "IF_FLAG", "key": "farol", "op": "==", "value": "encendido" }
+        ]
+    },
+    {
+        "id": "sombra",
+        "name": "El bosque calla",
+        "scene": "pruebas/final_sombra"
+    }
+]

@@ -4,6 +4,7 @@
 // El número es de cada personaje y no se repite entre escenas.
 
 import { valuesOf } from '../../src/core/lang/format.ts';
+import { plainText } from '../../src/core/markup.ts';
 import type { Statement } from '../../src/core/parser/Parser.ts';
 import { setValues } from '../editor/editing.ts';
 import type { Project } from '../project.ts';
@@ -50,7 +51,7 @@ export function voiceLines(statements: Statement[], project: Known): VoiceLine[]
         const { actor, pose, text, vo } = instruction;
         const file = takeFor(actor, vo, project);
         lines.push({
-            index: lines.length, statement, actor, pose, text, vo, file,
+            index: lines.length, statement, actor, pose, text: plainText(text), vo, file,
             name: project.actors.find(({ id }) => id === actor)?.name ?? actor,
             state: file ? 'ready' : vo ? 'pending' : 'none',
         });

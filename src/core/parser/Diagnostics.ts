@@ -3,6 +3,8 @@
 // Diagnósticos del parser para el guionista (DRM-030).
 // Todo mensaje está en español, con ubicación y, si se puede, una sugerencia.
 
+import { TEXT_COLORS, type MarkupProblem } from '../markup.ts';
+
 export type DiagnosticSeverity = 'error' | 'warning';
 
 /**
@@ -35,7 +37,7 @@ export const KEYWORD_USAGE: Readonly<Record<string, string>> = {
     'parallel':   '`parallel`, solo, en su propia línea, y `end` para cerrarlo',
     'end':        '`end`, solo, en su propia línea',
     'narrate':    '`narrate "Texto."`',
-    'bg.set':     '`bg.set fondo [efecto] [tiempo]`, por ejemplo `bg.set forest fade 2s`',
+    'bg.set':     '`bg.set fondo [efecto] [tiempo]`, por ejemplo `bg.set forest fade 2s` o `bg.set forest iris at valeria`',
     'bg.motion':  '`bg.motion drift`, `bg.motion sway` o `bg.motion off`',
     'frame':      '`frame lace`, `frame ornate`, `frame torn`, `frame cinema` o `frame off`',
     'mood':       '`mood joy`, `mood sadness`, `mood anxiety` o `mood off`, con duración si quieres: `mood sadness 3s`',
@@ -45,11 +47,16 @@ export const KEYWORD_USAGE: Readonly<Record<string, string>> = {
     'audio.se':   '`audio.se play[efecto] [volumen]`',
     'wait':       '`wait 2s` o `wait 500ms`',
     'puzzle':     '`puzzle P01 pass:"Texto si acierta." fail:"Texto si falla."`',
-    'goto':       '`goto carpeta/escena [fade:black|fade:white]`',
+    'goto':       '`goto carpeta/escena`, con transición si quieres: `fade:black`, `fade:white`, `iris [at personaje]`, `wipe [lado]`, `clock` o `burn [at personaje]`, y su duración',
+    'act':        '`act "Acto I — La mansión"`',
+    'ending':     '`ending`, para el final que toque, o `ending id_del_final`',
     'fx':         '`fx shake 0.4s`, `fx flash white 0.3s`, `fx vignette on` o `fx splat ink|blood|mud|rain|petals [cantidad 0–1] [duración]`',
     'set':        '`set flag.nombre = valor`, `set inventory.add ítem` o `set inventory.remove ítem`',
     'unlock':     '`unlock cg_id [title:"Título"]`',
     'if':         '`if flag.nombre == valor`, `if score >= 100` o `if inventory.has ítem`',
+    'choice':     '`choice`, solo, en su propia línea; dentro, sus `option`, y `endchoice` para cerrarlo',
+    'option':     '`option "Texto"`, con una condición si quieres: `option "Abrir" if inventory.has llave`',
+    'endchoice':  '`endchoice`, solo, en su propia línea',
     'else':       '`else`, solo, en su propia línea',
     'endif':      '`endif`, solo, en su propia línea',
 };
@@ -110,7 +117,7 @@ export function diagnoseUnknownLine(text: string, line: number, column: number):
     const firstWord = text.split(/\s+/)[0];
     const wordSpan  = { line, column, endColumn: column + firstWord.length };
 
-    if (/^(?:\w+:\w+|narrate)\s*""/.test(text)) {
+    if (/^(?:\w+:\w+|narrate|option)\s*""/.test(text)) {
         return {
             ...wordSpan,
             severity:   'warning',
@@ -153,6 +160,23 @@ export function diagnoseUnknownLine(text: string, line: number, column: number):
         message:    `Línea no reconocida: \`${firstWord}\` no es una instrucción de Koedan.`,
         suggestion: 'Revisa la referencia del lenguaje en docs/KOEDAN.md.',
     };
+}
+
+/** Explica qué pasa con una etiqueta de estilo dentro de un texto. */
+export function diagnoseMarkup({ tag, kind }: MarkupProblem, line: number, column: number): Diagnostic {
+    const where = { line, column, endColumn: column + tag.length, severity: 'warning' as const };
+    const name = tag.replace(/[{}/]/g, '');
+    if (kind === 'unknown') {
+        const known = closest(name, [...TEXT_COLORS, 'b', 'i']);
+        return {
+            ...where, message: `La etiqueta \`${tag}\` no existe: se verá tal cual.`,
+            suggestion: name.length > 1 && known ? `¿Quisiste decir \`{${known}}\`?`
+                : 'Hay `{rojo}`, `{azul}`, `{dorado}`, `{color #a04040}`, `{b}` y `{i}`. Para escribir una llave, `\\{`.',
+        };
+    }
+    return kind === 'unclosed'
+        ? { ...where, message: `\`${tag}\` no se cierra: el estilo llega hasta el final del texto.`, suggestion: `Ciérrala con \`{/${name.split(' ')[0]}}\`.` }
+        : { ...where, message: `\`${tag}\` cierra un estilo que no está abierto.`, suggestion: 'Bórrala, o abre el estilo antes.' };
 }
 
 /** Texto de un diagnóstico para la consola. */

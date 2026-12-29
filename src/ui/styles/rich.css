@@ -1,0 +1,8 @@
+/* Estilos dentro del texto de la historia. Los comparten el juego y el editor. */
+.rich--rojo   { color: var(--text-red); }
+.rich--azul   { color: var(--text-blue); }
+.rich--dorado { color: var(--text-gold); }
+.rich--b { font-weight: 700; }
+.rich--i { font-style: italic; }
+/* Donde todo va en cursiva, destacar es ponerlo recto. */
+:is(.narration-mode, .backlog__narration, .choice__prompt) .rich--i { font-style: normal; }

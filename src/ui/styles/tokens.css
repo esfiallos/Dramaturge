@@ -25,6 +25,11 @@
     --amber-light: #f8c878;
     --danger:      #a8323e;
     --danger-wash: #f8dedb;
+    /* Colores del texto: `{rojo}`, `{azul}` y `{dorado}`. Legibles sobre papel. */
+    --text-red:    #b3202e;
+    --text-blue:   #1f5fa8;
+    --text-gold:   #8a5c00;
+
     --shadow:      rgb(58 36 54 / .55);
 
     --font-display: 'Almendra', 'Palatino Linotype', Georgia, serif;

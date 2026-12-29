@@ -1,24 +1,30 @@
 import './gallery.css';
-import type { CgEntry } from '../../../core/database/db.ts';
+import type { GalleryItem } from '../../../core/gallery.ts';
 import { createSheet } from '../../components/sheet.ts';
 import { h } from '../../dom.ts';
 import { icon } from '../../icons.ts';
 import type { Screen } from '../../ScreenManager.ts';
 
-/** Imagen de un CG: prueba webp y, si no existe, png. */
-function cgImage(entry: CgEntry): HTMLImageElement {
-    const image = h('img', { alt: entry.title, src: `${entry.path}.webp` });
-    image.addEventListener('error', () => { image.src = `${entry.path}.png`; }, { once: true });
+/** Prueba cada dirección hasta dar con la imagen. */
+function cgImage({ title, sources }: GalleryItem): HTMLImageElement {
+    const [first, ...rest] = sources;
+    const image = h('img', { alt: title, src: first });
+    image.addEventListener('error', () => {
+        const next = rest.shift();
+        if (next) image.src = next;
+    });
     return image;
 }
 
 export class GalleryScreen implements Screen {
     readonly name = 'gallery';
     readonly root: HTMLElement;
+    readonly #count = h('p', { class: 'gallery__count' });
     readonly #grid = h('div', { class: 'gallery__grid' });
     readonly #figure = h('figure', {});
     readonly #viewer: HTMLElement;
-    #entries: CgEntry[] = [];
+    /** Solo las conseguidas: son las que se pueden ampliar. */
+    #owned: GalleryItem[] = [];
     #index = 0;
 
     constructor(actions: { onBack(): void }) {
@@ -30,18 +36,28 @@ export class GalleryScreen implements Screen {
             control('prev', 'Imagen anterior', () => this.step(-1)),
             control('next', 'Imagen siguiente', () => this.step(1)),
             control('close', 'Cerrar imagen', () => this.closeViewer()));
-        this.root = createSheet('Galería', this.#grid, actions.onBack).root;
+        this.root = createSheet('Galería', h('div', { class: 'gallery__page' }, this.#count, this.#grid), actions.onBack).root;
         this.root.append(this.#viewer);
     }
 
-    render(entries: CgEntry[]): void {
+    render(items: GalleryItem[]): void {
         this.closeViewer();
-        this.#entries = entries;
-        this.#grid.replaceChildren(...(entries.length === 0
+        this.#owned = items.filter(({ unlocked }) => unlocked);
+        this.#count.textContent = items.length ? `${this.#owned.length} de ${items.length}` : '';
+        this.#grid.replaceChildren(...(items.length === 0
             ? [h('p', { class: 'empty' }, 'Todavía no hay ilustraciones. Las irás descubriendo durante la historia.')]
-            : entries.map((entry, index) => h('button', {
-                class: 'gallery__thumb', type: 'button', on: { click: () => this.#show(index) },
-            }, cgImage(entry), h('span', {}, entry.title)))));
+            : items.map((item) => (item.unlocked ? this.#thumb(item) : this.#gap(item)))));
+    }
+
+    #thumb(item: GalleryItem): HTMLElement {
+        return h('button', {
+            class: 'gallery__thumb', type: 'button', on: { click: () => this.#show(this.#owned.indexOf(item)) },
+        }, cgImage(item), h('span', {}, item.title));
+    }
+
+    /** Lo que falta se ve como un hueco: el título no se adelanta. */
+    #gap({ hint }: GalleryItem): HTMLElement {
+        return h('div', { class: 'gallery__gap' }, h('span', { class: 'gallery__mark', 'aria-hidden': 'true' }, '?'), h('span', {}, hint || 'Por descubrir'));
     }
 
     /** @returns true si había una imagen ampliada y se cerró */
@@ -53,13 +69,13 @@ export class GalleryScreen implements Screen {
 
     step(direction: -1 | 1): void {
         if (this.#viewer.hidden) return;
-        this.#show((this.#index + direction + this.#entries.length) % this.#entries.length);
+        this.#show((this.#index + direction + this.#owned.length) % this.#owned.length);
     }
 
     #show(index: number): void {
         this.#index = index;
-        const entry = this.#entries[index];
-        this.#figure.replaceChildren(cgImage(entry), h('figcaption', {}, entry.title));
+        const item = this.#owned[index];
+        this.#figure.replaceChildren(cgImage(item), h('figcaption', {}, item.title));
         this.#viewer.hidden = false;
     }
 }

@@ -255,7 +255,7 @@ dentro de la escena: un clic no podría completarlas ni salir de ella detenerlas
 - **Posiciones en fracciones de pantalla**; `Stage` las pasa a píxeles al pintar.
 - Los métodos que animan se resuelven cuando la animación **empieza** y devuelven
   `{ finished }`. Así `nowait` sigue sin esperar, pero con la imagen ya cargada.
-- **Telón** entre escenas: `coverScreen()` cubre, y lo primero que muestre la escena nueva lo descubre.
+- **Telón** entre escenas: `coverScreen()` cubre, y lo primero que muestre la escena nueva lo descubre. Las formas están en `stage/curtain.ts`: el fundido y el iris cubren con un color; cortinilla, reloj y película quemada llevan una captura de lo que se veía y la retiran. `bg.set` usa el mismo telón.
 
 ---
 
@@ -287,8 +287,8 @@ dentro de la escena: un clic no podría completarlas ni salir de ella detenerlas
 
 ```
 goto cap01/scene_02
-  └─ SceneManager.goto(target, fadeColor)
-       └─ si fadeColor → transición DOM antes de cargar
+  └─ SceneManager.goto(target, transition)
+       └─ si transition → `coverScreen()` antes de cargar
        └─ fetchAndParseIfNeeded(target)   ← caché de instrucciones
        └─ engine.loadScript() + engine.next()
 
@@ -333,6 +333,91 @@ nunca encima de la pausa: si el jugador la tiene abierta, sigue delante.
 `ReadProgress` guarda en `localStorage` hasta dónde se leyó cada escena, para que
 Saltar funcione en partidas nuevas. Es provisional hasta DRM-091.
 
+### Portada que cambia con la historia
+
+`public/title.json` es una lista de portadas. Cada vez que se vuelve al título,
+`pickTitle` elige **la última cuya condición se cumple**: haber llegado a una escena
+(`ReadProgress`), que una marca haya tenido un valor (`FlagHistory`), o las dos.
+Ambos registros son de todas las partidas: empezar de nuevo no la hace retroceder.
+Lo que una portada no indica sale de `src/novel.ts` y del dibujo del motor.
+
+En desarrollo, `/?portada=<id>` enseña una portada sin mirar su condición y sin
+música; es la vista previa de `/dev/title.html`.
+
+### Galería
+
+`public/gallery.json` dice qué ilustraciones existen, en qué orden y con qué pista;
+`db.gallery`, cuáles ha conseguido el jugador. `galleryItems` (`src/core/gallery.ts`)
+une las dos cosas para la pantalla.
+
+---
+
+## Ramas — mapa de la historia
+
+`/dev/branches.html` no guarda nada: `buildMap()` (`dev/branches/map.ts`) lee todos los
+guiones y saca las escenas, sus salidas (`goto` y `ending`, con lo que hace falta para llegar a cada
+uno), las decisiones y los datos que se recuerdan (marcas, objetos y puntaje), con dónde
+cambian y dónde se miran, también en portadas, tapiz, finales y acertijos.
+
+Avisa de escenas a las que no se llega, saltos a escenas que no existen, datos que nadie
+usa y condiciones que nunca se cumplen. No simula partidas: una condición solo es
+imposible si ningún guion puede darle ese valor.
+
+`/dev/editor.html?escena=cap01/scene_01&linea=12` abre el guion en esa línea.
+
+---
+
+## Actos y finales
+
+`act` guarda su texto en `GameState.act`, que enseñan las ranuras y la pausa. `ending` pide
+los finales a `content.endings` (`public/endings.json`, se editan en `/dev/endings.html`),
+elige con `pickEnding()` (`src/core/endings.ts`) y navega como un `goto fade:black`.
+`GameState.ending` recuerda su nombre para el mensaje de fin.
+
+- Gana **el primero** de la lista que cumple todas sus reglas (en las portadas gana el
+  último). Uno sin reglas sale siempre, así que va al final.
+- Una regla es una condición de Koedan sin línea. `ruleHolds()` (`src/core/conditions.ts`)
+  es el único evaluador: lo usan también `if` y `option`.
+- Las reglas miran solo la partida en curso, no lo vivido en otras.
+- Al cargar una partida guardada durante el fundido, `ending` se repite (`REPEATED_ON_LOAD`).
+- Los avisos salen de `buildMap()` (`endingProblems`): los comparten «Finales» y «Ramas».
+
+---
+
+## Historia — el tapiz
+
+`public/story.json` es la lista de momentos, en orden. Se editan en `/dev/story.html`.
+`tapestry()` (`src/core/story.ts`) decide qué ve el jugador con las mismas condiciones que
+las portadas (`conditionMet`: escena alcanzada y marca, entre todas las partidas). De un
+momento sin vivir no sale nada: ni título, ni imagen, ni emblema.
+
+- Los conseguidos desde la última visita llevan `fresh` y se tejen delante del jugador;
+  los ya vistos se recuerdan en `localStorage` (`dramaturge.woven`).
+- `src/ui/screens/story/`: el paño es una rejilla de 12 columnas (pequeño 4, mediano 6,
+  grande 12). Sin imagen se borda un emblema de `emblems.ts`.
+- «Historia» aparece en el título y en la pausa solo si hay algún momento.
+
+---
+
+## Elecciones
+
+El parser compila `choice … endchoice` a una sola instrucción `CHOICE` con el índice
+al que salta cada opción; al final de cada una, un `JUMP` lleva tras `endchoice`.
+
+El executor filtra las opciones por su condición y espera a `engine.choiceResolver`,
+que inyectan `main.js` (vía `App.choose`) y la vista previa. Las dos usan `ChoicePanel`.
+Devuelve la posición **entre las ofrecidas**, no la del guion.
+
+Al guardar en una elección se apunta la frase anterior, si era justo la pregunta:
+así se repite al cargar.
+
+## Estilos del texto
+
+`src/core/markup.ts` separa `{rojo}no{/rojo}` en tramos con estilo, sin tocar el DOM.
+Lo usan `Typewriter`, el historial y las opciones a través de `richText.ts`, y el
+editor para dibujar y para cortar o unir textos sin dejar etiquetas sueltas. Quien
+necesite solo lo que se lee (modo Auto, doblaje, contar palabras) usa `plainText`.
+
 ---
 
 ## Configuración de slots
@@ -358,6 +443,7 @@ Dentro de la pantalla de juego. Las demás pantallas no compiten por z-index:
 | 18 | `.scene-card` | Tarjetas de presentación |
 | 20 | `#fx-flash-overlay` | Destello de color |
 | 30 | `#click-zone` | Cuadro de texto + área de avance |
+| 32 | `.choice` | Opciones de una elección |
 | 35 | `#scene-transition` | Fundido entre escenas |
 | 50 | `.hud` | Botones en juego |
 

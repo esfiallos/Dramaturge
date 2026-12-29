@@ -46,9 +46,24 @@ const timing = ({ time, ease, nowait }: Values) =>
 const entrance = ({ effect, side }: Values) => words(effect,
     (effect === 'slide' || (effect === 'sweep' && (side === 'left' || side === 'right'))) && side);
 
+/** Detalles de una transición de pantalla: solo los que ese efecto usa. */
+const screen = ({ effect, side, at }: Values) => words(effect === 'wipe' && side, (effect === 'iris' || effect === 'burn') && at && `at ${at}`);
+
 type Writer = (values: Values) => string;
 
 const shake: Writer = (v) => words(`camera shake ${canonicalDuration(v.time)}`, v.intensity, v.nowait && 'nowait');
+
+/** Cuándo se ofrece una opción: con un dato, un objeto o unos puntos. */
+export type OptionIf = 'flag' | 'item' | 'score';
+const OPTION_IF: Record<OptionIf, Writer> = {
+    flag:  (v) => `flag.${v.key} ${v.op} ${v.value}`,
+    item:  (v) => `inventory.has ${v.item}`,
+    score: (v) => `score ${v.op} ${v.value}`,
+};
+/** Para que sea válida desde que se elige la condición. */
+const OPTION_DEFAULTS: Record<OptionIf, Values> = {
+    flag: { key: 'nombre', op: '==', value: 'true' }, item: { item: 'objeto' }, score: { op: '>=', value: '50' },
+};
 
 const WRITERS: Record<Exclude<MatchedInstruction['type'], 'UNKNOWN'> | 'COMMENT', Writer> = {
     COMMENT:   (v) => `# ${v.text ?? ''}`,
@@ -61,7 +76,7 @@ const WRITERS: Record<Exclude<MatchedInstruction['type'], 'UNKNOWN'> | 'COMMENT'
     SPRITE_MOVE: (v) => words(`move ${v.actor}`, v.slot && `to ${v.slot}`, v.scale && `scale ${v.scale}`,
         v.flip && 'flip', v.order, timing(v)),
 
-    BG_CHANGE: (v) => words(`bg.set ${v.target}`, v.effect || (v.time && 'fade'), timing({ ...v, ease: undefined })),
+    BG_CHANGE: (v) => words(`bg.set ${v.target}`, v.effect || (v.time && 'fade'), screen(v), timing({ ...v, ease: undefined })),
     BG_MOTION: (v) => `bg.motion ${v.motion}`,
     FRAME:     (v) => words(`frame ${v.style}`, v.time && canonicalDuration(v.time)),
     MOOD:      (v) => words(`mood ${v.mood}`, v.time && canonicalDuration(v.time)),
@@ -87,7 +102,11 @@ const WRITERS: Record<Exclude<MatchedInstruction['type'], 'UNKNOWN'> | 'COMMENT'
 
     WAIT:   (v) => `wait ${canonicalDuration(v.duration)}`,
     PUZZLE: (v) => `puzzle ${v.puzzleId} pass:${quote(v.passText)} fail:${quote(v.failText)}`,
-    GOTO:   (v) => words(`goto ${v.target}`, v.fadeColor && `fade:${v.fadeColor}`),
+    GOTO:   (v) => words(`goto ${v.target}`, v.effect && words(
+        v.effect === 'black' || v.effect === 'white' ? `fade:${v.effect}` : v.effect, screen(v), v.time && canonicalDuration(v.time))),
+
+    ACT:    (v) => `act ${quote(v.title)}`,
+    ENDING: (v) => words('ending', v.id),
 
     SET_FLAG:         (v) => `set flag.${v.key} = ${v.value}`,
     INVENTORY_ADD:    (v) => `set inventory.add ${v.item}`,
@@ -97,6 +116,9 @@ const WRITERS: Record<Exclude<MatchedInstruction['type'], 'UNKNOWN'> | 'COMMENT'
     IF_FLAG:      (v) => `if flag.${v.key} ${v.op} ${v.value}`,
     IF_SCORE:     (v) => `if score ${v.op} ${v.value}`,
     IF_INVENTORY: (v) => `if inventory.has ${v.item}`,
+    CHOICE:       () => 'choice',
+    OPTION:       (v) => words(`option ${quote(v.text)}`, v.if && `if ${OPTION_IF[v.if as OptionIf]({ ...OPTION_DEFAULTS[v.if as OptionIf], ...v })}`),
+    ENDCHOICE:    () => 'endchoice',
     ELSE:         () => 'else',
     ENDIF:        () => 'endif',
 };
@@ -114,6 +136,13 @@ export function valuesOf(instruction: Statement['instruction']): Values {
     for (const [key, value] of Object.entries(instruction)) {
         if (key === 'type' || key === 'line' || key === 'children' || value === undefined || value === false) continue;
         values[key] = Array.isArray(value) ? value.join(', ') : String(value);
+    }
+    if (instruction.type === 'CHOICE') return {};
+    if (instruction.type === 'OPTION') {
+        const { text, condition } = instruction;
+        if (!condition) return { text };
+        const { type, line: _line, ...data } = condition;
+        return { text, if: ({ IF_FLAG: 'flag', IF_INVENTORY: 'item', IF_SCORE: 'score' } as const)[type], ...data };
     }
     if (instruction.type === 'FX_SHAKE') return { time: values.duration };
     return values;

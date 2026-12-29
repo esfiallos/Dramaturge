@@ -18,14 +18,15 @@
 //   4. Aquí                  — handler en #handlers (si falta, no compila)
 
 import { Character } from './models/Character.ts';
+import { ruleHolds } from './conditions.ts';
+import { pickEnding } from './endings.ts';
 import { parseDuration } from './duration.ts';
+import { plainText } from './markup.ts';
 import { positionToX } from './stagePosition.ts';
 import type { GameContent } from './content.ts';
 import type { CameraSnapshot, SpriteSlotState } from './State.ts';
 import { CAMERA_HOME } from '../modules/stage/camera.ts';
 import type {
-    ComparisonOp,
-    Condition,
     Instruction,
     InstructionHandlers,
     InstructionOf,
@@ -51,31 +52,6 @@ const BACKLOG_MAX_ENTRIES  = 80;
 
 function buildAssetUrl(relativePath: string): string {
     return `${DEPLOYMENT_BASE_URL}${relativePath.replace(/^\//, '')}`;
-}
-
-
-/** Convierte un valor a su tipo nativo para comparaciones de condiciones. */
-function coerceToNativeType(rawValue: unknown): unknown {
-    if (rawValue === 'true')  return true;
-    if (rawValue === 'false') return false;
-    const asNumber = Number(rawValue);
-    return Number.isNaN(asNumber) ? rawValue : asNumber;
-}
-
-function compare(left: unknown, op: ComparisonOp, right: unknown): boolean {
-    switch (op) {
-        case '==': return left == right;
-        case '!=': return left != right;
-        case '>':  return Number(left) >  Number(right);
-        case '<':  return Number(left) <  Number(right);
-        case '>=': return Number(left) >= Number(right);
-        case '<=': return Number(left) <= Number(right);
-        default: {
-            const unknownOp: never = op;
-            console.warn(`[Executor] Operador desconocido: "${unknownOp as string}"`);
-            return false;
-        }
-    }
 }
 
 // ─── InstructionExecutor ──────────────────────────────────────────────────────
@@ -131,6 +107,9 @@ export class InstructionExecutor {
 
     #backlog: BacklogEntry[] = [];
 
+    /** Lo que se lee ahora en el cuadro; null si está retirado. */
+    #line: string | null = null;
+
     constructor({ content, renderer, audio }: ExecutorDependencies, hooks: EngineHooks) {
         this.#content  = content;
         this.#renderer = renderer;
@@ -154,6 +133,7 @@ export class InstructionExecutor {
         this.#epoch++;
         this.#loadedCharacters.clear();
         this.#backlog = [];
+        this.#line = null;
     }
 
     /**
@@ -209,6 +189,7 @@ export class InstructionExecutor {
 
         WAIT: async (instruction) => {
             if (!this.#hooks.getSkipMode()) {
+                this.#line = null;
                 await this.#renderer.hideTextBox();
                 await this.#renderer.pause(parseDuration(instruction.duration));
             }
@@ -235,13 +216,20 @@ export class InstructionExecutor {
         // ── Control de flujo ───────────────────────────────────────────────
 
         PUZZLE: (instruction) => this.#openAndResolvePuzzle(instruction),
+        CHOICE: (instruction) => this.#offerChoice(instruction),
         GOTO:   (instruction) => this.#navigateToScene(instruction),
+        ENDING: (instruction) => this.#goToEnding(instruction),
 
         COND_JUMP: async (instruction) =>
-            this.#evaluateCondition(instruction.condition) ? 'next' : { jump: instruction.targetIndex },
+            ruleHolds(instruction.condition, this.#hooks.getState()) ? 'next' : { jump: instruction.targetIndex },
         JUMP: async (instruction) => ({ jump: instruction.targetIndex }),
 
         // ── Estado del juego ───────────────────────────────────────────────
+
+        ACT: async (instruction) => {
+            this.#hooks.getState().act = instruction.title;
+            return 'next';
+        },
 
         SET_FLAG: async (instruction) => {
             this.#hooks.getState().setFlag(instruction.key, instruction.value);
@@ -307,7 +295,10 @@ export class InstructionExecutor {
     async #perform(...instructions: ParallelChild[]): Promise<DispatchResult> {
         const epoch = this.#epoch;
         const waits = (instruction: ParallelChild) => !AMBIENT.has(instruction.type) && !('nowait' in instruction && instruction.nowait);
-        if (instructions.some(waits)) await this.#renderer.hideTextBox(this.#ms(undefined));
+        if (instructions.some(waits)) {
+            this.#line = null;
+            await this.#renderer.hideTextBox(this.#ms(undefined));
+        }
         if (epoch !== this.#epoch) return 'next';
 
         await Promise.all(instructions.map(async (instruction) => {
@@ -350,7 +341,8 @@ export class InstructionExecutor {
             case 'BG_CHANGE':
                 visualState.bg = instruction.target;
                 return this.#renderer.changeBackground(
-                    instruction.target, instruction.effect, this.#hooks.getSkipMode() ? 0 : instruction.time);
+                    instruction.target, instruction.effect, this.#hooks.getSkipMode() ? 0 : instruction.time,
+                    { side: instruction.side, at: instruction.at });
 
             case 'BG_MOTION':
                 visualState.motion = instruction.motion === 'off' ? undefined : instruction.motion;
@@ -544,16 +536,21 @@ export class InstructionExecutor {
         if (character && epoch === this.#epoch) this.#audio.preloadVoice(`${character.voicePrefix}${vo}`);
     }
 
+    #remember(entry: BacklogEntry): void {
+        this.#backlog.push(entry);
+        if (this.#backlog.length > BACKLOG_MAX_ENTRIES) this.#backlog.shift();
+    }
+
     /** Escribe una línea y queda a la espera del jugador. */
     async #typeLine(mode: 'dialogue' | 'narrate', speaker: string | null, text: string, actor: string | null = null): Promise<DispatchResult> {
         this.#hooks.getState().visualState.mode = mode;
-        this.#backlog.push({ speaker, text });
-        if (this.#backlog.length > BACKLOG_MAX_ENTRIES) this.#backlog.shift();
+        this.#line = text;
+        this.#remember({ speaker, text });
 
         this.#hooks.setBlocked(true);
         await this.#renderer.typewriter(speaker, text, () => {
             this.#hooks.setBlocked(false);
-            this.#hooks.onTextComplete(text);
+            this.#hooks.onTextComplete(plainText(text)); // el ritmo de Auto no cuenta las etiquetas
         }, actor);
         return 'wait';
     }
@@ -600,6 +597,34 @@ export class InstructionExecutor {
         return this.#typeLine('narrate', null, passed ? passText : failText);
     }
 
+    /** Ofrece las opciones cuya condición se cumple y sigue por la elegida. */
+    async #offerChoice(instruction: InstructionOf<'CHOICE'>): Promise<DispatchResult> {
+        const options = instruction.options.filter(({ condition }) => !condition || ruleHolds(condition, this.#hooks.getState()));
+        if (!options.length) {
+            console.warn(`[Executor] La elección de la línea ${instruction.line + 1} no tiene opciones que ofrecer. Saltando.`);
+            return { jump: instruction.targetIndex };
+        }
+        const epoch = this.#epoch;
+        this.#hooks.stopSkip();
+
+        // La narración ocupa el centro, donde van las opciones: se lee con ellas.
+        const prompt = this.#hooks.getState().visualState.mode === 'narrate' ? this.#line : null;
+        if (prompt !== null) {
+            this.#line = null;
+            await this.#renderer.hideTextBox();
+            if (epoch !== this.#epoch) return 'wait';
+        }
+
+        const choiceResolver = this.#hooks.getChoiceResolver();
+        if (!choiceResolver) console.warn('[Executor] choice: choiceResolver no inyectado. Se toma la primera opción.');
+        const index = await choiceResolver?.({ prompt, options: options.map(({ text }) => text) }) ?? 0;
+        if (epoch !== this.#epoch) return 'wait';
+
+        const picked = options[index] ?? options[0];
+        this.#remember({ speaker: null, text: picked.text, chosen: true });
+        return { jump: picked.targetIndex };
+    }
+
     async #navigateToScene(instruction: InstructionOf<'GOTO'>): Promise<DispatchResult> {
         const sceneLoader = this.#hooks.getSceneLoader();
         if (!sceneLoader) {
@@ -607,8 +632,27 @@ export class InstructionExecutor {
             console.warn(`[Executor] GOTO "${instruction.target}": sceneLoader no inyectado.`);
             return 'wait';
         }
-        await sceneLoader(instruction.target, instruction.fadeColor ?? null);
+        const { target, effect, side, at, time } = instruction;
+        if (effect) this.#line = null; // el telón se lleva el cuadro
+        await sceneLoader(target, effect ? { effect, side, at, time } : null);
         return 'next'; // ya con el guion nuevo
+    }
+
+    /** Sin final que toque, la historia sigue por donde iba. */
+    async #goToEnding({ id, line }: InstructionOf<'ENDING'>): Promise<DispatchResult> {
+        const epoch = this.#epoch;
+        const endings = await this.#content.endings.all();
+        if (epoch !== this.#epoch) return 'wait';
+
+        const state = this.#hooks.getState();
+        const ending = id ? endings.find((item) => item.id === id) : pickEnding(endings, state);
+        if (!ending) {
+            console.warn(id ? `[Executor] ENDING: no existe el final "${id}".` : '[Executor] ENDING: no se cumple ninguna regla de endings.json.');
+            return 'next';
+        }
+        state.ending = ending.name;
+        if (!ending.scene) return 'next';
+        return this.#navigateToScene({ type: 'GOTO', target: ending.scene, effect: 'black', line });
     }
 
     async #unlockGalleryCg(instruction: InstructionOf<'UNLOCK'>): Promise<void> {
@@ -623,36 +667,6 @@ export class InstructionExecutor {
             unlockedAt: Date.now(),
         });
         console.log(`[Executor] CG desbloqueado: "${instruction.cgId}"`);
-    }
-
-    // ─────────────────────────────────────────────────────────────────────────
-    // EVALUADOR DE CONDICIONES
-    // ─────────────────────────────────────────────────────────────────────────
-
-    #evaluateCondition(condition: Condition): boolean {
-        const state = this.#hooks.getState();
-
-        switch (condition.type) {
-            case 'IF_INVENTORY':
-                return state.hasItem(condition.item);
-
-            case 'IF_FLAG':
-                return compare(
-                    coerceToNativeType(state.getFlag(condition.key, null)),
-                    condition.op,
-                    coerceToNativeType(condition.value),
-                );
-
-            case 'IF_SCORE':
-                return compare(state.score, condition.op, Number(condition.value));
-
-            default: {
-                // Si se añade un tipo a Condition sin evaluarlo aquí, no compila.
-                const unhandledCondition: never = condition;
-                console.warn(`[Executor] Tipo de condición desconocido: "${(unhandledCondition as Condition).type}"`);
-                return false;
-            }
-        }
     }
 
     // ─────────────────────────────────────────────────────────────────────────

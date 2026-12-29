@@ -84,6 +84,10 @@ export interface NarrateInstruction extends Base<'NARRATE'> {
 export interface BgChangeInstruction extends Base<'BG_CHANGE'>, Timing {
     target: string;
     effect?: string;
+    /** Con `wipe`: por dónde llega. */
+    side?: Side;
+    /** Con `iris` y `burn`: personaje o sitio donde se centra. */
+    at?: string;
 }
 
 /** `bg.motion drift`: el fondo se mueve sin parar hasta `off`. */
@@ -145,10 +149,19 @@ export interface PuzzleInstruction extends Base<'PUZZLE'> {
     failText: string;
 }
 
-/** `goto cap02/scene_01 fade:black` */
-export interface GotoInstruction extends Base<'GOTO'> {
+/** Cómo se pasa a otra escena. `black` y `white` son `fade:black` y `fade:white`. */
+export type TransitionEffect = 'black' | 'white' | 'iris' | 'wipe' | 'clock' | 'burn';
+
+export interface Transition {
+    effect: TransitionEffect;
+    side?: Side;
+    at?: string;
+    time?: string;
+}
+
+/** `goto cap02/scene_01 fade:black`  |  `goto cap02/scene_01 iris at valeria 1.2s`. Sin efecto, sigue en el mismo lugar. */
+export interface GotoInstruction extends Base<'GOTO'>, Partial<Transition> {
     target: string;
-    fadeColor?: 'black' | 'white';
 }
 
 // ─── Cámara ───────────────────────────────────────────────────────────────────
@@ -224,6 +237,16 @@ export interface SetFlagInstruction extends Base<'SET_FLAG'> {
     value: string;
 }
 
+/** `act "Acto I — La mansión"` */
+export interface ActInstruction extends Base<'ACT'> {
+    title: string;
+}
+
+/** `ending`: el que toque según `endings.json`. `ending verdadero`: ese, se cumpla o no. */
+export interface EndingInstruction extends Base<'ENDING'> {
+    id?: string;
+}
+
 /** `set inventory.add llave` */
 export interface InventoryAddInstruction extends Base<'INVENTORY_ADD'> {
     item: string;
@@ -262,6 +285,30 @@ export interface IfInventoryCondition extends Base<'IF_INVENTORY'> {
 
 /** Condición que abre un bloque `if`. */
 export type Condition = IfFlagCondition | IfScoreCondition | IfInventoryCondition;
+
+// ─── Elecciones ───────────────────────────────────────────────────────────────
+
+/** Una opción, ya compilada: lo que se lee, cuándo se ofrece y a dónde lleva. */
+export interface ChoiceOption {
+    text: string;
+    condition?: Condition;
+    targetIndex: number;
+}
+
+/** `choice … endchoice`: el jugador elige por dónde sigue la historia. */
+export interface ChoiceInstruction extends Base<'CHOICE'> {
+    options: ChoiceOption[];
+    /** Tras `endchoice`: por dónde seguir si no hay ninguna opción que ofrecer. */
+    targetIndex: number;
+}
+
+/** `option "Confiar en Miki" if flag.x == true` */
+export interface OptionMarker extends Base<'OPTION'> {
+    text: string;
+    condition?: Condition;
+}
+
+export type EndchoiceMarker = Base<'ENDCHOICE'>;
 
 export type ElseMarker  = Base<'ELSE'>;
 export type EndifMarker = Base<'ENDIF'>;
@@ -320,7 +367,10 @@ export type ExecutableInstruction =
     | AudioInstruction
     | WaitInstruction
     | PuzzleInstruction
+    | ChoiceInstruction
     | GotoInstruction
+    | ActInstruction
+    | EndingInstruction
     | SetFlagInstruction
     | InventoryAddInstruction
     | InventoryRemoveInstruction
@@ -334,6 +384,8 @@ export type MatchedInstruction =
     | ElseMarker
     | EndifMarker
     | EndMarker
+    | OptionMarker
+    | EndchoiceMarker
     | UnknownInstruction;
 
 /** Instrucción final que produce `KParser.parse()` y ejecuta el motor. */

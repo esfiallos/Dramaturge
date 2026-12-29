@@ -5,6 +5,7 @@
 // La tabla `characters` de la DB ya no se usa.
 
 import { db, type DramaturgeDB } from './database/db.ts';
+import type { EndingData } from './endings.ts';
 import type { CharacterData } from './models/Character.ts';
 
 /** Lugar que se puede presentar con `card place`. */
@@ -21,6 +22,8 @@ export interface PlaceData {
 export interface GameContent {
     characters: { get(id: string): Promise<CharacterData | undefined> };
     places: { get(id: string): Promise<PlaceData | undefined> };
+    /** Finales, en el orden en que se miran. */
+    endings: { all(): Promise<EndingData[]> };
     gallery: Pick<DramaturgeDB['gallery'], 'get' | 'put'>;
 }
 
@@ -33,24 +36,24 @@ const readFile = async (file: string) => {
 /** Lista que se lee una vez. Si falla, la próxima petición lo vuelve a intentar. */
 function table<T extends { id: string }>(load: () => Promise<T[]>) {
     let items: Promise<T[]> | null = null;
-    return {
-        async get(id: string): Promise<T | undefined> {
-            items ??= load();
-            try {
-                return (await items).find((item) => item.id === id);
-            } catch (error) {
-                items = null;
-                console.error('[Contenido]', error);
-                return undefined;
-            }
-        },
+    const all = async (): Promise<T[]> => {
+        items ??= load();
+        try {
+            return await items;
+        } catch (error) {
+            items = null;
+            console.error('[Contenido]', error);
+            return [];
+        }
     };
+    return { all, get: async (id: string): Promise<T | undefined> => (await all()).find((item) => item.id === id) };
 }
 
 export function createContent(): GameContent {
     return {
         characters: table<CharacterData>(() => readFile('characters.json')),
         places:     table<PlaceData>(() => readFile('places.json')),
+        endings:    table<EndingData>(() => readFile('endings.json')),
         gallery:    db.gallery,
     };
 }

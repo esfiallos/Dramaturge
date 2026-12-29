@@ -14,12 +14,16 @@
  */
 const TIME = String.raw`\d+(?:\.\d+)?(?:ms|s)`;
 const NUM  = String.raw`\d*\.?\d+`;
+const OPERATOR = '==|!=|>=|<=|>|<';
 
 /** Final común de las acciones de escena: `[duración] [curva] [nowait]`. */
 const TIMING = String.raw`(?:\s+(?<time>${TIME})\b)?(?:\s+(?<ease>ease-in-out|ease-in|ease-out|linear)\b)?(?:\s+(?<nowait>nowait)\b)?`;
 
 /** `[efecto [lado]]` de `show` y `hide`. */
 const EFFECT = String.raw`(?:\s+(?<effect>(?!nowait\b|ease-|linear\b)[a-z]\w*)(?:\s+(?<side>left|right|up|down)\b)?)?`;
+
+/** Detalles de una transición de pantalla: `[lado] [at personaje|sitio]`. */
+const SCREEN = String.raw`(?:\s+(?<side>left|right|up|down)\b)?(?:\s+at\s+(?<at>${NUM}|[a-zA-Z_]\w*))?`;
 
 export const KDN_GRAMMAR = {
 
@@ -77,7 +81,9 @@ export const KDN_GRAMMAR = {
     // bg.set mansion fade 2s
     // bg.set void fade:500ms   (sin unidad = segundos)
     // bg.set mansion fade 2s nowait
-    BG_COMMAND: /^bg\.set\s+(?<target>\w+)(?:\s+(?<effect>(?!nowait\b)[a-z]\w*)(?:[:\s]\s*(?<time>\d+(?:\.\d+)?(?:ms|s)?)(?=\s|$))?)?(?:\s+(?<nowait>nowait)\b)?/,
+    // bg.set mansion iris at valeria 1s   |   bg.set mansion wipe right
+    BG_COMMAND: new RegExp(String.raw`^bg\.set\s+(?<target>\w+)(?:\s+(?<effect>(?!nowait\b)[a-z]\w*)${SCREEN}`
+        + String.raw`(?:[:\s]\s*(?<time>\d+(?:\.\d+)?(?:ms|s)?)(?=\s|$))?)?(?:\s+(?<nowait>nowait)\b)?`),
 
     // bg.motion drift  |  bg.motion sway  |  bg.motion off
     BG_MOTION: /^bg\.motion\s+(?<motion>drift|sway|off)$/,
@@ -114,7 +120,14 @@ export const KDN_GRAMMAR = {
     // goto cap01/scene_02
     // goto cap02/scene_01 fade:black
     // goto cap02/scene_01 fade:white
-    GOTO: /^goto\s+(?<target>[\w/]+)(?:\s+fade:(?<fadeColor>black|white))?/,
+    // goto cap02/scene_01 iris at valeria 1.2s   |   wipe left   |   clock   |   burn at center
+    GOTO: new RegExp(String.raw`^goto\s+(?<target>[\w/]+)(?:\s+(?:fade:(?<fade>black|white)|(?<effect>iris|wipe|clock|burn)\b${SCREEN})(?:\s+(?<time>${TIME})\b)?)?`),
+
+    // act "Acto I — La mansión"
+    ACT: /^act\s+"(?<title>(?:[^"\\]|\\.)+)"/,
+
+    // ending  |  ending verdadero
+    ENDING: /^ending(?:\s+(?<id>\w+))?(?=\s*(?:#|$))/,
 
     // ── Efectos de pantalla ───────────────────────────────────────────────────
     // fx shake 0.4s
@@ -156,6 +169,17 @@ export const KDN_GRAMMAR = {
 
     // if inventory.has llave_maestra
     IF_INVENTORY: /^if\s+inventory\.has\s+(?<item>\w+)/,
+
+    // ── Elecciones ────────────────────────────────────────────────────────────
+    CHOICE:    /^choice$/,
+    ENDCHOICE: /^endchoice$/,
+
+    // option "Confiar en Miki"
+    // option "Abrir la puerta" if inventory.has llave
+    OPTION: new RegExp(String.raw`^option\s+"(?<text>(?:[^"\\]|\\.)+)"(?:\s+if\s+(?:`
+        + String.raw`flag\.(?<key>\w+)\s*(?<op>${OPERATOR})\s*(?<value>\d+(?:\.\d+)?|\w+)`
+        + String.raw`|score\s*(?<scoreOp>${OPERATOR})\s*(?<score>-?\d+(?:\.\d+)?)`
+        + String.raw`|inventory\.has\s+(?<item>\w+)))?(?=\s*(?:#|$))`),
 
     ELSE:  /^else$/,
     ENDIF: /^endif$/,

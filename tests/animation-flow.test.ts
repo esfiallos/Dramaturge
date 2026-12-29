@@ -46,6 +46,7 @@ function createStage(saveManager: object | null = null) {
     const character = (id: string) => ({ id, name: id, basePath: '/s/', voicePrefix: '', poses: [{ alias: 'neutral', file: id }], role: 'Guía', facts: [{ id: 'secreto', label: 'Su secreto', text: 'Fue ella.', secret: true }] });
     const db = {
         characters: { get: async (id: string) => character(id) },
+        endings: { all: async () => [] },
         places: { get: async (id: string) => (id === 'faro' ? { id, name: 'El faro' } : undefined) },
     };
     const audio = { playBGM: vi.fn(), playSE: vi.fn(), playVoice: vi.fn(async (_name: string) => ({ ended: Promise.resolve() })), stopVoice: vi.fn(), preloadVoice: vi.fn(), setVolume: vi.fn() };

@@ -10,6 +10,7 @@
 .screen--slots .slots__pick:disabled { cursor: default; }
 .screen--slots .slots__card--empty .slots__pick { border-style: dashed; background: none; color: var(--ink-soft); }
 .screen--slots strong { font: 700 1.35rem/1.1 var(--font-display); }
+.screen--slots .slots__act { font: 700 1.15rem/1.2 var(--font-display); color: var(--teal-ink); overflow-wrap: anywhere; }
 .screen--slots .slots__scene { font-size: 1.1rem; }
 .screen--slots .slots__meta { color: var(--ink-soft); }
 .screen--slots .slots__delete {

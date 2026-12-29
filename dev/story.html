@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="icon" type="image/svg+xml" href="/assets/icons/favicon.svg">
+    <title>Historia · Dramaturge</title>
+    <!-- Estilos aquí y no en el JS: así la página nunca se ve a medio vestir. -->
+    <link rel="stylesheet" href="/src/ui/styles/tokens.css">
+    <link rel="stylesheet" href="/dev/shared/dev.css">
+    <link rel="stylesheet" href="/dev/title.css">
+    <script type="module" src="./shared/shell.js" blocking="render"></script>
+</head>
+<body data-page="story">
+    <div class="toolbar">
+        <strong id="story-count"></strong>
+        <span class="muted">Cada momento se teje cuando el jugador lo vive. Se guarda solo.</span>
+        <span class="spacer"></span>
+        <button type="button" class="btn btn--primary" data-icon="plus" id="btn-new">Nuevo momento</button>
+    </div>
+    <main class="titles">
+        <nav id="title-list" class="panel" aria-label="Momentos, en orden"></nav>
+        <section id="title-form" class="panel" aria-label="Datos del momento"></section>
+        <section class="panel titles__preview">
+            <h2>Así se ve, completo</h2>
+            <!-- `inert`: es el juego de verdad, y sus botones tocarían las partidas. -->
+            <iframe id="title-preview" title="Vista previa del tapiz" inert></iframe>
+        </section>
+    </main>
+    <script type="module" src="./story.ts"></script>
+</body>
+</html>

@@ -11,6 +11,9 @@ export interface ProjectContent {
     /** Lugares que se pueden presentar. */
     places?: { id: string; name: string }[];
     puzzles: { id: string; title: string }[];
+    /** Ilustraciones de la galería. */
+    cgs?: { id: string; title: string }[];
+    endings?: { id: string; name: string }[];
     /** Rutas sin extensión: `cap01/scene_01`. */
     scenes: string[];
     backgrounds: string[];
@@ -90,8 +93,14 @@ export function checkContent(source: string, statements: Statement[], content: P
                     instruction.audioType === 'bgm' ? content.music : content.sounds,
                     instruction.audioType === 'bgm' ? 'La música' : 'El sonido');
                 break;
+            case 'UNLOCK':
+                check('cgId', instruction.cgId, (content.cgs ?? []).map(({ id }) => id), 'En la galería, la ilustración');
+                break;
             case 'PUZZLE':
                 check('puzzleId', instruction.puzzleId, content.puzzles.map(({ id }) => id), 'El acertijo');
+                break;
+            case 'ENDING':
+                check('id', instruction.id, (content.endings ?? []).map(({ id }) => id), 'En «Finales», el final');
                 break;
             case 'GOTO':
                 check('target', instruction.target, content.scenes, 'La escena');

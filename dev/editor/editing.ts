@@ -6,7 +6,9 @@ import { commandFor, COMMANDS, newCommandText, type Command } from '../../src/co
 import type { ProjectContent } from '../../src/core/lang/content.ts';
 import { EMPTY_TITLE, escapeText, formatInstruction, INDENT, titleSpan, valuesOf, type Values } from '../../src/core/lang/format.ts';
 import { stageBefore } from '../../src/core/lang/stage.ts';
+import { parseMarkup, plainText as readable, replaceMarkup, sliceMarkup, toggleStyle, type TextStyle } from '../../src/core/markup.ts';
 import { KParser, type Statement } from '../../src/core/parser/Parser.ts';
+import { graphemes } from '../../src/modules/Typewriter.ts';
 
 /** Sustituir `from`–`to` por `insert` y dejar el cursor en `cursor`. */
 export interface Edit {
@@ -67,12 +69,19 @@ export function noteSpan(source: string, { from, to }: Statement): { from: numbe
 function depthAfter(statement: Statement | undefined): number {
     if (!statement) return 0;
     const { type } = statement.instruction;
-    return statement.depth + (type.startsWith('IF_') || type === 'ELSE' || type === 'PARALLEL' ? 1 : 0);
+    return statement.depth + (type.startsWith('IF_') || ['ELSE', 'PARALLEL', 'CHOICE', 'OPTION'].includes(type) ? 1 : 0);
 }
 
 /** Sangría que corresponde a la posición, según el bloque en que está. */
 export function indentAt(statements: Statement[], pos: number): string {
     return INDENT.repeat(depthAfter(statements.findLast(({ from }) => from <= pos)));
+}
+
+const textOf = (source: string, { fields }: Statement) => source.slice(fields.text.from, fields.text.to);
+/** Lleva estilos bien cerrados: al cortarlo hay que volver a cerrarlos. */
+function isStyledText(source: string, statement: Statement): boolean {
+    const { tags, problems } = parseMarkup(textOf(source, statement));
+    return tags.length > 0 && problems.every(({ kind }) => kind === 'unknown');
 }
 
 /** La misma clase de línea con otro texto (ya escapado). */
@@ -114,15 +123,22 @@ export function adaptEdit(source: string, statements: Statement[], from: number,
 
     if (startsInText && first === last && inside(first, to)) {
         const [head, ...rest] = insert.replace(/\r\n?/g, '\n').split(/\n+/).map((line, i) => escapeText(i ? line.trim() : line));
-        if (rest.length === 0) return { from, to, insert: head, cursor: from + head.length };
-        // Varios párrafos: cada uno, una línea del mismo tipo.
         const { text } = first.fields;
+        const styled = isStyledText(source, first);
+        if (rest.length === 0) {
+            if (!styled || from === to) return { from, to, insert: head, cursor: from + head.length };
+            const next = replaceMarkup(textOf(source, first), from - text.from, to - text.from, head);
+            return { from: text.from, to: text.to, insert: next.text, cursor: text.from + next.cursor };
+        }
+        // Varios párrafos: cada uno, una línea del mismo tipo.
         const indent = INDENT.repeat(first.depth);
-        const tail   = source.slice(to, text.to);
+        const tail   = styled ? sliceMarkup(textOf(source, first), to - text.from) : source.slice(to, text.to);
         const lines  = rest.filter((line, i) => line || i === rest.length - 1)
             .map((line, i, all) => indent + textLine(source, first, line + (i === all.length - 1 ? tail : ''), false));
-        const output = head + source.slice(text.to, first.to) + '\n' + lines.join('\n');
-        return { from, to: first.to, insert: output, cursor: from + output.length - tail.length - 1 };
+        const start  = styled ? text.from : from;
+        const before = styled ? sliceMarkup(textOf(source, first), 0, from - text.from) : '';
+        const output = before + head + source.slice(text.to, first.to) + '\n' + lines.join('\n');
+        return { from: start, to: first.to, insert: output, cursor: start + output.length - tail.length - 1 };
     }
 
     // Una nota es una sola línea.
@@ -136,14 +152,21 @@ export function adaptEdit(source: string, statements: Statement[], from: number,
         const suffix = source.slice(first.fields.text.to, first.to);
         // Una etiqueta a medio seleccionar se va entera.
         const end  = endsInText || (last && to > last.from && !isRaw(last) && !isNote(last)) ? last!.to : to;
-        const tail = endsInText && last !== first ? source.slice(Math.max(to, last.fields.text.from), last.fields.text.to) : '';
-        return { from, to: end, insert: text + tail + suffix, cursor: from + text.length };
+        const cut  = endsInText && last !== first ? Math.max(to, last.fields.text.from) - last.fields.text.from : null;
+        const tail = cut === null ? '' : isStyledText(source, last!) ? sliceMarkup(textOf(source, last!), cut) : textOf(source, last!).slice(cut);
+        const start  = isStyledText(source, first) ? first.fields.text.from : from;
+        const before = start < from ? sliceMarkup(textOf(source, first), 0, from - start) : '';
+        return { from: start, to: end, insert: before + text + tail + suffix, cursor: start + before.length + text.length };
     }
 
     const start = first && !isRaw(first) && !isNote(first) && from < first.to ? first.from : from;
     if (endsInText && to > last.from) {
         const prefix = source.slice(last.from, last.fields.text.from);
         const target = Math.max(to, last.fields.text.from);
+        if (isStyledText(source, last)) {
+            const tail = sliceMarkup(textOf(source, last), target - last.fields.text.from);
+            return { from: start, to: last.fields.text.to, insert: prefix + text + tail, cursor: start + prefix.length + text.length };
+        }
         return { from: start, to: target, insert: prefix + text, cursor: start + prefix.length + text.length };
     }
     const end = isAction(last) || isText(last) ? (to > last.from ? last.to : to) : to;
@@ -196,9 +219,22 @@ export function enter(source: string, statements: Statement[], pos: number): Edi
         const from = lineStart(source, statement.from);
         return { from, to: statement.to, insert: indent, cursor: from + indent.length };
     }
-    const at   = Math.min(Math.max(pos, text.from), text.to);
-    const tail = source.slice(at, text.to).trimStart();
     const head = source.slice(text.to, statement.to);
+    let at   = Math.min(Math.max(pos, text.from), text.to);
+    let tail = source.slice(at, text.to).trimStart();
+    if (isStyledText(source, statement)) {
+        if (!readable(tail)) {
+            // Solo quedan etiquetas por cerrar: es el final del texto.
+            at = text.to;
+            tail = '';
+        } else {
+            const written = textOf(source, statement);
+            const before = sliceMarkup(written, 0, at - text.from);
+            tail = sliceMarkup(written, at - text.from).trimStart();
+            const start = `${before}${head}\n${indent}${textLine(source, statement, '', false).slice(0, -1)}`;
+            return { from: text.from, to: statement.to, insert: `${start}${tail}"`, cursor: text.from + start.length };
+        }
+    }
     if (!tail && statement.instruction.type === 'NARRATE') {
         const insert = `${head}\n${indent}`;
         return { from: at, to: statement.to, insert, cursor: at + insert.length };
@@ -225,7 +261,13 @@ export function backspace(source: string, statements: Statement[], pos: number):
             ? { from: pos, to: pos, insert: '', cursor: pos }
             : { from, to: statement!.to, insert: '', cursor: from };
     }
-    if (!isText(statement) || pos > statement.fields.text.from) return null;
+    if (!isText(statement)) return null;
+    if (pos > statement.fields.text.from) {
+        const visible = visibleBefore(source, statement, pos);
+        if (visible === pos) return null;
+        if (visible > statement.fields.text.from) return eraseBefore(source, statement, visible);
+        pos = statement.fields.text.from; // solo había etiquetas: es el principio del texto
+    }
 
     const { text } = statement.fields;
     const from = lineStart(source, statement.from);
@@ -247,12 +289,103 @@ export function backspace(source: string, statements: Statement[], pos: number):
     return { from: pos, to: pos, insert: '', cursor: pos };
 }
 
+/** Dónde acaba el último carácter visible antes de `pos`: salta las etiquetas ocultas. */
+function visibleBefore(source: string, statement: TextStatement, pos: number): number {
+    const { from } = statement.fields.text;
+    const tags = parseMarkup(textOf(source, statement)).tags;
+    let at = pos - from;
+    for (let tag; (tag = tags.find(({ to }) => to === at)); ) at = tag.from;
+    return from + at;
+}
+
+/** Borra el carácter visible que acaba en `pos`, con su barra de escape si la tiene. */
+function eraseBefore(source: string, statement: TextStatement, pos: number): Edit {
+    const { text } = statement.fields;
+    const before = source.slice(text.from, pos);
+    const last = /\\["\\]$/.test(before) ? 2 : graphemes(before).at(-1)!.length;
+    const next = replaceMarkup(textOf(source, statement), pos - text.from - last, pos - text.from);
+    return { from: text.from, to: text.to, insert: next.text, cursor: text.from + next.cursor };
+}
+
+export interface StyleEdit { from: number; to: number; insert: string; anchor: number; head: number }
+
+/** Pone o quita un estilo en la parte elegida de cada texto. `null` los quita todos. Null si no hay texto. */
+export function applyStyle(source: string, statements: Statement[], from: number, to: number, style: TextStyle | null): StyleEdit | null {
+    const touched = statements.filter(isText).filter(({ fields: { text } }) => from < text.to && to > text.from);
+    if (!touched.length) return null;
+    const start = touched[0].fields.text.from;
+    let insert = '';
+    let copied = start;
+    let anchor = 0;
+    let head = 0;
+    for (const statement of touched) {
+        const { text } = statement.fields;
+        const next = toggleStyle(textOf(source, statement), Math.max(from - text.from, 0), Math.min(to, text.to) - text.from, style);
+        insert += source.slice(copied, text.from);
+        if (statement === touched[0]) anchor = start + insert.length + next.from;
+        head = start + insert.length + next.to;
+        insert += next.text;
+        copied = text.to;
+    }
+    return { from: start, to: copied, insert, anchor, head };
+}
+
+/** Por posición: la instrucción puede venir de otra lectura del mismo guion. */
+const indexIn = (statements: Statement[], { from }: Statement) => statements.findIndex((s) => s.from === from);
+
+/** Índice de lo primero que ya no pertenece a la opción `index`. */
+function optionEnd(statements: Statement[], index: number): number {
+    const { depth } = statements[index];
+    const end = statements.findIndex((s, i) => i > index && s.depth <= depth && ['OPTION', 'ENDCHOICE'].includes(s.instruction.type));
+    return end === -1 ? statements.length : end;
+}
+
+/** Las opciones de una elección, en orden. */
+export function optionsOf(statements: Statement[], choice: Statement): Statement[] {
+    const options: Statement[] = [];
+    for (const statement of statements.slice(indexIn(statements, choice) + 1)) {
+        if (statement.depth <= choice.depth) break;
+        if (statement.instruction.type === 'OPTION' && statement.depth === choice.depth + 1) options.push(statement);
+    }
+    return options;
+}
+
+/** Añade una opción: a una elección, al final; a otra opción, detrás de ella. */
+export function addOption(source: string, statements: Statement[], statement: Statement): Edit {
+    const last = statement.instruction.type === 'CHOICE' ? optionsOf(statements, statement).at(-1) ?? statement : statement;
+    const index = indexIn(statements, last);
+    const next = last === statement && statement.instruction.type === 'CHOICE' ? statements[index + 1] : statements[optionEnd(statements, index)];
+    const indent = INDENT.repeat(statement.depth + (statement.instruction.type === 'CHOICE' ? 1 : 0));
+    const block = `${indent}${formatInstruction('OPTION', { text: 'Nueva opción' })}\n${indent}${INDENT}`;
+    const from = next ? lineStart(source, next.from) : source.length;
+    const insert = next ? `${block}\n` : `${source.endsWith('\n') || !source ? '' : '\n'}${block}`;
+    return { from, to: from, insert, cursor: from + insert.indexOf('"\n') + 1 };
+}
+
+/** Cambia de sitio una opción con todo lo que lleva dentro. Null si no hay otra en ese lado. */
+export function moveOption(source: string, statements: Statement[], choice: Statement, position: number, step: -1 | 1): Edit | null {
+    const options = optionsOf(statements, choice);
+    const [upper, lower] = [options[Math.min(position, position + step)], options[Math.max(position, position + step)]];
+    if (!upper || !lower) return null;
+    const after = statements[optionEnd(statements, indexIn(statements, lower))];
+    if (!after) return null; // sin `endchoice` no se sabe dónde acaba
+    const [a, b, c] = [upper, lower, after].map(({ from }) => lineStart(source, from));
+    return { from: a, to: c, insert: source.slice(b, c) + source.slice(a, b), cursor: a };
+}
+
 /** Quita una instrucción y su línea. De un bloque se quita el marco y queda lo de dentro. */
 export function remove(source: string, statements: Statement[], statement: Statement): Edit {
     const index = statements.indexOf(statement);
     const { type } = statement.instruction;
     const doomed = [statement];
-    if (type.startsWith('IF_') || type === 'PARALLEL') {
+    if (type === 'OPTION') {
+        // Sin su opción, lo de dentro pasaría a la anterior.
+        doomed.push(...statements.slice(index + 1, optionEnd(statements, index)));
+    } else if (type === 'CHOICE') {
+        const rest = statements.slice(index + 1);
+        const end = rest.findIndex((s) => s.depth === statement.depth && s.instruction.type === 'ENDCHOICE');
+        if (end !== -1) doomed.push(rest[end], ...rest.slice(0, end).filter((s) => s.depth === statement.depth + 1 && s.instruction.type === 'OPTION'));
+    } else if (type.startsWith('IF_') || type === 'PARALLEL') {
         const rest = statements.slice(index + 1);
         const end  = rest.findIndex((s) => s.depth === statement.depth && ['ENDIF', 'END'].includes(s.instruction.type));
         if (end !== -1) {
@@ -320,7 +453,11 @@ export function initialValues(command: Command, before: Statement[], content: Pr
         else if (kind === 'puzzle') values[key] = pick(content.puzzles.map(({ id }) => id));
         else if (kind === 'scene')  values[key] = pick(content.scenes);
         else if (kind === 'place')  values[key] = pick((content.places ?? []).map(({ id }) => id));
-        else if (kind === 'fact') {
+        else if (kind === 'cg') {
+            // La primera que la escena aún no desbloquee.
+            const given = used.flatMap((i) => (i.type === 'UNLOCK' ? [i.cgId] : []));
+            values[key] = pick((content.cgs ?? []).map(({ id }) => id).filter((id) => !given.includes(id)));
+        } else if (kind === 'fact') {
             // El primero que la escena aún no haya descubierto.
             const facts = (content.actors.find(({ id }) => id === values.actor)?.facts ?? []).map(({ id }) => id);
             const told = used.flatMap((i) => (i.type === 'REVEAL' && i.actor === values.actor ? [i.fact] : []));

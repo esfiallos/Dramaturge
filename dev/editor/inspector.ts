@@ -1,6 +1,6 @@
 // dev/editor/inspector.ts — ficha del elemento elegido: sus datos, con lo que hay en el proyecto.
 
-import { commandFor, type Field } from '../../src/core/lang/commands.ts';
+import { COMMANDS, commandFor, type Field } from '../../src/core/lang/commands.ts';
 import { valuesOf, type Values } from '../../src/core/lang/format.ts';
 import { needsOnStage } from '../../src/core/lang/stage.ts';
 import type { Statement } from '../../src/core/parser/Parser.ts';
@@ -12,6 +12,7 @@ import { styleOf } from '../characters/rules.ts';
 import { groupBackgrounds } from '../places/rules.ts';
 import { toName } from '../shared/drop.ts';
 import { escapeHtml } from '../shared/shell.js';
+import { optionsOf } from './editing.ts';
 import { commandIcon } from './toolbar.ts';
 
 type Option = { value: string; label: string; group?: string };
@@ -25,6 +26,15 @@ interface Callbacks {
     onStage: (statement: Statement) => ReadonlySet<string>;
     onEnter: (statement: Statement, actor: string) => void;
     onCast: () => void;
+    /** Todas las instrucciones, para las fichas que enseñan lo que llevan dentro. */
+    statements: () => Statement[];
+    options: {
+        add(statement: Statement): void;
+        change(option: Statement, values: Values): void;
+        move(choice: Statement, position: number, step: -1 | 1): void;
+        remove(option: Statement): void;
+        open(option: Statement): void;
+    };
 }
 
 const CUSTOM = '*';
@@ -33,7 +43,7 @@ const PLACES: Option[] = [
 ];
 const isFraction = (value: string | undefined) => Boolean(value) && !Number.isNaN(Number(value));
 
-export function createInspector(container: HTMLElement, { onChange, onRemove, voiceControls, onStage, onEnter, onCast }: Callbacks) {
+export function createInspector(container: HTMLElement, { onChange, onRemove, voiceControls, onStage, onEnter, onCast, statements, options: optionActions }: Callbacks) {
     let project: Project;
     let current: Statement | null = null;
     let shape = '';
@@ -70,6 +80,8 @@ export function createInspector(container: HTMLElement, { onChange, onRemove, vo
             case 'puzzle':     return project.puzzles.map(({ id, title }) => ({ value: id, label: `${id}: ${title}` }));
             case 'scene':      return project.scenes.map((path) => ({ value: path, label: sceneLabel(path) }));
             case 'place':      return (project.places ?? []).map(({ id, name }) => ({ value: id, label: name }));
+            case 'cg':         return (project.cgs ?? []).map(({ id, title }) => ({ value: id, label: title }));
+            case 'ending':     return (project.endings ?? []).map(({ id, name }) => ({ value: id, label: name }));
             case 'fact':       return (project.actors.find(({ id }) => id === values.actor)?.facts ?? []).map(({ id, label }) => ({ value: id, label: label || id }));
             case 'position':   return [...PLACES, { value: CUSTOM, label: 'Otro sitio…' }];
             case 'target':     return [...actors, ...PLACES, { value: CUSTOM, label: 'Otro sitio…' }];
@@ -142,6 +154,7 @@ export function createInspector(container: HTMLElement, { onChange, onRemove, vo
     function dossierLink(command: string, { actor = '' }: Values): string {
         const link = (page: string, query: string, label: string) => `<div class="links"><a class="btn" target="dan-${page}" href="/dev/${page}.html${query}">${icon('pen')}${label}</a></div>`;
         if (command === 'place') return link('places', '', 'Editar los lugares');
+        if (command === 'cg') return link('gallery', '', 'Editar la galería');
         if (command === 'background') return link('places', '', 'Clasificar los fondos');
         return command === 'card' || command === 'reveal' ? link('characters', `?id=${encodeURIComponent(actor)}`, 'Editar su ficha') : '';
     }
@@ -157,6 +170,44 @@ export function createInspector(container: HTMLElement, { onChange, onRemove, vo
                 : `${name} no está en escena: esto no hará nada.`;
         return { actor, html: `<div class="absence ${instruction.type === 'DIALOGUE' ? '' : 'absence--problem'}"><p>${escapeHtml(text)}</p>
             <button type="button" class="btn" data-enter>${icon('plus')}Que entre antes</button></div>` };
+    }
+
+    /** La elección entera de un vistazo: el texto de cada opción, su condición y su orden. */
+    function choiceMenu(choice: Statement): string {
+        const list = optionsOf(statements(), choice);
+        const summary = COMMANDS.find(({ id }) => id === 'option')!.summary;
+        const button = (action: string, index: number, name: Parameters<typeof icon>[0], label: string, disabled = false) =>
+            `<button type="button" class="btn btn--icon" data-option-${action}="${index}" ${disabled ? 'disabled' : ''} title="${label}" aria-label="${label}: opción ${index + 1}">${icon(name)}</button>`;
+        return `<ol class="options">${list.map(({ instruction }, index) => {
+            const values = valuesOf(instruction);
+            const condition = summary({ ...values, text: '' }, {} as never);
+            return `<li><input type="text" value="${escapeHtml(values.text)}" data-option="${index}" aria-label="Texto de la opción ${index + 1}" spellcheck="true" autocomplete="off">
+                <span class="options__tools"><small>${escapeHtml(condition ? condition[0].toUpperCase() + condition.slice(1) : 'Se ofrece siempre')}</small>
+                ${button('open', index, 'pen', 'Condición y contenido')}
+                ${button('up', index, 'up', 'Subir', index === 0)}
+                ${button('down', index, 'down', 'Bajar', index === list.length - 1)}
+                ${button('remove', index, 'trash', 'Quitar con lo que lleva dentro')}</span></li>`;
+        }).join('')}</ol>
+        ${list.length ? '' : '<p class="absence absence--problem">Todavía no tiene opciones.</p>'}
+        <div class="links"><button type="button" class="btn" data-option-add>${icon('plus')}Añadir opción</button></div>`;
+    }
+
+    function wireChoice(choice: Statement): void {
+        const each = (action: string, run: (position: number) => void) => container.querySelectorAll<HTMLElement>(`[data-option-${action}]`)
+            .forEach((button) => button.addEventListener('click', () => run(Number(button.getAttribute(`data-option-${action}`)))));
+        const now = (position: number) => optionsOf(statements(), current!)[position];
+        const redraw = () => { shape = ''; if (current) show(current, true); };
+        container.querySelectorAll<HTMLInputElement>('[data-option]').forEach((input) => input.addEventListener('input', () => {
+            const text = input.value.trim();
+            input.setAttribute('aria-invalid', String(!text));
+            const option = now(Number(input.dataset.option));
+            if (text && option) optionActions.change(option, { ...valuesOf(option.instruction), text });
+        }));
+        each('open', (position) => optionActions.open(now(position)));
+        each('up', (position) => { optionActions.move(current!, position, -1); redraw(); });
+        each('down', (position) => { optionActions.move(current!, position, 1); redraw(); });
+        each('remove', (position) => { optionActions.remove(now(position)); redraw(); });
+        container.querySelector('[data-option-add]')?.addEventListener('click', () => optionActions.add(current ?? choice));
     }
 
     function visibleFields(statement: Statement, values: Values): Field[] {
@@ -177,9 +228,10 @@ export function createInspector(container: HTMLElement, { onChange, onRemove, vo
         const values = valuesOf(statement!.instruction);
         const fields = visibleFields(statement!, values);
         const custom = fields.map((field) => isFraction(values[field.key]));
-        const nextShape = [command.id, statement!.line, values.actor, values.puzzleId, values.names, ...fields.map(({ key }) => key), ...custom, ...stage].join('/');
-        const focused = container.contains(document.activeElement) ? (document.activeElement as HTMLElement).dataset.key : undefined;
-        if (nextShape === shape && focused && !force) return;
+        const inside = command.id === 'choice' ? optionsOf(statements(), statement!).length : 0;
+        const nextShape = [command.id, statement!.line, inside, values.if, values.actor, values.puzzleId, values.names, ...fields.map(({ key }) => key), ...custom, ...stage].join('/');
+        const { key: focused, option: focusedOption } = container.contains(document.activeElement) ? (document.activeElement as HTMLElement).dataset : {} as DOMStringMap;
+        if (nextShape === shape && (focused || focusedOption) && !force) return;
         shape = nextShape;
         const away = absence(statement!);
 
@@ -195,10 +247,13 @@ export function createInspector(container: HTMLElement, { onChange, onRemove, vo
                         <div>${control(field, values)}
                         ${field.help ? `<small id="campo-${field.key}-ayuda">${escapeHtml(field.help)}</small>` : ''}</div>
                     </div>`).join('')}
+                ${command.id === 'choice' ? choiceMenu(statement!) : ''}
+                ${command.id === 'option' ? `<div class="links"><button type="button" class="btn" data-option-add>${icon('plus')}Añadir otra opción</button></div>` : ''}
                 ${dossierLink(command.id, values)}
                 ${command.id === 'puzzle' ? puzzleLinks(values.puzzleId) : ''}
             </div>`;
         showVoice();
+        if (command.id === 'choice' || command.id === 'option') wireChoice(statement!);
         container.querySelector('[data-cast]')?.addEventListener('click', onCast);
         container.querySelector('[data-enter]')?.addEventListener('click', () => current && onEnter(current, away!.actor));
         container.querySelector('[data-remove]')!.addEventListener('click', () => current && onRemove(current));
@@ -236,7 +291,9 @@ export function createInspector(container: HTMLElement, { onChange, onRemove, vo
         if (value === undefined) return;
         if (element.dataset.percent !== undefined) element.nextElementSibling!.textContent = `${element.value} %`;
 
-        const values = { ...valuesOf(current.instruction), [field.key]: value };
+        // Otra condición pide otros datos: los anteriores no valen.
+        const values: Values = current.instruction.type === 'OPTION' && field.key === 'if'
+            ? { text: current.instruction.text, if: value } : { ...valuesOf(current.instruction), [field.key]: value };
         if (field.key === 'actor') {
             const poses = project.actors.find(({ id }) => id === value)?.poses ?? [];
             if ('pose' in values && !poses.includes(values.pose!)) values.pose = poses[0] ?? values.pose;
@@ -247,7 +304,7 @@ export function createInspector(container: HTMLElement, { onChange, onRemove, vo
         if (field.kind === 'voice') showVoice();
     });
     // Al salir del campo se muestra lo que quedó escrito en el guion.
-    container.addEventListener('change', () => show(current, true));
+    container.addEventListener('change', (event) => { if (!(event.target as HTMLElement).dataset.option) show(current, true); });
 
     return {
         show,

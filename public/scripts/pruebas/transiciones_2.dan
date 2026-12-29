@@ -1,0 +1,15 @@
+# Segunda parte: se llega por la cortinilla de «transiciones».
+
+pawn valeria, miki
+bg.set forest
+mood sadness
+show miki:feliz at center
+miki:feliz "Ahora, {b}película quemada{/b}. ¡Cuidado conmigo!"
+bg.set forest burn at miki
+hide miki none
+mood off
+show valeria:neutral at left
+valeria:neutral "Un {b}reloj{/b}, como en las bobinas antiguas."
+bg.set forest clock
+valeria:sorpresa "Y para terminar, un {b}iris{/b}. ¡Eso es todo, amigos!"
+goto pruebas/transiciones iris at valeria

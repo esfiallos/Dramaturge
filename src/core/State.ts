@@ -82,6 +82,10 @@ export interface GameStateSnapshot {
     audioSettings: AudioSettings;
     /** Acertijo ya contestado cuyo texto de resultado se estaba leyendo. */
     answeredPuzzle?: string | null;
+    /** Acto en curso. Ausente en partidas antiguas. */
+    act?: string | null;
+    /** Nombre del final al que se ha llegado. */
+    ending?: string | null;
     /** Pistas abiertas de cada acertijo. */
     hintsOpened?: Record<string, number>;
     /** Personajes ya presentados, en orden: tienen ficha. */
@@ -170,6 +174,11 @@ export class GameState {
     met: string[];
     revealed: string[];
 
+    /** Lo pone `act`; se lee en las ranuras y en la pausa. */
+    act: string | null;
+    /** Nombre del final al que ha llevado `ending`. */
+    ending: string | null;
+
     // ── Preferencias persistentes ──────────────────────────────────────────
 
     audioSettings: AudioSettings;
@@ -197,6 +206,8 @@ export class GameState {
         this.hintsOpened   = snapshot.hintsOpened   ?? {};
         this.met           = [...snapshot.met ?? []];
         this.revealed      = [...snapshot.revealed ?? []];
+        this.act           = snapshot.act           ?? null;
+        this.ending        = snapshot.ending        ?? null;
         this.savedAt       = snapshot.savedAt       ?? null;
         this.playTime      = snapshot.playTime      ?? 0;
 
@@ -296,6 +307,8 @@ export class GameState {
             hintsOpened:   { ...this.hintsOpened },
             met:           [...this.met],
             revealed:      [...this.revealed],
+            act:           this.act,
+            ending:        this.ending,
             audioSettings: { ...this.audioSettings },
             visualState: {
                 bg:      this.visualState.bg,
@@ -330,6 +343,8 @@ export class GameState {
         this.hintsOpened   = {};
         this.met           = [];
         this.revealed      = [];
+        this.act           = null;
+        this.ending        = null;
         this.visualState   = { bg: null, sprites: {}, mode: null, bgm: null };
         this.savedAt       = null;
         this.playTime      = 0;

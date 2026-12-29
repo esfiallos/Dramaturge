@@ -2,6 +2,7 @@
 
 import { checkContent } from '../src/core/lang/content.ts';
 import { formatScript } from '../src/core/lang/format.ts';
+import { plainText } from '../src/core/markup.ts';
 import { KParser, type Diagnostic } from '../src/core/parser/Parser.ts';
 import { sceneLabel } from '../src/ui/sceneLabel.ts';
 import { createCast, createCastStrip } from './editor/cast.ts';
@@ -55,6 +56,11 @@ const inspector = createInspector(byId('inspector'), {
     onStage: editor.onStage,
     onEnter: editor.addEntrance,
     onCast: openCast,
+    statements: editor.statements,
+    options: {
+        add: editor.addOption, change: editor.setOption, move: editor.moveOption, remove: editor.removeOption,
+        open: (option) => editor.goTo(option.line + 1),
+    },
     voiceControls(statement) {
         const line = project && dubbing.lineAt(statement.from);
         return line ? h('div', {},
@@ -62,7 +68,11 @@ const inspector = createInspector(byId('inspector'), {
             dubbing.controls(line)) : null;
     },
 });
-mountInsertBar(byId('insert-bar'), editor.insert, openCast, () => { if (project) dubbing.addVoice(); });
+mountInsertBar(byId('insert-bar'), {
+    onInsert: editor.insert, onCast: openCast,
+    onVoice: () => { if (project) dubbing.addVoice(); },
+    onStyle: (style) => { if (!editor.style(style)) toast('Selecciona antes un trozo de diálogo o de narración', true); },
+});
 
 function selectionChanged() {
     byId('status-pos').textContent = `Línea ${editor.cursorLine() + 1}`;
@@ -85,7 +95,7 @@ function review() {
     editor.setProblems(diagnostics);
 
     const words = statements.reduce((total, { instruction }) =>
-        total + ('text' in instruction && instruction.type !== 'COMMENT' ? instruction.text.split(/\s+/).filter(Boolean).length : 0), 0);
+        total + ('text' in instruction && instruction.type !== 'COMMENT' ? plainText(instruction.text).split(/\s+/).filter(Boolean).length : 0), 0);
     byId('status-count').textContent = `${words} palabras`;
 
     const count = diagnostics.length;
@@ -250,5 +260,16 @@ showStatus();
 await refreshProject().catch((error) => toast(`No se pudo leer el proyecto: ${error.message}`, true));
 await files.refresh();
 showStatus();
+await followLink();
+
+/** Desde «Ramas» se llega con `?escena=cap01/scene_01&linea=12`. */
+async function followLink() {
+    const query = new URLSearchParams(location.search);
+    const scene = query.get('escena');
+    if (!scene) return;
+    history.replaceState(null, '', location.pathname); // recargar no debe volver a saltar
+    if (files.path() !== scene) await files.open(scene);
+    if (files.path() === scene) editor.goTo(Number(query.get('linea')) || 1);
+}
 // Al volver de Personajes, o tras añadir recursos, las listas se ponen al día.
 addEventListener('focus', () => refreshProject().catch(() => {}));

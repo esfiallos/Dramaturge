@@ -5,6 +5,7 @@
 
 import './game.css';
 import './overlays.css';
+import { ChoicePanel } from './ChoicePanel.ts';
 import { iconButton } from '../../components/sheet.ts';
 import { h } from '../../dom.ts';
 import type { Screen } from '../../ScreenManager.ts';
@@ -19,18 +20,20 @@ export interface GameActions {
 }
 
 /** El escenario sin barra. Lo reutiliza la vista previa de /dev. */
-export function createStageView(onAdvance: () => void): HTMLElement {
+export function createStageView(onAdvance: () => void, choices: ChoicePanel): HTMLElement {
     return h('div', { id: 'viewport' },
         h('div', { id: 'click-zone', on: { click: onAdvance } },
             h('div', { id: 'text-box', class: 'frame' },
                 h('div', { id: 'char-name', class: 'plaque' }),
                 h('p', { id: 'char-text' }))),
+        choices.root,
         h('div', { id: 'scene-transition' }));
 }
 
 export class GameScreen implements Screen {
     readonly name = 'game';
     readonly root: HTMLElement;
+    readonly choices = new ChoicePanel();
     readonly #auto: HTMLButtonElement;
     readonly #skip: HTMLButtonElement;
     readonly #scene = h('p', { class: 'hud__scene' });
@@ -49,7 +52,7 @@ export class GameScreen implements Screen {
         // Con el ratón no se quedan el foco: Espacio debe seguir avanzando el texto.
         bar.addEventListener('mousedown', (event) => event.preventDefault());
 
-        this.root = h('section', {}, createStageView(actions.onAdvance), h('header', { class: 'hud' }, this.#scene, bar));
+        this.root = h('section', {}, createStageView(actions.onAdvance, this.choices), h('header', { class: 'hud' }, this.#scene, bar));
     }
 
     setScene(label: string): void {

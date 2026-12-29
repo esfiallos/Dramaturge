@@ -13,13 +13,15 @@ import {
 import { commandFor, type Command, type Names } from '../../src/core/lang/commands.ts';
 import { INDENT, isRule, titleSpan, valuesOf } from '../../src/core/lang/format.ts';
 import { stageBefore } from '../../src/core/lang/stage.ts';
+import { isStyled, parseMarkup, sliceMarkup, type TextStyle } from '../../src/core/markup.ts';
 import type { Diagnostic, Statement } from '../../src/core/parser/Parser.ts';
+import { richAttributes } from '../../src/modules/richText.ts';
 import { icon } from '../../src/ui/icons.ts';
 import { sceneLabel } from '../../src/ui/sceneLabel.ts';
 import type { Project } from '../project.ts';
 import { takeFor } from '../voices/lines.ts';
 import * as editing from './editing.ts';
-import { groupIcon, OFFERED } from './toolbar.ts';
+import { commandIcon, OFFERED } from './toolbar.ts';
 
 export type Mode = 'writing' | 'code';
 
@@ -46,7 +48,7 @@ type Labels = Names & { voice: (actor: string, vo?: string) => { name: string; r
 const setNames    = StateEffect.define<Labels>();
 const setProblems = StateEffect.define<Diagnostic[]>();
 
-const rawNames: Labels = { voice: (_actor, vo = '') => ({ name: vo, recorded: false }), carried: () => [], tone: () => 0, actor: (id) => id, puzzle: (id) => id, scene: (id) => id, place: (id) => id, fact: (_actor, id) => id };
+const rawNames: Labels = { voice: (_actor, vo = '') => ({ name: vo, recorded: false }), carried: () => [], tone: () => 0, actor: (id) => id, puzzle: (id) => id, scene: (id) => id, place: (id) => id, fact: (_actor, id) => id, cg: (id) => id, ending: (id) => id };
 
 const statementsField = StateField.define<Statement[]>({
     create: (state) => editing.outline(state.doc.toString()),
@@ -76,13 +78,14 @@ const problemsField = StateField.define<DecorationSet>({
 // ─── Modo Escritura ───────────────────────────────────────────────────────────
 
 class ChipWidget extends WidgetType {
-    constructor(readonly label: string, readonly group: Command['group']) { super(); }
-    override eq(other: ChipWidget) { return other.label === this.label && other.group === this.group; }
+    constructor(readonly label: string, readonly command: Command) { super(); }
+    override eq(other: ChipWidget) { return other.label === this.label && other.command === this.command; }
     toDOM() {
         const chip = document.createElement('span');
         chip.className = 'tag';
-        chip.dataset.group = this.group;
-        chip.innerHTML = icon(groupIcon(this.group));
+        chip.dataset.group = this.command.group;
+        chip.dataset.command = this.command.id;
+        chip.innerHTML = icon(commandIcon(this.command));
         chip.append(this.label);
         return chip;
     }
@@ -184,6 +187,12 @@ function draw(state: EditorState): Drawing {
             if (fields.text.from === fields.text.to) {
                 marks.push(Decoration.widget({ widget: new PlaceholderWidget(speech ? 'Escribe lo que dice…' : 'Escribe la narración…'), side: 1 }).range(fields.text.to));
             }
+            // Los estilos se ven puestos y sus etiquetas no se ven.
+            const markup = parseMarkup(source.slice(fields.text.from, fields.text.to));
+            for (const tag of markup.tags) hide(fields.text.from + tag.from, fields.text.from + tag.to);
+            for (const run of markup.runs) {
+                if (isStyled(run.style)) marks.push(Decoration.mark({ attributes: richAttributes(run.style) }).range(fields.text.from + run.from, fields.text.from + run.to));
+            }
             // `\"` se ve como `"`, y se recorre y se borra entero.
             for (const match of source.slice(fields.text.from, fields.text.to).matchAll(/\\["\\]/g)) {
                 const at = fields.text.from + match.index;
@@ -193,7 +202,7 @@ function draw(state: EditorState): Drawing {
         } else if (editing.isAction(statement)) {
             const command = commandFor(instruction)!;
             line(statement.line, depth, `cm-action${state}`);
-            const chip = Decoration.replace({ widget: new ChipWidget(command.summary(valuesOf(instruction), names), command.group) });
+            const chip = Decoration.replace({ widget: new ChipWidget(command.summary(valuesOf(instruction), names), command) });
             // Con textos de varias líneas, el resto de la etiqueta también se oculta.
             const end = statement.endLine > statement.line ? doc.line(statement.line + 1).to : to;
             marks.push(chip.range(start, end));
@@ -336,7 +345,9 @@ const writing: Extension = [
         const [source, statements] = context(state);
         const { from, to } = state.selection.main;
         const statement = editing.statementAt(source, statements, from);
-        return editing.isText(statement) && to <= statement.fields.text.to ? text.replace(/\\(["\\])/g, '$1') : text;
+        if (!editing.isText(statement) || to > statement.fields.text.to) return text;
+        const { text: span } = statement.fields;
+        return sliceMarkup(source.slice(span.from, span.to), from - span.from, to - span.from).replace(/\\(["\\])/g, '$1');
     }),
 ];
 
@@ -409,7 +420,7 @@ export type ScriptEditor = ReturnType<typeof createScriptEditor>;
 
 export function createScriptEditor({ parent, text, mode, onChange, onSelect, carried, onVoice, onAddVoice }: Options) {
     const modeSlot = new Compartment();
-    let content: Pick<Project, 'actors' | 'puzzles' | 'scenes' | 'backgrounds' | 'music' | 'sounds'> =
+    let content: Pick<Project, 'actors' | 'puzzles' | 'scenes' | 'backgrounds' | 'music' | 'sounds'> & Partial<Pick<Project, 'cgs' | 'places'>> =
         { actors: [], puzzles: [], scenes: [], backgrounds: [], music: [], sounds: [] };
     let current = mode;
 
@@ -444,6 +455,10 @@ export function createScriptEditor({ parent, text, mode, onChange, onSelect, car
             },
         }),
         statementsField, namesField, problemsField,
+        Prec.high(keymap.of([
+            { key: 'Mod-b', run: () => style({ bold: true }) || true },
+            { key: 'Mod-i', run: () => style({ italic: true }) || true },
+        ])),
         history(), drawSelection(),
         autocompletion({ override: [slashMenu(insert, addVoice)], icons: false, maxRenderedOptions: 60 }),
         keymap.of([...defaultKeymap, ...historyKeymap]),
@@ -459,6 +474,21 @@ export function createScriptEditor({ parent, text, mode, onChange, onSelect, car
             }
         }),
     ];
+    /** Estilo para lo seleccionado o, sin selección, para la palabra del cursor. False si no hay texto. */
+    const style = (next: TextStyle | null): boolean => {
+        const { main } = view.state.selection;
+        const range = main.empty ? view.state.wordAt(main.head) ?? main : main;
+        const edit = range.empty ? null : editing.applyStyle(...context(view.state), range.from, range.to, next);
+        if (!edit) return false;
+        view.dispatch({
+            changes: { from: edit.from, to: edit.to, insert: edit.insert },
+            selection: { anchor: edit.anchor, head: edit.head },
+            annotations: prepared.of(true), userEvent: 'input.style', scrollIntoView: true,
+        });
+        view.focus();
+        return true;
+    };
+
     const createState = (doc: string) =>
         EditorState.create({ doc, extensions: [modeSlot.of(current === 'writing' ? writing : code), base] });
 
@@ -468,7 +498,7 @@ export function createScriptEditor({ parent, text, mode, onChange, onSelect, car
 
     const statements = () => view.state.field(statementsField);
     return {
-        view, insert, statements,
+        view, insert, statements, style,
         text: () => view.state.doc.toString(),
         /** La instrucción donde está el cursor. */
         selected: () => editing.statementAt(...context(view.state), view.state.selection.main.head) ?? null,
@@ -534,6 +564,23 @@ export function createScriptEditor({ parent, text, mode, onChange, onSelect, car
             const index = statements().findIndex(({ from }) => from === statement.from);
             return stageBefore(statements(), carried())[Math.max(index, 0)];
         },
+        addOption(statement: Statement) {
+            applyEdit(view, editing.addOption(...context(view.state), statement));
+        },
+        /** Sube o baja una opción sin salir de su elección. */
+        moveOption(choice: Statement, position: number, step: -1 | 1) {
+            const edit = editing.moveOption(...context(view.state), choice, position, step);
+            if (edit) view.dispatch({ changes: { from: edit.from, to: edit.to, insert: edit.insert }, annotations: prepared.of(true), userEvent: 'input.field' });
+        },
+        /** Cambia una opción desde la ficha de su elección, que sigue elegida. */
+        setOption(option: Statement, values: Parameters<typeof editing.setValues>[2]) {
+            const edit = editing.setValues(view.state.doc.toString(), option, values);
+            view.dispatch({ changes: { from: edit.from, to: edit.to, insert: edit.insert }, annotations: prepared.of(true), userEvent: 'input.field' });
+        },
+        removeOption(option: Statement) {
+            const edit = editing.remove(...context(view.state), option);
+            view.dispatch({ changes: { from: edit.from, to: edit.to, insert: edit.insert }, annotations: prepared.of(true), userEvent: 'delete' });
+        },
         /** Pone en escena a `actor` antes de la instrucción, y deja elegida su entrada. */
         addEntrance(statement: Statement, actor: string) {
             applyEdit(view, editing.addEntrance(...context(view.state), statement, actor, content));
@@ -556,6 +603,8 @@ export function createScriptEditor({ parent, text, mode, onChange, onSelect, car
                 scene:  sceneLabel,
                 place:  (id) => label(next.places ?? [], id, 'name'),
                 fact:   (actor, id) => next.actors.find((item) => item.id === actor)?.facts?.find((fact) => fact.id === id)?.label || id,
+                cg:     (id) => label(next.cgs ?? [], id, 'title'),
+                ending: (id) => label(next.endings ?? [], id, 'name'),
                 voice: (actor, vo) => {
                     const file = takeFor(actor, vo, next);
                     return { name: vo ? file?.replace(/\.\w+$/, '') ?? `${next.voicePrefixes[actor] ?? ''}${vo}` : '', recorded: Boolean(file) };

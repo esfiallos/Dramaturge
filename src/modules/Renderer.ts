@@ -12,13 +12,14 @@
 // esperar al final espera `finished`; quien no (`nowait`), sigue.
 
 import { Application, Assets, type Texture } from 'pixi.js';
-import type { FrameStyle, Mood, SplatKind } from '../core/parser/Instruction.ts';
+import type { FrameStyle, Mood, SplatKind, Transition, TransitionEffect } from '../core/parser/Instruction.ts';
 import { parseDuration } from '../core/duration.ts';
 import { positionToX } from '../core/stagePosition.ts';
 import { createFormatResolver } from './imageFormats.ts';
 import type { Motion } from './stage/ambient.ts';
 import type { CameraState } from './stage/camera.ts';
 import { Card, cardMs, noticeOpacity, type CardContent } from './stage/cards.ts';
+import { CENTER, Curtain, isPicture, type Point } from './stage/curtain.ts';
 import { Director } from './stage/Director.ts';
 import { SceneFrame } from './stage/frames.ts';
 import { MoodLayer } from './stage/moods.ts';
@@ -48,6 +49,10 @@ const STILL: Playing = Object.freeze({ finished: Promise.resolve() });
  */
 const loadTexture = createFormatResolver((url: string) => Assets.load<Texture>(url));
 
+const isFade = (effect: TransitionEffect) => effect === 'black' || effect === 'white';
+const isScreenEffect = (effect: string): effect is Exclude<TransitionEffect, 'black' | 'white'> =>
+    effect === 'iris' || isPicture(effect as TransitionEffect);
+
 /** Capa del DOM cuya opacidad anima el director. */
 class Veil {
     opacity = 0;
@@ -67,7 +72,7 @@ export class Renderer {
     readonly #nameEl     = document.getElementById('char-name')!;
     readonly #typewriter = new Typewriter(document.getElementById('char-text')!);
     readonly #textBox    = new Veil(document.getElementById('text-box')!);
-    readonly #cover      = new Veil(document.getElementById('scene-transition')!);
+    readonly #cover      = new Curtain(document.getElementById('scene-transition')!);
     readonly #flash      = new Veil(document.createElement('div'));
     readonly #vignette   = new Veil(document.createElement('div'));
     readonly #notices    = document.createElement('div');
@@ -142,18 +147,19 @@ export class Renderer {
         this.#overlays.clear();
         this.#notices.replaceChildren();
         this.#frame = null;
-        if (!keepCover) this.#cover.set(0);
+        if (!keepCover) this.#cover.drop();
     }
 
     // ── Fondo y personajes ─────────────────────────────────────────────────
 
     /** @param target nombre sin extensión en `assets/bg/` */
-    async changeBackground(target: string, effect = 'fade', time?: string | number): Promise<Playing> {
+    async changeBackground(target: string, effect = 'fade', time?: string | number, { side, at }: Omit<Transition, 'effect' | 'time'> = {}): Promise<Playing> {
+        if (isScreenEffect(effect)) return this.#passTo(target, { effect, side, at }, time);
         const turns = effect === 'page';
         const ms = turns || effect === 'fade' || effect === 'dissolve'
             ? parseDuration(time, (turns ? TIMING.page : TIMING.background) * this.#stage.drag) : 0;
         // Antes de cargar: así la página se lleva también a quien salga a la vez.
-        const page = turns && ms > 0 && this.#cover.opacity === 0 ? this.#stage.holdPage() : null;
+        const page = turns && ms > 0 && this.#cover.closed === 0 ? this.#stage.holdPage() : null;
         const texture = await this.#load(`${import.meta.env.BASE_URL}assets/bg/${target}`, 'Fondo');
         if (!texture) {
             page?.drop();
@@ -165,11 +171,29 @@ export class Renderer {
         }
 
         // Con la pantalla cubierta, el fondo se coloca y es el telón quien lo descubre.
-        if (this.#cover.opacity > 0) {
+        if (this.#cover.closed > 0) {
             await this.#stage.setBackground(texture, 0);
-            return { finished: this.#reveal(ms) };
+            return { finished: this.#reveal(time === 0 ? 0 : this.#isFade ? ms : undefined) };
         }
         return { finished: this.#stage.setBackground(texture, ms) };
+    }
+
+    /** Cambia el fondo tras un telón de cine. Quien esté en escena sigue en ella. */
+    async #passTo(target: string, look: Transition, time?: string | number): Promise<Playing> {
+        const texture = await this.#load(`${import.meta.env.BASE_URL}assets/bg/${target}`, 'Fondo');
+        if (!texture) return STILL;
+        if (time === 0 || this.#cover.closed > 0) {
+            await this.#stage.setBackground(texture, 0);
+            return { finished: this.#reveal(time === 0 ? 0 : undefined) };
+        }
+        const epoch = this.#epoch;
+        const pass = async () => {
+            await this.coverScreen({ ...look, time: time === undefined ? undefined : String(time) });
+            if (epoch !== this.#epoch) return;
+            await this.#stage.setBackground(texture, 0);
+            await this.#reveal();
+        };
+        return { finished: pass() };
     }
 
     /** Movimiento continuo del fondo; null lo detiene. No hay final que esperar. */
@@ -327,13 +351,47 @@ export class Renderer {
     // ── Telón entre escenas ────────────────────────────────────────────────
 
     /** Cubre la pantalla. Se descubre sola con lo primero que muestre la escena nueva. */
-    async coverScreen(color: 'black' | 'white', ms: number = TIMING.sceneFade): Promise<void> {
-        this.#cover.element.style.background = color === 'white' ? '#fff' : '#000';
-        await this.#fade(this.#cover, 1, ms, 'ease-in-out');
+    async coverScreen({ effect, side, at, time }: Transition): Promise<void> {
+        const cover = this.#cover;
+        this.#coverMs = parseDuration(time, isFade(effect) ? TIMING.sceneFade : TIMING[effect] * this.#stage.drag);
+        if (cover.closed > 0) return; // sigue el que ya estaba echado
+        if (!isFade(effect)) {
+            const epoch = this.#epoch;
+            await this.hideTextBox(); // no se cuela en la imagen ni en el círculo
+            if (epoch !== this.#epoch) return;
+        }
+        if (isPicture(effect)) {
+            const layers = [this.#mood.element, this.#vignette.element, ...this.#overlays].map((element) => element.cloneNode(true) as HTMLElement);
+            cover.dress({ effect, side, at: this.#pointAt(at), picture: [this.#stage.snapshot(), ...layers] });
+            cover.closed = 1;
+            cover.apply();
+            return;
+        }
+        cover.dress({ effect, at: this.#pointAt(at) });
+        await this.#director.to(cover, 'alpha', { closed: 1 }, this.#coverMs, isFade(effect) ? 'ease-in-out' : 'linear', cover.apply);
     }
 
-    async #reveal(ms: number = TIMING.sceneFade): Promise<void> {
-        if (this.#cover.opacity > 0) await this.#fade(this.#cover, 0, ms, 'ease-in-out');
+    /** Lo que dura descubrir la pantalla, según el telón que la tapa. */
+    #coverMs: number = TIMING.sceneFade;
+
+    get #isFade(): boolean {
+        return isFade(this.#cover.effect);
+    }
+
+    async #reveal(ms: number = this.#coverMs): Promise<void> {
+        const cover = this.#cover;
+        if (cover.closed === 0) return;
+        if (cover.effect === 'iris' && cover.closing) cover.dress({ effect: 'iris' }); // se abre desde el centro
+        cover.closing = false;
+        const ease = this.#isFade ? 'ease-in-out' : cover.effect === 'burn' ? 'ease-in' : 'linear';
+        await this.#director.to(cover, 'alpha', { closed: 0 }, ms, ease, cover.apply);
+        if (cover.closed === 0) cover.drop(); // suelta la imagen
+    }
+
+    /** Un personaje (su cara) o un sitio de la pantalla. */
+    #pointAt(at: string | undefined): Point {
+        if (at === undefined) return CENTER;
+        return this.#stage.faceOnScreen(at) ?? { x: positionToX(at), y: 0.5 };
     }
 
     // ── Texto ──────────────────────────────────────────────────────────────

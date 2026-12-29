@@ -51,7 +51,7 @@ Historial de versiones completadas. **Lo pendiente vive en [`BACKLOG.md`](BACKLO
 ## ✅ Completado — v0.0.7 (refactor de arquitectura)
 
 - [x] `InstructionExecutor` extraído de Engine — responsabilidad única (`dispatch()` con switch; el handler map tipado queda para DRM-012)
-- [ ] `ConditionEvaluator` puro — **no se llegó a extraer**; la evaluación vive en `InstructionExecutor.#evaluateCondition()` (pendiente: DRM-034)
+- [x] Evaluador de condiciones puro: `src/core/conditions.ts`
 - [x] `EngineHooks` — contrato explícito entre Engine e InstructionExecutor
 - [x] `engine.state` privado — escritura solo a través de métodos de Engine
 - [x] `engine.updateAudioVolume()` — punto único de escritura de volúmenes
@@ -105,7 +105,22 @@ gestiona en [`BACKLOG.md`](BACKLOG.md).
 - [x] Renderer en TypeScript y dividido: Director, Stage, Typewriter (DRM-016)
 - [x] Cargar vuelve a la frase o al acertijo en que se guardó
 - [x] Velocidad del texto en Ajustes; modo automático según la longitud
+- [x] Transiciones de cine en `bg.set` y `goto`: `iris`, `wipe`, `clock`, `burn` (parte de DRM-055)
 - [ ] Ajustar tiempos por defecto tras probarlos en un navegador a 60 fps
+
+## Pantalla de título
+
+- [x] Portadas que cambian con la historia: título, fondo, personaje y música
+- [x] Página «Título» del taller, con vista previa
+
+## Historia
+
+- [x] Tapiz de momentos en el título y en la pausa, que se teje al vivirlos
+- [x] Página «Historia» del taller, con vista previa
+- [x] Página «Ramas»: mapa de escenas, qué cambia cada elección y avisos
+- [x] Actos y finales, con la página «Finales» (DRM-039, DRM-090)
+- [ ] Galería de finales alcanzados (DRM-092)
+- [ ] Volver a jugar una escena desde el tapiz
 
 ## Editor de escritura
 
@@ -115,6 +130,9 @@ gestiona en [`BACKLOG.md`](BACKLOG.md).
 - [x] Guardar, abrir y crear escenas en `public/scripts/`
 - [x] Avisos de contenido inexistente (parte de DRM-031; falta actor sin `pawn`)
 - [x] «Probar desde aquí»
+- [x] Estilos de texto en el juego y desde la selección: menú «Estilo», Ctrl+B, Ctrl+I (DRM-036 y DRM-117)
+- [x] Elecciones: `choice`, con ficha para escribir, ordenar y condicionar las opciones (DRM-040)
+- [x] Página «Galería»: qué ilustraciones se desbloquean, con qué pista y en qué escena
 - [ ] Buscar dentro del guion: necesita `@codemirror/search`
 
 ## Acertijos
@@ -122,7 +140,7 @@ gestiona en [`BACKLOG.md`](BACKLOG.md).
 - [x] Un archivo por acertijo en `public/puzzles/`, con validador en español (DRM-020 y DRM-021, solo acertijos)
 - [x] Ocho piezas, siete cifrados y diez formas de responder (DRM-071, 075, 076, 077)
 - [x] Hasta tres pistas que restan puntos, guardadas en la partida (parte de DRM-073 y DRM-074)
-- [x] Editor con plantillas, vista previa real y «Probar en grande» (DRM-106, sin finales)
+- [x] Editor con plantillas, vista previa real y «Probar en grande» (DRM-106)
 - [x] Editar y crear desde el guion; «Jugar escena» abre el juego completo
 - [x] Capítulo de prueba `pruebas/acertijos.dan` con cinco acertijos
 - [ ] Monedas de pista (DRM-074)
