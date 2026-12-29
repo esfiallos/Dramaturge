@@ -25,6 +25,16 @@ export const OFFERED = COMMANDS.filter(({ hidden }) => !hidden);
 
 interface MenuItem { label: string | Node; help?: string; run: () => void }
 
+/** Bajo su botón, o encima si no cabe. Fijo: ningún panel con desplazamiento lo recorta. */
+function place(button: HTMLElement, list: HTMLElement): void {
+    const { left, top, bottom } = button.getBoundingClientRect();
+    const below = innerHeight - bottom - 12;
+    const up = list.scrollHeight > below && top > below;
+    list.style.maxHeight = `${Math.min(innerHeight * .7, up ? top - 12 : below)}px`;
+    list.style.left = `${Math.max(8, Math.min(left, innerWidth - list.offsetWidth - 8))}px`;
+    list.style.top = up ? `${top - list.offsetHeight - 4}px` : `${bottom + 4}px`;
+}
+
 /** Botón con un menú: flechas para moverse, Escape para cerrar. */
 export function menuButton(content: string, items: MenuItem[], className = ''): HTMLElement {
     const wrapper = document.createElement('div');
@@ -34,11 +44,13 @@ export function menuButton(content: string, items: MenuItem[], className = ''): 
     const button = wrapper.querySelector('button')!;
     const list = wrapper.querySelector<HTMLElement>('.menu__list')!;
 
+    // Al desplazar lo de detrás se separaría de su botón.
+    const onScroll = (event: Event) => { if (!list.contains(event.target as Node)) toggle(false); };
     const toggle = (open: boolean) => {
         list.hidden = !open;
+        if (open) place(button, list);
+        window[open ? 'addEventListener' : 'removeEventListener']('scroll', onScroll, { capture: true });
         button.setAttribute('aria-expanded', String(open));
-        // Pegado a la derecha si no cabe.
-        if (open) list.classList.toggle('menu__list--end', wrapper.getBoundingClientRect().left + list.offsetWidth > innerWidth - 8);
     };
     for (const { label, help, run } of items) {
         const item = document.createElement('button');
@@ -46,7 +58,7 @@ export function menuButton(content: string, items: MenuItem[], className = ''): 
         item.setAttribute('role', 'menuitem');
         item.append(label);
         if (help) item.append(Object.assign(document.createElement('small'), { textContent: help }));
-        item.addEventListener('click', () => { toggle(false); run(); });
+        item.addEventListener('click', () => { toggle(false); button.focus(); run(); });
         list.append(item);
     }
     button.addEventListener('click', () => {

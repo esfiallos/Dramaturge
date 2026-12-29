@@ -7,6 +7,7 @@ import { idFrom } from './characters/rules.ts';
 import { ask } from './editor/dialog.ts';
 import { loadProject, openStory, ProjectError, saveStory, type Project } from './project.ts';
 import { editItem, moveItem } from './shared/list.ts';
+import { sceneField } from './scenes/picker.ts';
 import { toast } from './shared/shell.js';
 import { momentProblems } from './story/rules.ts';
 import { editCondition, whenLabel } from './title/rules.ts';
@@ -134,7 +135,7 @@ function fields(item: StoryMoment): HTMLElement[] {
         h('label', { class: 'field' }, 'Título', title),
         h('label', { class: 'field' }, 'Lo que se lee al abrirlo', text),
         h('h3', {}, 'Cuándo se teje'),
-        choice('scene', 'Al llegar a la escena', 'Cualquiera', same(project.scenes), when?.scene ?? '',
+        sceneField('scene', 'Al llegar a la escena', project.sceneList, when?.scene ?? '', { none: 'Cualquiera' },
             (scene) => save({ when: editCondition(when, { scene: scene || undefined }) })),
         choice('flag', 'Cuando una marca del guion vale', 'Ninguna', flags, when?.flag ? `${when.flag.key}=${when.flag.value}` : '',
             (picked) => {

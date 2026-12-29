@@ -6,10 +6,10 @@ import { needsOnStage } from '../../src/core/lang/stage.ts';
 import type { Statement } from '../../src/core/parser/Parser.ts';
 import { SLOT_X } from '../../src/core/stagePosition.ts';
 import { icon } from '../../src/ui/icons.ts';
-import { sceneLabel } from '../../src/ui/sceneLabel.ts';
 import type { Project } from '../project.ts';
 import { styleOf } from '../characters/rules.ts';
 import { groupBackgrounds } from '../places/rules.ts';
+import { pickedLabel, pickScene } from '../scenes/picker.ts';
 import { toName } from '../shared/drop.ts';
 import { escapeHtml } from '../shared/shell.js';
 import { optionsOf } from './editing.ts';
@@ -78,7 +78,6 @@ export function createInspector(container: HTMLElement, { onChange, onRemove, vo
             case 'music':      return plain(project.music);
             case 'sound':      return plain(project.sounds);
             case 'puzzle':     return project.puzzles.map(({ id, title }) => ({ value: id, label: `${id}: ${title}` }));
-            case 'scene':      return project.scenes.map((path) => ({ value: path, label: sceneLabel(path) }));
             case 'place':      return (project.places ?? []).map(({ id, name }) => ({ value: id, label: name }));
             case 'cg':         return (project.cgs ?? []).map(({ id, title }) => ({ value: id, label: title }));
             case 'ending':     return (project.endings ?? []).map(({ id, name }) => ({ value: id, label: name }));
@@ -112,6 +111,8 @@ export function createInspector(container: HTMLElement, { onChange, onRemove, vo
                 return `<input type="number" value="${escapeHtml(value)}" min="${field.min ?? ''}" max="${field.max ?? ''}" step="${field.step ?? 'any'}" ${placeholder} ${attributes}>`;
             case 'text':
                 return `<textarea rows="2" ${attributes}>${escapeHtml(value)}</textarea>`;
+            case 'scene':
+                return `<button type="button" class="picker" value="${escapeHtml(value)}" aria-haspopup="dialog" data-scene-pick ${attributes}>${escapeHtml(pickedLabel(project.sceneList, value, 'Elige una escena'))}</button>`;
             case 'cast':
                 return `<button type="button" class="btn" id="${id}" data-cast>${icon('people')}Elegir personajes</button>
                     <small>${escapeHtml(value.split(',').map((name) => project.actors.find((actor) => actor.id === name.trim())?.name ?? name.trim()).join(', '))}</small>`;
@@ -255,6 +256,13 @@ export function createInspector(container: HTMLElement, { onChange, onRemove, vo
         showVoice();
         if (command.id === 'choice' || command.id === 'option') wireChoice(statement!);
         container.querySelector('[data-cast]')?.addEventListener('click', onCast);
+        const picker = container.querySelector<HTMLButtonElement>('[data-scene-pick]');
+        picker?.addEventListener('click', async () => {
+            const path = await pickScene(project.sceneList, { current: picker.value });
+            if (!path || !picker.isConnected) return;
+            picker.value = path;
+            for (const event of ['input', 'change']) picker.dispatchEvent(new Event(event, { bubbles: true }));
+        });
         container.querySelector('[data-enter]')?.addEventListener('click', () => current && onEnter(current, away!.actor));
         container.querySelector('[data-remove]')!.addEventListener('click', () => current && onRemove(current));
         if (focused) container.querySelector<HTMLElement>(`[data-key="${focused}"]`)?.focus();

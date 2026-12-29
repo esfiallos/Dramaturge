@@ -4,13 +4,15 @@ import { checkContent } from '../src/core/lang/content.ts';
 import { formatScript } from '../src/core/lang/format.ts';
 import { plainText } from '../src/core/markup.ts';
 import { KParser, type Diagnostic } from '../src/core/parser/Parser.ts';
-import { sceneLabel } from '../src/ui/sceneLabel.ts';
 import { createCast, createCastStrip } from './editor/cast.ts';
 import { createScriptEditor, type Mode } from './editor/document.ts';
 import { createFiles } from './editor/files.ts';
 import { createInspector } from './editor/inspector.ts';
 import { menuButton, mountInsertBar } from './editor/toolbar.ts';
 import { loadProject, type Project } from './project.ts';
+import { createScenePanel } from './scenes/panel.ts';
+import { pickScene, rememberScene } from './scenes/picker.ts';
+import { mergeScenes, sceneName, shortName } from './scenes/rules.ts';
 import { download, escapeHtml, toast } from './shared/shell.js';
 import { createDubbing, STATE_LABELS } from './voices/dubbing.ts';
 import { h } from '../src/ui/dom.ts';
@@ -120,15 +122,18 @@ function review() {
 
 // ─── Archivos ─────────────────────────────────────────────────────────────────
 
-const sceneSelect = byId<HTMLSelectElement>('project-scenes');
-
 const files = createFiles({
     getText: editor.text,
     setText(text) { strip.reset(); editor.open(text); },
     onStatus: showStatus,
-    onCreated(path) {
-        if (project && !project.scenes.includes(path)) project.scenes = [...project.scenes, path].sort();
-        listScenes();
+    onCreated(path, title) {
+        if (project) project.sceneList = mergeScenes([...project.scenes, path], project.sceneList);
+        if (project) project.scenes = project.sceneList.map(({ scene }) => scene);
+        void scenePanel.change((all) => all.map((info) => (info.scene === path ? { ...info, title } : info)), `${title}: creada`);
+    },
+    onOpened(path) {
+        if (path) rememberScene(path);
+        scenePanel.render();
     },
     scenes: () => project?.scenes ?? [],
 });
@@ -137,22 +142,48 @@ function showStatus() {
     const dirty = files.isDirty();
     byId('status-file').textContent = !files.path() ? 'Borrador sin archivo' : dirty ? 'Cambios sin guardar' : 'Guardado';
     byId('btn-save').classList.toggle('btn--primary', dirty);
-    if (sceneSelect.value !== files.path()) sceneSelect.value = files.path();
-    document.title = `${dirty ? '• ' : ''}${files.path() || 'Guion'} · Dramaturge`;
+    const name = files.path() ? sceneName(project?.sceneList ?? [], files.path()) : '';
+    byId('scene-name').textContent = name || 'Borrador sin archivo';
+    document.title = `${dirty ? '• ' : ''}${name || 'Guion'} · Dramaturge`;
 }
 
-function listScenes() {
-    sceneSelect.replaceChildren(
-        new Option('Borrador sin archivo', ''),
-        ...(project?.scenes ?? []).map((path) => new Option(`${sceneLabel(path)} (${path})`, path)),
-    );
-    sceneSelect.value = files.path();
-}
-sceneSelect.addEventListener('change', async () => {
-    const path = sceneSelect.value;
-    if (path) await files.open(path);
-    sceneSelect.value = files.path();
+// ─── Escenas ──────────────────────────────────────────────────────────────────
+
+const PANEL = 'dan_scenes_panel';
+const scenesNav = byId('scenes');
+const scenePanel = createScenePanel(scenesNav, {
+    scenes: () => project?.sceneList ?? [],
+    current: files.path,
+    onOpen: openPath,
+    onCreate: (folder) => { void files.create(folder); },
+    onDuplicate(path) {
+        const info = project?.sceneList.find(({ scene }) => scene === path);
+        if (info) void files.duplicate(path, shortName(info));
+    },
+    onSearch: searchScene,
+    onChanged: refreshProject,
+    onDeleted(path) { if (path === files.path()) files.detach(); },
 });
+
+function openPath(path: string) {
+    if (path !== files.path()) void files.open(path);
+}
+/** Ir a una escena sin levantar las manos del teclado. */
+async function searchScene() {
+    if (!project || document.querySelector('dialog[open]')) return;
+    const path = await pickScene(project.sceneList, { current: files.path(), recent: true });
+    if (path) openPath(path);
+}
+function showScenes(open: boolean) {
+    scenesNav.hidden = !open;
+    byId('btn-scenes').setAttribute('aria-expanded', String(open));
+}
+byId('btn-scenes').addEventListener('click', () => {
+    showScenes(scenesNav.hidden);
+    localStorage.setItem(PANEL, scenesNav.hidden ? 'closed' : 'open');
+});
+// Abierto de entrada si hay sitio; después, como se dejó.
+showScenes((localStorage.getItem(PANEL) ?? (innerWidth >= 1400 ? 'open' : 'closed')) === 'open');
 
 /** Deja el guion listo para guardarlo o probarlo. */
 function settle() {
@@ -167,7 +198,7 @@ fileInput.addEventListener('change', async () => {
     fileInput.value = ''; // permite volver a abrir el mismo archivo
     if (file) await files.importText(await file.text());
 });
-byId('btn-new').addEventListener('click', files.create);
+byId('btn-new').addEventListener('click', () => files.create());
 byId('btn-save').addEventListener('click', save);
 byId('more').replaceWith(menuButton('Más ▾', [
     { label: 'Abrir un archivo…', help: 'Un .dan de tu ordenador, fuera del proyecto.', run: () => fileInput.click() },
@@ -236,6 +267,7 @@ document.addEventListener('keydown', (event) => {
         run(event.shiftKey ? editor.cursorLine() : 0);
     }
     if (event.key.toLowerCase() === 's') { event.preventDefault(); save(); }
+    if (event.key.toLowerCase() === 'p') { event.preventDefault(); void searchScene(); }
 }, { capture: true });
 
 new BroadcastChannel('dan-debug').addEventListener('message', ({ data }) => {
@@ -249,7 +281,8 @@ async function refreshProject() {
     project = await loadProject();
     editor.setProject(project);
     inspector.setProject(project);
-    listScenes();
+    scenePanel.render();
+    showStatus();
     review();
     selectionChanged();
     cast.refresh();

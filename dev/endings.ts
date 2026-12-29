@@ -6,18 +6,20 @@ import type { ComparisonOp } from '../src/core/parser/Instruction.ts';
 import { NOVEL } from '../src/novel.ts';
 import { h } from '../src/ui/dom.ts';
 import { icon } from '../src/ui/icons.ts';
-import { sceneLabel } from '../src/ui/sceneLabel.ts';
 import { buildMap, editorLink, factOf, type StoryMap } from './branches/map.ts';
 import { idFrom } from './characters/rules.ts';
 import { ask } from './editor/dialog.ts';
 import { askable, factLabel, isNumeric, OPERATORS, ruleFor, tryEnding, valueLabel, watched, whenText } from './endings/rules.ts';
-import { loadScripts, openEndings, ProjectError, saveEndings } from './project.ts';
+import { loadScripts, openEndings, openSceneList, ProjectError, saveEndings } from './project.ts';
 import { editItem, moveItem } from './shared/list.ts';
+import { sceneField } from './scenes/picker.ts';
+import { mergeScenes, type SceneInfo } from './scenes/rules.ts';
 import { toast } from './shared/shell.js';
 
 const byId = (id: string) => document.getElementById(id)!;
 
 let scripts: Awaited<ReturnType<typeof loadScripts>>;
+let sceneList: SceneInfo[] = [];
 let endings: EndingData[] = [];
 let version: string | null = null;
 let current: string | null = null;
@@ -26,8 +28,9 @@ let map: StoryMap;
 const trial: Record<string, string> = {};
 
 async function reload(): Promise<void> {
-    const [files, saved] = await Promise.all([loadScripts(), openEndings()]);
+    const [files, saved, named] = await Promise.all([loadScripts(), openEndings(), openSceneList()]);
     scripts = files;
+    sceneList = mergeScenes(files.scenes.map(({ scene }) => scene), named.scenes);
     ({ endings, version } = saved);
     render();
 }
@@ -121,12 +124,11 @@ function fields(item: EndingData): HTMLElement[] {
         if (value !== item.name) save({ name: value });
     });
     const problems = map.endingProblems.get(item.id)!;
-    const scenes = scripts.scenes.map(({ scene }): [string, string] => [scene, sceneLabel(scene)]);
 
     return [
         ...(problems.length ? [h('ul', { class: 'title__problems' }, ...problems.map((problem) => h('li', {}, problem)))] : []),
         h('label', { class: 'field' }, 'Nombre: el jugador lo lee al terminar', name),
-        choice('scene', 'Escena que lo cuenta', 'Elige una escena', scenes, item.scene ?? '', (scene) => save({ scene })),
+        sceneField('scene', 'Escena que lo cuenta', sceneList, item.scene ?? '', {}, (scene) => save({ scene })),
         ...(item.scene && scripts.scenes.some(({ scene }) => scene === item.scene)
             ? [h('a', { class: 'btn', href: editorLink(item.scene), html: `${icon('pen')}Abrir el guion` })] : []),
         h('h3', {}, 'Cuándo sale'),

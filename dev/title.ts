@@ -8,6 +8,7 @@ import { idFrom } from './characters/rules.ts';
 import { ask } from './editor/dialog.ts';
 import { loadProject, openTitles, ProjectError, saveTitles, type Project } from './project.ts';
 import { editItem, moveItem } from './shared/list.ts';
+import { sceneField } from './scenes/picker.ts';
 import { toast } from './shared/shell.js';
 import { editCondition, titleProblems, whenLabel } from './title/rules.ts';
 
@@ -128,7 +129,7 @@ function fields(item: TitleVersion): HTMLElement[] {
         ...(problems.length ? [h('ul', { class: 'title__problems' }, ...problems.map((problem) => h('li', {}, problem)))] : []),
         text('name', 'Nombre en el taller'),
         h('h3', {}, 'Cuándo sale'),
-        choice('scene', 'Al llegar a la escena', 'Cualquiera', same(project.scenes), when?.scene ?? '',
+        sceneField('scene', 'Al llegar a la escena', project.sceneList, when?.scene ?? '', { none: 'Cualquiera' },
             (scene) => save({ when: editCondition(when, { scene: scene || undefined }) })),
         choice('flag', 'Cuando una marca del guion vale', 'Ninguna', flags, when?.flag ? `${when.flag.key}=${when.flag.value}` : '',
             (picked) => {

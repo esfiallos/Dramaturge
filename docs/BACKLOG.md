@@ -140,7 +140,7 @@ A 3 pts/semana, **el MVP (solo Must) son ~53 sprints ≈ 12–13 meses** (el edi
 | ID | Historia | Pts | Prio | Ref | Criterios de aceptación |
 |---|---|---|---|---|---|
 | DRM-100 | Plugin del dev server de Vite: API para listar/leer/escribir scripts y contenido | 2 | M | W3 | Solo activo en `npm run dev`; rutas restringidas a `public/scripts` y `content/`. |
-| DRM-101 | Explorador de escenas + guardar en disco | 2 | M | W3 | Crear, abrir, renombrar y guardar `.dan` desde el editor. |
+| DRM-101 | Explorador de escenas + guardar en disco | 2 | M | W3 | Crear, abrir, renombrar y guardar `.dan` desde el editor. Hecho: panel por capítulos, `Ctrl+P`, título, orden, estado, duplicar y borrar. Falta renombrar y mover archivos, que necesita DRM-025. |
 | DRM-102 | Panel de diagnósticos en vivo | 2 | M | W1 | Actualización al escribir (con debounce); clic → línea; subrayado en el texto. |
 | DRM-103 | Resaltado de sintaxis (CodeMirror 6) | 3 | M | W2 | Gramática Koedan; tema acorde al diseño del motor. |
 | DRM-104 | Autocompletado contextual | 3 | M | W2 | Instrucciones, actores, poses del actor, assets, puzzles y escenas, según la posición del cursor. |

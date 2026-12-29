@@ -3,9 +3,9 @@
 import { NOVEL } from '../src/novel.ts';
 import { h } from '../src/ui/dom.ts';
 import { icon, type IconName } from '../src/ui/icons.ts';
-import { sceneLabel } from '../src/ui/sceneLabel.ts';
 import { buildMap, editorLink, type Decision, type Path, type Ref, type SceneNode, type StoryMap } from './branches/map.ts';
-import { loadScripts, openEndings, openStory, openTitles } from './project.ts';
+import { loadScripts, openEndings, openSceneList, openStory, openTitles } from './project.ts';
+import { sceneName, type SceneInfo } from './scenes/rules.ts';
 import { toast } from './shared/shell.js';
 
 const byId = (id: string) => document.getElementById(id)!;
@@ -17,13 +17,16 @@ const KINDS: Record<Decision['kind'], { icon: IconName; one: string; many: strin
 const SVG = 'http://www.w3.org/2000/svg';
 
 let map: StoryMap;
+let named: SceneInfo[] = [];
+const nameOf = (scene: string) => sceneName(named, scene);
 let current: string | null = null;
 const arrows = document.createElementNS(SVG, 'svg');
 arrows.setAttribute('class', 'map__arrows');
 arrows.setAttribute('aria-hidden', 'true');
 
 async function reload(): Promise<void> {
-    const [{ scenes, puzzles }, { titles }, { moments }, { endings }] = await Promise.all([loadScripts(), openTitles(), openStory(), openEndings()]);
+    const [{ scenes, puzzles }, { titles }, { moments }, { endings }, list] = await Promise.all([loadScripts(), openTitles(), openStory(), openEndings(), openSceneList()]);
+    named = list.scenes;
     map = buildMap({ start: NOVEL.startScene, scenes, puzzles, titles, moments, endings });
     render();
 }
@@ -71,7 +74,7 @@ function card(node: SceneNode): HTMLElement {
         'aria-current': scene === current ? 'true' : null, on: { click: () => select(scene) },
     },
         h('span', { class: 'node__head' },
-            h('strong', {}, sceneLabel(scene)), h('small', {}, scene === NOVEL.startScene ? `${scene} · empieza aquí` : scene),
+            h('strong', {}, nameOf(scene)), h('small', {}, scene === NOVEL.startScene ? `${scene} · empieza aquí` : scene),
             h('span', { class: 'node__tally' },
                 ...acts.map((act) => h('span', { class: 'tag tag--act' }, act)), ...tally,
                 ...endings.map((name) => h('span', { class: 'tag', html: icon('flag') }, `Final «${name}»`)),
@@ -121,7 +124,7 @@ function drawDetail(): void {
     const { scene, decisions, warnings } = node;
     byId('detail').replaceChildren(
         h('div', { class: 'detail__head' },
-            h('h2', {}, sceneLabel(scene)),
+            h('h2', {}, nameOf(scene)),
             warnings.length ? h('ul', { class: 'detail__problems' }, ...warnings.map(({ line, text }) => h('li', {}, line > 1 ? `Línea ${line}. ${text}` : text))) : null,
             h('a', { class: 'btn', href: editorLink(scene), html: `${icon('pen')}Abrir el guion` })),
         ...(decisions.length ? decisions.map((decision) => decisionBlock(scene, decision))
@@ -147,7 +150,7 @@ function pathBlock(scene: string, { label, condition, changes, goesTo }: Path): 
     return h('div', { class: 'path' },
         h('strong', {}, label), condition ? h('p', { class: 'muted' }, `Solo si ${condition}`) : null,
         effects.length || goesTo.length
-            ? h('ul', {}, ...effects, ...goesTo.map((to) => h('li', {}, `Va a ${map.nodes.get(to)!.missing ? to : sceneLabel(to)}`)))
+            ? h('ul', {}, ...effects, ...goesTo.map((to) => h('li', {}, `Va a ${map.nodes.get(to)!.missing ? to : nameOf(to)}`)))
             : h('p', { class: 'muted' }, 'No cambia nada más adelante.'));
 }
 

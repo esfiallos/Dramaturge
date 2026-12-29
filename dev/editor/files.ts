@@ -1,6 +1,8 @@
 // dev/editor/files.ts — qué escena está abierta, su borrador y guardarla en public/scripts/.
 
 import { openScene, ProjectError, saveScene } from '../project.ts';
+import { idFrom } from '../characters/rules.ts';
+import { folderOf } from '../scenes/rules.ts';
 import { toast } from '../shared/shell.js';
 import { ask } from './dialog.ts';
 
@@ -13,15 +15,16 @@ interface Options {
     setText: (text: string) => void;
     /** Cambió la escena abierta o si está guardada. */
     onStatus: () => void;
-    /** Hay una escena nueva en el proyecto. */
-    onCreated: (path: string) => void;
+    /** Hay una escena nueva en el proyecto, con el título que se le dio. */
+    onCreated: (path: string, title: string) => void;
+    /** Se abrió otra escena, o la misma tras crearla. */
+    onOpened: (path: string) => void;
     scenes: () => string[];
 }
 
-const validatePath = (path: string) =>
-    /^[\w-]+(\/[\w-]+)*$/.test(path) ? null : 'Usa letras sin tilde, números, guiones y / para las carpetas. Ejemplo: cap01/scene_02';
+const FOLDER = /^[\w-]+(\/[\w-]+)*$/;
 
-export function createFiles({ getText, setText, onStatus, onCreated, scenes }: Options) {
+export function createFiles({ getText, setText, onStatus, onCreated, onOpened, scenes }: Options) {
     /** Escena del proyecto abierta; vacío si el guion no pertenece a ninguna. */
     let path = localStorage.getItem(KEYS.version) ? localStorage.getItem(KEYS.path) ?? '' : '';
     let version: string | null = path ? localStorage.getItem(KEYS.version) : null;
@@ -56,6 +59,7 @@ export function createFiles({ getText, setText, onStatus, onCreated, scenes }: O
         saved = text;
         setText(text);
         remember(text);
+        onOpened(path);
     }
 
     async function open(nextPath: string): Promise<void> {
@@ -68,27 +72,48 @@ export function createFiles({ getText, setText, onStatus, onCreated, scenes }: O
         }
     }
 
-    async function askPath(title: string, message: string): Promise<string | null> {
-        const folder = path.includes('/') ? path.slice(0, path.lastIndexOf('/') + 1) : 'cap01/';
+    /** Pide título y capítulo: de ahí sale el nombre del archivo. */
+    async function askPath(title: string, message: string, action: string, folder = folderOf(path), name = ''): Promise<{ path: string; title: string } | null> {
+        const taken = scenes();
+        const pathFor = (text: string, inside: string) => {
+            const prefix = inside ? `${inside}/` : '';
+            const id = idFrom(text, taken.filter((other) => folderOf(other) === inside).map((other) => other.slice(prefix.length)));
+            return id && `${prefix}${id}`;
+        };
         const answer = await ask({
             title, message,
             input: {
-                label: 'Nombre, dentro de public/scripts', value: folder,
-                validate: (value) => validatePath(value) ?? (scenes().includes(value) ? 'Ya existe una escena con ese nombre.' : null),
+                label: 'Título', value: name,
+                validate: (text, inside) => (!pathFor(text, inside) ? 'Escribe un título, con alguna letra o número.'
+                    : inside && !FOLDER.test(inside) ? 'La carpeta solo admite letras sin tilde, números, guiones y /. Ejemplo: cap02' : null),
             },
-            actions: [{ value: 'ok', label: 'Crear' }],
+            folder: { label: 'Capítulo (carpeta)', value: folder || (taken.length ? '' : 'cap01'), options: [...new Set(taken.map(folderOf))].filter(Boolean) },
+            actions: [{ value: 'ok', label: action }],
         });
-        return answer?.text ?? null;
+        return answer && { path: pathFor(answer.text, answer.folder), title: answer.text };
     }
 
-    async function create(): Promise<void> {
+    async function add(text: string, target: { path: string; title: string }): Promise<void> {
+        const { version: created } = await saveScene(target.path, text, null);
+        onCreated(target.path, target.title);
+        show(text, target.path, created);
+    }
+
+    /** Sin `folder`, en el capítulo de la escena abierta. */
+    async function create(folder?: string): Promise<void> {
         if (!await canLeave()) return;
-        const next = await askPath('Nueva escena', 'Se crea vacía en el proyecto.');
+        const next = await askPath('Nueva escena', 'Se crea vacía en el proyecto.', 'Crear', folder);
+        if (!next) return;
+        await add('', next).catch((error: Error) => toast(error.message, true));
+    }
+
+    /** Copia lo guardado de una escena y abre la copia. */
+    async function duplicate(source: string, name: string): Promise<void> {
+        if (!await canLeave()) return;
+        const next = await askPath('Duplicar escena', 'La copia empieza con el mismo guion y usa las mismas voces.', 'Duplicar', folderOf(source), `${name} (copia)`);
         if (!next) return;
         try {
-            const { version: created } = await saveScene(next, '', null);
-            show('', next, created);
-            onCreated(next);
+            await add((await openScene(source)).text, next);
         } catch (error) {
             toast((error as Error).message, true);
         }
@@ -98,7 +123,8 @@ export function createFiles({ getText, setText, onStatus, onCreated, scenes }: O
     async function save(): Promise<boolean> {
         if (saving) return false;
         const isNew = !path;
-        const target = path || await askPath('Guardar en el proyecto', 'Este guion aún no tiene archivo.');
+        const asked = isNew ? await askPath('Guardar en el proyecto', 'Este guion aún no tiene archivo.', 'Guardar') : null;
+        const target = asked?.path ?? path;
         if (!target) return false;
         const text = getText();
         saving = true;
@@ -124,7 +150,10 @@ export function createFiles({ getText, setText, onStatus, onCreated, scenes }: O
             path = target;
             version = result.version;
             remember(text);
-            if (isNew) onCreated(target);
+            if (asked) {
+                onCreated(target, asked.title);
+                onOpened(target);
+            }
             toast(`Guardado en public/scripts/${target}.dan`);
             return true;
         } catch (error) {
@@ -136,10 +165,17 @@ export function createFiles({ getText, setText, onStatus, onCreated, scenes }: O
     }
 
     return {
-        open, create, save, saveDraft, isDirty,
+        open, create, duplicate, save, saveDraft, isDirty,
         path: () => path,
         /** Nombre para archivos descargados. */
         name: () => path.split('/').at(-1) || 'escena',
+
+        /** Borraron el archivo abierto: lo escrito sigue como borrador. */
+        detach() {
+            path = '';
+            version = null;
+            remember('');
+        },
 
         /** Un archivo del ordenador: no pertenece al proyecto hasta guardarlo. */
         async importText(text: string) {
