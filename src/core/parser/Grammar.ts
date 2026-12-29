@@ -1,5 +1,6 @@
 // src/core/parser/Grammar.ts
 
+import { TRANSITIONS } from './transitions.ts';
 /**
  * Expresiones regulares del lenguaje Koedan (.dan).
  *
@@ -120,8 +121,8 @@ export const KDN_GRAMMAR = {
     // goto cap01/scene_02
     // goto cap02/scene_01 fade:black
     // goto cap02/scene_01 fade:white
-    // goto cap02/scene_01 iris at valeria 1.2s   |   wipe left   |   clock   |   burn at center
-    GOTO: new RegExp(String.raw`^goto\s+(?<target>[\w/]+)(?:\s+(?:fade:(?<fade>black|white)|(?<effect>iris|wipe|clock|burn)\b${SCREEN})(?:\s+(?<time>${TIME})\b)?)?`),
+    // goto cap02/scene_01 iris at valeria 1.2s   |   wipe left   |   shards at center
+    GOTO: new RegExp(String.raw`^goto\s+(?<target>[\w/]+)(?:\s+(?:fade:(?<fade>black|white)|(?<effect>${Object.keys(TRANSITIONS).join('|')})\b${SCREEN})(?:\s+(?<time>${TIME})\b)?)?`),
 
     // act "Acto I — La mansión"
     ACT: /^act\s+"(?<title>(?:[^"\\]|\\.)+)"/,

@@ -9,6 +9,8 @@
 //   3. Añadir su regla en PARSE_RULES (Parser.ts)
 //   4. Añadir su handler en InstructionExecutor — si falta, no compila
 
+import type { ScreenEffect } from './transitions.ts';
+
 // ─── Base ─────────────────────────────────────────────────────────────────────
 
 interface Base<T extends string> {
@@ -84,9 +86,9 @@ export interface NarrateInstruction extends Base<'NARRATE'> {
 export interface BgChangeInstruction extends Base<'BG_CHANGE'>, Timing {
     target: string;
     effect?: string;
-    /** Con `wipe`: por dónde llega. */
+    /** Por dónde llega, en las transiciones que lo admiten (`transitions.ts`). */
     side?: Side;
-    /** Con `iris` y `burn`: personaje o sitio donde se centra. */
+    /** Personaje o sitio donde se centra, en las que lo admiten. */
     at?: string;
 }
 
@@ -150,7 +152,7 @@ export interface PuzzleInstruction extends Base<'PUZZLE'> {
 }
 
 /** Cómo se pasa a otra escena. `black` y `white` son `fade:black` y `fade:white`. */
-export type TransitionEffect = 'black' | 'white' | 'iris' | 'wipe' | 'clock' | 'burn';
+export type TransitionEffect = 'black' | 'white' | ScreenEffect;
 
 export interface Transition {
     effect: TransitionEffect;

@@ -3,6 +3,7 @@
 // Los `id` de aquí son el contrato con Renderer y SceneManager,
 // que los buscan al construirse: esta pantalla debe estar en el DOM antes que ellos.
 
+import '../../styles/curtain.css';
 import './game.css';
 import './overlays.css';
 import { ChoicePanel } from './ChoicePanel.ts';

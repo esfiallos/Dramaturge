@@ -1,21 +1,23 @@
 // src/modules/stage/curtain.ts — el telón: cómo se pasa de una escena o de un fondo a otro.
 //
 // Dos clases de telón. El fundido y el iris se cierran y se abren sobre negro (o blanco).
-// Cortinilla, reloj y película quemada llevan la imagen de lo que se veía y la van
-// retirando: debajo ya está lo nuevo.
+// Igual hacen las líneas de velocidad y los párpados. Las demás llevan la imagen de
+// lo que se veía y la van retirando: debajo ya está lo nuevo.
 //
 // `closed` va de 1 (tapa todo) a 0 (no se ve) y lo anima el Director.
 
+import type { ScreenEffect } from '../../core/parser/transitions.ts';
+import { CUTS, part, type Cut, type Point, type Size } from './cuts.ts';
 import type { Side } from './effects.ts';
 import type { TransitionEffect } from '../../core/parser/Instruction.ts';
 
-export interface Point { x: number; y: number }
-interface Size { width: number; height: number }
+export type { Point };
 
 export const CENTER: Readonly<Point> = Object.freeze({ x: 0.5, y: 0.5 });
 
 /** Las que se llevan la imagen anterior, en vez de cubrirla con un color. */
-export const isPicture = (effect: TransitionEffect) => effect === 'wipe' || effect === 'clock' || effect === 'burn';
+const PICTURES: readonly TransitionEffect[] = ['wipe', 'clock', 'burn', 'slash', 'shards', 'whip'];
+export const isPicture = (effect: TransitionEffect) => PICTURES.includes(effect);
 
 // ─── Iris ─────────────────────────────────────────────────────────────────────
 
@@ -59,6 +61,16 @@ export function burnEdge(gone: number, at: Point, size: Size): Point[] {
 
 const pathOf = (points: Point[]) => `M${points.map(({ x, y }) => `${x.toFixed(1)} ${y.toFixed(1)}`).join('L')}Z`;
 
+// ─── Párpados ─────────────────────────────────────────────────────────────────
+
+/** Lo abierto que está el ojo, de 0 a 1. Al cerrarse pesa y cede; al abrirse, parpadea una vez antes de enfocar. */
+export function eyesOpen(closed: number, closing: boolean): number {
+    const soft = (t: number) => t * t * (3 - 2 * t);
+    if (closing) return closed < 0.4 ? 1 - 0.72 * soft(closed / 0.4) : closed < 0.6 ? 0.28 + 0.2 * soft((closed - 0.4) / 0.2) : 0.48 * (1 - soft((closed - 0.6) / 0.4));
+    const t = 1 - closed;
+    return t < 0.3 ? 0.3 * soft(t / 0.3) : t < 0.5 ? 0.3 - 0.24 * soft((t - 0.3) / 0.2) : 0.06 + 0.94 * soft((t - 0.5) / 0.5);
+}
+
 // ─── Telón ────────────────────────────────────────────────────────────────────
 
 const WIPE_TOWARDS: Record<Side, string> = { left: 'to right', right: 'to left', up: 'to bottom', down: 'to top' };
@@ -67,9 +79,9 @@ const WIPE_SOFT = 4;
 
 export interface CurtainLook {
     effect: TransitionEffect;
-    /** Centro del iris o de la quemadura, en fracciones de la pantalla. */
+    /** Centro del iris, de la quemadura, del golpe o de las líneas, en fracciones de la pantalla. */
     at?: Point;
-    /** De dónde viene la cortinilla. */
+    /** De dónde viene lo nuevo. */
     side?: Side;
     /** Lo que se veía, para las que se lo llevan. */
     picture?: HTMLElement[];
@@ -83,9 +95,13 @@ export class Curtain {
     readonly #picture = document.createElement('div');
     readonly #embers: SVGPathElement[] = [];
     #fire: SVGSVGElement | null = null;
+    /** Donde se dibujan las de `cuts.ts`, y la imagen que recortan. */
+    readonly #canvas = document.createElement('canvas');
+    #scene: HTMLCanvasElement | null = null;
 
     constructor(readonly element: HTMLElement) {
         this.#picture.className = 'curtain__picture';
+        this.#canvas.className = 'curtain__canvas';
     }
 
     get effect(): TransitionEffect {
@@ -99,10 +115,14 @@ export class Curtain {
         this.#fire?.remove();
         this.#fire = null;
         const { style } = this.element;
-        style.background = isPicture(look.effect) ? 'none' : look.effect === 'white' ? '#fff' : '#000';
-        this.#picture.style.maskImage = this.#picture.style.clipPath = '';
-        this.#picture.replaceChildren(...look.picture ?? []);
-        this.element.replaceChildren(...look.picture ? [this.#picture] : []);
+        style.background = isPicture(look.effect) || CUTS[look.effect as ScreenEffect] ? 'none' : look.effect === 'white' ? '#fff' : '#000';
+        this.#picture.style.maskImage = this.#picture.style.clipPath = this.#picture.style.opacity = '';
+        const drawn = Boolean(CUTS[look.effect as ScreenEffect]);
+        // La escena la recorta el lienzo; marcos y tintes van aparte.
+        const [scene, ...layers] = look.picture ?? [];
+        this.#scene = drawn && scene ? scene as HTMLCanvasElement : null;
+        this.#picture.replaceChildren(...drawn ? layers : look.picture ?? []);
+        this.element.replaceChildren(...drawn ? [this.#canvas] : [], ...look.picture ? [this.#picture] : []);
         if (look.effect === 'burn') this.#light();
     }
 
@@ -129,6 +149,11 @@ export class Curtain {
         if (effect === 'iris') {
             const radius = irisRadius(closed, this.closing, reachOf(at, size), size.height);
             element.style.background = radius > 0 ? `radial-gradient(circle at ${center}, transparent ${radius}px, #000 ${radius + 1.5}px)` : '#000';
+        } else if (effect === 'eyes') {
+            const open = eyesOpen(closed, this.closing);
+            element.style.background = open > 0 ? `radial-gradient(ellipse 78% ${open * 125}% at 50% 50%, transparent 78%, #000 100%)` : '#000';
+        } else if (CUTS[effect]) {
+            this.#draw(gone, { size, at: { x: at.x * size.width, y: at.y * size.height }, side, scene: this.#scene });
         } else if (effect === 'wipe') {
             const line = gone * (100 + WIPE_SOFT);
             this.#picture.style.maskImage = `linear-gradient(${WIPE_TOWARDS[side]}, transparent ${line - WIPE_SOFT}%, #000 ${line}%)`;
@@ -141,6 +166,20 @@ export class Curtain {
             for (const ember of this.#embers) ember.setAttribute('d', gone > 0 ? hole : '');
         }
     };
+
+    #draw(gone: number, cut: Cut): void {
+        const canvas = this.#canvas;
+        // Con la nitidez de la imagen; sin ella, basta la de la página.
+        const width = this.#scene?.width ?? cut.size.width;
+        const height = this.#scene?.height ?? cut.size.height;
+        if (canvas.width !== width || canvas.height !== height) Object.assign(canvas, { width, height });
+        const context = canvas.getContext('2d')!;
+        context.setTransform(1, 0, 0, 1, 0, 0);
+        context.clearRect(0, 0, width, height);
+        context.setTransform(width / cut.size.width, 0, 0, height / cut.size.height, 0, 0);
+        CUTS[this.#look.effect as ScreenEffect]!(context, gone, cut);
+        this.#picture.style.opacity = String(1 - part(gone, 0.05, 0.3));
+    }
 
     /** Borde de la quemadura: carbón por fuera y brasa por dentro. */
     #light(): void {

@@ -14,6 +14,7 @@ import { toName } from '../shared/drop.ts';
 import { escapeHtml } from '../shared/shell.js';
 import { optionsOf } from './editing.ts';
 import { commandIcon } from './toolbar.ts';
+import { pickTransition } from './transitions.ts';
 
 type Option = { value: string; label: string; group?: string };
 
@@ -113,6 +114,10 @@ export function createInspector(container: HTMLElement, { onChange, onRemove, vo
                 return `<textarea rows="2" ${attributes}>${escapeHtml(value)}</textarea>`;
             case 'scene':
                 return `<button type="button" class="picker" value="${escapeHtml(value)}" aria-haspopup="dialog" data-scene-pick ${attributes}>${escapeHtml(pickedLabel(project.sceneList, value, 'Elige una escena'))}</button>`;
+            case 'transition': {
+                const name = !value ? field.placeholder! : field.options!.find((option) => option.value === value)?.label.split(': ')[0] ?? `${value} (no existe)`;
+                return `<button type="button" class="picker" value="${escapeHtml(value)}" aria-haspopup="dialog" data-transition-pick ${attributes}>${escapeHtml(name)}</button>`;
+            }
             case 'cast':
                 return `<button type="button" class="btn" id="${id}" data-cast>${icon('people')}Elegir personajes</button>
                     <small>${escapeHtml(value.split(',').map((name) => project.actors.find((actor) => actor.id === name.trim())?.name ?? name.trim()).join(', '))}</small>`;
@@ -256,12 +261,20 @@ export function createInspector(container: HTMLElement, { onChange, onRemove, vo
         showVoice();
         if (command.id === 'choice' || command.id === 'option') wireChoice(statement!);
         container.querySelector('[data-cast]')?.addEventListener('click', onCast);
-        const picker = container.querySelector<HTMLButtonElement>('[data-scene-pick]');
-        picker?.addEventListener('click', async () => {
-            const path = await pickScene(project.sceneList, { current: picker.value });
-            if (!path || !picker.isConnected) return;
-            picker.value = path;
-            for (const event of ['input', 'change']) picker.dispatchEvent(new Event(event, { bubbles: true }));
+        /** Botón que abre una galería o un buscador y se comporta como un campo. */
+        const picks = (name: string, pick: (value: string) => Promise<string | null>) => {
+            const picker = container.querySelector<HTMLButtonElement>(`[data-${name}-pick]`);
+            picker?.addEventListener('click', async () => {
+                const value = await pick(picker.value);
+                if (value === null || !picker.isConnected) return;
+                picker.value = value;
+                for (const event of ['input', 'change']) picker.dispatchEvent(new Event(event, { bubbles: true }));
+            });
+        };
+        picks('scene', async (value) => await pickScene(project.sceneList, { current: value }) || null);
+        picks('transition', (value) => {
+            const { options, placeholder } = fields.find(({ kind }) => kind === 'transition')!;
+            return pickTransition(options!, { current: value, empty: placeholder!, stays: command.id === 'goto' });
         });
         container.querySelector('[data-enter]')?.addEventListener('click', () => current && onEnter(current, away!.actor));
         container.querySelector('[data-remove]')!.addEventListener('click', () => current && onRemove(current));

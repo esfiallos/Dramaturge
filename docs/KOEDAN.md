@@ -189,6 +189,8 @@ goto cap02/scene_01 iris at valeria 1.2s
 goto cap02/scene_01 wipe right
 goto cap02/scene_01 clock
 goto cap02/scene_01 burn at center 2s
+bg.set mansion shards at miki
+goto cap02/scene_01 whip right
 ```
 
 | Transición | Qué hace | Opciones | Sin duración |
@@ -197,10 +199,15 @@ goto cap02/scene_01 burn at center 2s
 | `wipe` | Cortinilla: una línea cruza la pantalla y trae lo nuevo. | lado: `left` (por defecto), `right`, `up`, `down` | 1 s |
 | `clock` | Barrido en círculo, como la cuenta atrás de una bobina. | — | 1,4 s |
 | `burn` | La película se quema desde un punto y debajo aparece lo nuevo. | `at` | 2 s |
+| `slash` | Un tajo diagonal parte la imagen y las dos mitades se separan. | — | 1,1 s |
+| `shards` | La imagen se agrieta desde un punto y cae en trozos, como un cristal. | `at` | 1,5 s |
+| `lines` | Líneas de velocidad que se cierran sobre alguien hasta el negro y se abren en lo nuevo. | `at` | 0,9 s para cerrar y otro tanto para abrir |
+| `eyes` | Unos párpados que pesan, se cierran y se abren parpadeando. | — | 1,3 s para cerrar y otro tanto para abrir |
+| `whip` | La cámara sale disparada hacia un lado y deja una estela. | lado: `left` (por defecto), `right`, `up`, `down` | 0,75 s |
 
 `at` recibe un personaje en escena (se centra en su cara), un sitio (`left`, `center`…) o una fracción (`0.3`). Sin él, el centro. El orden es siempre transición, lado o `at`, duración y, en `bg.set`, `nowait`.
 
-En `bg.set`, quien está en escena sigue en ella. Al saltar texto son instantáneas. Ensayo: `pruebas/transiciones`.
+En `bg.set`, quien está en escena sigue en ella. Al saltar texto son instantáneas. Ensayo: `pruebas/transiciones` y `pruebas/transiciones_3`. En el editor, el campo «Transición» las enseña en movimiento.
 
 ### Fondo vivo
 

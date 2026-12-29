@@ -1,0 +1,7 @@
+/* El telón entre escenas. Lo usan el juego y las miniaturas del editor. */
+.curtain__picture { position: absolute; inset: 0; overflow: hidden; }
+.curtain__picture > canvas, .curtain__canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.curtain__fire { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; fill: none; stroke-linejoin: round; }
+.curtain__char  { stroke: #1a0b05; stroke-width: 3.4rem; filter: blur(.5rem); opacity: .85; }
+.curtain__glow  { stroke: #ff6a1f; stroke-width: 1.1rem; filter: blur(.4rem); }
+.curtain__ember { stroke: #ffd98a; stroke-width: .28rem; }

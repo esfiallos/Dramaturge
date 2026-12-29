@@ -12,6 +12,7 @@
 // esperar al final espera `finished`; quien no (`nowait`), sigue.
 
 import { Application, Assets, type Texture } from 'pixi.js';
+import { isScreenEffect } from '../core/parser/transitions.ts';
 import type { FrameStyle, Mood, SplatKind, Transition, TransitionEffect } from '../core/parser/Instruction.ts';
 import { parseDuration } from '../core/duration.ts';
 import { positionToX } from '../core/stagePosition.ts';
@@ -50,8 +51,6 @@ const STILL: Playing = Object.freeze({ finished: Promise.resolve() });
 const loadTexture = createFormatResolver((url: string) => Assets.load<Texture>(url));
 
 const isFade = (effect: TransitionEffect) => effect === 'black' || effect === 'white';
-const isScreenEffect = (effect: string): effect is Exclude<TransitionEffect, 'black' | 'white'> =>
-    effect === 'iris' || isPicture(effect as TransitionEffect);
 
 /** Capa del DOM cuya opacidad anima el director. */
 class Veil {
@@ -381,7 +380,8 @@ export class Renderer {
     async #reveal(ms: number = this.#coverMs): Promise<void> {
         const cover = this.#cover;
         if (cover.closed === 0) return;
-        if (cover.effect === 'iris' && cover.closing) cover.dress({ effect: 'iris' }); // se abre desde el centro
+        // Iris y líneas se abren desde el centro.
+        if ((cover.effect === 'iris' || cover.effect === 'lines') && cover.closing) cover.dress({ effect: cover.effect });
         cover.closing = false;
         const ease = this.#isFade ? 'ease-in-out' : cover.effect === 'burn' ? 'ease-in' : 'linear';
         await this.#director.to(cover, 'alpha', { closed: 0 }, ms, ease, cover.apply);
