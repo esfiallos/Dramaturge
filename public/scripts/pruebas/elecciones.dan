@@ -1,0 +1,30 @@
+# Prueba de estilos de texto y elecciones. Escena de ensayo: no es parte de la historia.
+pawn valeria
+
+bg.set forest fade 1s
+show valeria:neutral at center fade
+
+valeria:neutral "Hay palabras que {rojo}pesan{/rojo}, otras que {azul}calman{/azul} y otras que {dorado}brillan{/dorado}."
+valeria:neutral "Con {b}fuerza{/b}, con {i}duda{/i}, o con {color #7a3fa0}un color {b}propio{/b}{/color}."
+narrate "En la narración, lo que se destaca va {i}recto{/i}. ¿Y ahora?"
+choice
+    option "Seguir el {azul}río{/azul}"
+        set flag.camino = rio
+        set inventory.add piedra_lisa
+        valeria:neutral "El río siempre lleva a alguna parte."
+    option "Entrar en el bosque"
+        set flag.camino = bosque
+        valeria:neutral "Espero no perderme."
+    option "Volver atrás" if flag.camino == rio
+        narrate "Esta opción solo se ofrece si ya elegiste el río."
+endchoice
+
+valeria:neutral "Una más, ahora con mi cuadro a la vista."
+choice
+    option "Lanzar la piedra" if inventory.has piedra_lisa
+        set inventory.remove piedra_lisa
+        narrate "La piedra rebota tres veces."
+    option "Esperar"
+        narrate "No pasa nada."
+endchoice
+narrate "Fin de la prueba."

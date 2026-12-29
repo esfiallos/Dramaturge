@@ -30,6 +30,10 @@ Motor propio de novela visual (misterio, aventura, mundo fantástico). **Dramatu
 | Manchas / emociones / pasar la página | `src/modules/stage/splats.ts` / `moods.ts` / `paper.ts` (CSS en `overlays.css`) |
 | Fichas: pantalla / datos | `src/ui/screens/cast/` / `public/characters.json` |
 | Lugares y sus fondos: datos / página (`/dev/places.html`) y sus reglas | `public/places.json` / `dev/places.ts`, `dev/places/rules.ts` |
+| Portadas y cuándo sale cada una: datos / página (`/dev/title.html`) y sus reglas / cuál toca | `public/title.json` / `dev/title.ts`, `dev/title/rules.ts` / `src/core/titles.ts` |
+| Galería: datos / página (`/dev/gallery.html`) y sus reglas / qué ve el jugador | `public/gallery.json` / `dev/gallery.ts`, `dev/gallery/rules.ts` / `src/core/gallery.ts` |
+| Estilos del texto (`{rojo}`, `{b}`): reglas / pintarlos / colores | `src/core/markup.ts` / `src/modules/richText.ts` / `tokens.css`, `rich.css` |
+| Elecciones: panel del juego / ficha del editor | `src/ui/screens/game/ChoicePanel.ts`, `choice.css` / `dev/editor/inspector.ts` |
 | Esferas y barrido / fondo vivo y parallax | `src/modules/stage/veils.ts` / `ambient.ts` |
 | Personajes, fondo, cámara / cuadro de texto y fundidos | `src/modules/stage/` / `src/modules/Renderer.ts`, `Typewriter.ts` |
 | Herramientas de desarrollo | `dev/` (piezas comunes en `dev/shared/`) |

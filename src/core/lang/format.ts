@@ -50,6 +50,18 @@ type Writer = (values: Values) => string;
 
 const shake: Writer = (v) => words(`camera shake ${canonicalDuration(v.time)}`, v.intensity, v.nowait && 'nowait');
 
+/** Cuándo se ofrece una opción: con un dato, un objeto o unos puntos. */
+export type OptionIf = 'flag' | 'item' | 'score';
+const OPTION_IF: Record<OptionIf, Writer> = {
+    flag:  (v) => `flag.${v.key} ${v.op} ${v.value}`,
+    item:  (v) => `inventory.has ${v.item}`,
+    score: (v) => `score ${v.op} ${v.value}`,
+};
+/** Para que sea válida desde que se elige la condición. */
+const OPTION_DEFAULTS: Record<OptionIf, Values> = {
+    flag: { key: 'nombre', op: '==', value: 'true' }, item: { item: 'objeto' }, score: { op: '>=', value: '50' },
+};
+
 const WRITERS: Record<Exclude<MatchedInstruction['type'], 'UNKNOWN'> | 'COMMENT', Writer> = {
     COMMENT:   (v) => `# ${v.text ?? ''}`,
     DIALOGUE:  (v) => words(`${v.actor}:${v.pose}`, quote(v.text), v.vo && `[${v.vo}]`),
@@ -97,6 +109,9 @@ const WRITERS: Record<Exclude<MatchedInstruction['type'], 'UNKNOWN'> | 'COMMENT'
     IF_FLAG:      (v) => `if flag.${v.key} ${v.op} ${v.value}`,
     IF_SCORE:     (v) => `if score ${v.op} ${v.value}`,
     IF_INVENTORY: (v) => `if inventory.has ${v.item}`,
+    CHOICE:       () => 'choice',
+    OPTION:       (v) => words(`option ${quote(v.text)}`, v.if && `if ${OPTION_IF[v.if as OptionIf]({ ...OPTION_DEFAULTS[v.if as OptionIf], ...v })}`),
+    ENDCHOICE:    () => 'endchoice',
     ELSE:         () => 'else',
     ENDIF:        () => 'endif',
 };
@@ -114,6 +129,13 @@ export function valuesOf(instruction: Statement['instruction']): Values {
     for (const [key, value] of Object.entries(instruction)) {
         if (key === 'type' || key === 'line' || key === 'children' || value === undefined || value === false) continue;
         values[key] = Array.isArray(value) ? value.join(', ') : String(value);
+    }
+    if (instruction.type === 'CHOICE') return {};
+    if (instruction.type === 'OPTION') {
+        const { text, condition } = instruction;
+        if (!condition) return { text };
+        const { type, line: _line, ...data } = condition;
+        return { text, if: ({ IF_FLAG: 'flag', IF_INVENTORY: 'item', IF_SCORE: 'score' } as const)[type], ...data };
     }
     if (instruction.type === 'FX_SHAKE') return { time: values.duration };
     return values;

@@ -14,6 +14,7 @@
  */
 const TIME = String.raw`\d+(?:\.\d+)?(?:ms|s)`;
 const NUM  = String.raw`\d*\.?\d+`;
+const OPERATOR = '==|!=|>=|<=|>|<';
 
 /** Final común de las acciones de escena: `[duración] [curva] [nowait]`. */
 const TIMING = String.raw`(?:\s+(?<time>${TIME})\b)?(?:\s+(?<ease>ease-in-out|ease-in|ease-out|linear)\b)?(?:\s+(?<nowait>nowait)\b)?`;
@@ -156,6 +157,17 @@ export const KDN_GRAMMAR = {
 
     // if inventory.has llave_maestra
     IF_INVENTORY: /^if\s+inventory\.has\s+(?<item>\w+)/,
+
+    // ── Elecciones ────────────────────────────────────────────────────────────
+    CHOICE:    /^choice$/,
+    ENDCHOICE: /^endchoice$/,
+
+    // option "Confiar en Miki"
+    // option "Abrir la puerta" if inventory.has llave
+    OPTION: new RegExp(String.raw`^option\s+"(?<text>(?:[^"\\]|\\.)+)"(?:\s+if\s+(?:`
+        + String.raw`flag\.(?<key>\w+)\s*(?<op>${OPERATOR})\s*(?<value>\d+(?:\.\d+)?|\w+)`
+        + String.raw`|score\s*(?<scoreOp>${OPERATOR})\s*(?<score>-?\d+(?:\.\d+)?)`
+        + String.raw`|inventory\.has\s+(?<item>\w+)))?(?=\s*(?:#|$))`),
 
     ELSE:  /^else$/,
     ENDIF: /^endif$/,

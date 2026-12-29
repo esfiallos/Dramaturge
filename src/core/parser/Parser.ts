@@ -1,9 +1,12 @@
 // src/core/parser/Parser.ts
 
 import { KDN_GRAMMAR } from './Grammar.ts';
-import { diagnoseUnknownLine, formatDiagnostic, type Diagnostic } from './Diagnostics.ts';
+import { diagnoseMarkup, diagnoseUnknownLine, formatDiagnostic, type Diagnostic } from './Diagnostics.ts';
+import { parseMarkup } from '../markup.ts';
 import type {
+    ChoiceInstruction,
     ComparisonOp,
+    Condition,
     CondJumpInstruction,
     Ease,
     FrameStyle,
@@ -45,6 +48,14 @@ interface ParseRule {
     build: (groups: Groups, line: number) => MatchedInstruction;
 }
 
+/** Elección abierta durante la compilación. */
+interface ChoiceFrame {
+    choice: ChoiceInstruction;
+    /** Saltos al final de cada opción, que llevan tras `endchoice`. */
+    exits: JumpInstruction[];
+    line: number;
+}
+
 /** Bloque `if` abierto durante la compilación: el salto que falta resolver. */
 interface ConditionalFrame {
     pendingJump: CondJumpInstruction | JumpInstruction;
@@ -73,7 +84,7 @@ export interface Statement extends Span {
     /** Primera y última línea física (0-based). */
     line: number;
     endLine: number;
-    /** Cuántos bloques `if` o `parallel` la contienen. */
+    /** Cuántos niveles de `if`, `parallel`, `choice` u `option` la contienen. */
     depth: number;
     /** Lugar de cada campo. En un texto de varias líneas, solo el de `text`. */
     fields: Record<string, Span>;
@@ -128,8 +139,16 @@ function timing(g: Groups): Timing {
     };
 }
 
+/** Condición de una `option`; undefined si se ofrece siempre. */
+function optionCondition(g: Groups, line: number): Condition | undefined {
+    if (g.key)   return { type: 'IF_FLAG', key: g.key, op: g.op as ComparisonOp, value: g.value!, line };
+    if (g.score) return { type: 'IF_SCORE', op: g.scoreOp as ComparisonOp, value: g.score, line };
+    if (g.item)  return { type: 'IF_INVENTORY', item: g.item, line };
+    return undefined;
+}
+
 /** Regla de una instrucción sin campos (`else`, `endif`, `end`). */
-function marker<T extends 'ELSE' | 'ENDIF' | 'END'>(type: T, regex: RegExp): ParseRule {
+function marker<T extends 'ELSE' | 'ENDIF' | 'END' | 'ENDCHOICE'>(type: T, regex: RegExp): ParseRule {
     return { type, regex, build: (_groups, line) => ({ type, line }) };
 }
 
@@ -137,6 +156,17 @@ function marker<T extends 'ELSE' | 'ENDIF' | 'END'>(type: T, regex: RegExp): Par
 
 /** Grupos de la gramática que contienen texto entre comillas. */
 const QUOTED_TEXT_GROUPS = ['text', 'passText', 'failText', 'title'];
+
+/** Textos que lee el jugador en el cuadro: admiten estilos. */
+function storyTexts(instruction: MatchedInstruction): string[] {
+    switch (instruction.type) {
+        case 'DIALOGUE':
+        case 'OPTION':
+        case 'NARRATE': return [instruction.text];
+        case 'PUZZLE':  return [instruction.passText, instruction.failText];
+        default:        return [];
+    }
+}
 
 /** ¿Queda una comilla abierta? Cuenta las comillas no escapadas. */
 function hasOpenQuote(line: string): boolean {
@@ -287,6 +317,15 @@ const PARSE_RULES: ParseRule[] = [
     })),
     rule('IF_SCORE', KDN_GRAMMAR.IF_SCORE, g => ({ op: g.op as ComparisonOp, value: g.value })),
     rule('IF_INVENTORY', KDN_GRAMMAR.IF_INVENTORY, g => ({ item: g.item })),
+    rule('CHOICE', KDN_GRAMMAR.CHOICE, () => ({ options: [], targetIndex: -1 })),
+    {
+        type: 'OPTION', regex: KDN_GRAMMAR.OPTION,
+        build: (g, line) => {
+            const condition = optionCondition(g, line);
+            return { type: 'OPTION', text: g.text!, ...(condition && { condition }), line };
+        },
+    },
+    marker('ENDCHOICE', KDN_GRAMMAR.ENDCHOICE),
     marker('ELSE',  KDN_GRAMMAR.ELSE),
     marker('ENDIF', KDN_GRAMMAR.ENDIF),
 ];
@@ -307,7 +346,7 @@ const PARALLEL_CHILDREN: ReadonlySet<string> = new Set<ParallelChild['type']>([
  *      produciendo un array plano de instrucciones tipadas.
  *   2. **Group** — cada `parallel … end` se pliega en una sola instrucción
  *      con las acciones que contiene.
- *   3. **Resolve** — los marcadores `IF/ELSE/ENDIF` se convierten en
+ *   3. **Resolve** — los marcadores `IF/ELSE/ENDIF` y `CHOICE/OPTION/ENDCHOICE` se convierten en
  *      instrucciones de salto (`COND_JUMP` / `JUMP`) con índices absolutos.
  *      El Engine ejecuta saltos directamente sin conocer la estructura de bloques.
  *
@@ -376,7 +415,9 @@ export class KParser {
             offset += line.length + 1;
         }
 
-        let depth = 0;
+        /** Bloques abiertos y cuántos niveles ocupa cada uno: una elección, dos dentro de una opción. */
+        const blocks: { isChoice: boolean; levels: number }[] = [];
+        const depthNow = () => blocks.reduce((total, { levels }) => total + levels, 0);
         return all.map((entry) => {
             const { text, lineIndex, endLineIndex, isUnterminated } = entry;
             const from = lineStarts[lineIndex] + entry.column - 1;
@@ -392,14 +433,25 @@ export class KParser {
             if (isEmptyText && 'text' in instruction) instruction.text = '';
 
             const { type } = instruction;
-            const opens  = type === 'PARALLEL' || type.startsWith('IF_');
-            const closes = type === 'END' || type === 'ENDIF';
-            if (closes || type === 'ELSE') depth = Math.max(depth - 1, 0);
+            const block = blocks.at(-1);
+            let depth = depthNow();
+            if (block && !block.isChoice && ['END', 'ENDIF', 'ELSE'].includes(type)) {
+                depth--;
+                if (type !== 'ELSE') blocks.pop();
+            } else if (block?.isChoice && type === 'OPTION') {
+                block.levels = 1;
+                depth = depthNow();
+                block.levels = 2;
+            } else if (block?.isChoice && type === 'ENDCHOICE') {
+                blocks.pop();
+                depth = depthNow();
+            } else if (type === 'PARALLEL' || type === 'CHOICE' || type.startsWith('IF_')) {
+                blocks.push({ isChoice: type === 'CHOICE', levels: 1 });
+            }
             const statement: Statement = {
                 instruction, from, to, line: lineIndex, endLine: endLineIndex, depth,
                 fields: fieldSpans(instruction, rawScript.slice(from, to), from, endLineIndex > lineIndex, isEmptyText),
             };
-            if (opens || type === 'ELSE') depth++;
             return statement;
         });
     }
@@ -411,7 +463,7 @@ export class KParser {
     #matchAllLines(lines: string[], diagnostics: Diagnostic[]): MatchedInstruction[] {
         const instructions: MatchedInstruction[] = [];
 
-        for (const { text, lineIndex, column, isUnterminated } of this.#joinLogicalLines(lines)) {
+        for (const { text, lineIndex, endLineIndex, column, isUnterminated } of this.#joinLogicalLines(lines)) {
             if (isUnterminated) {
                 diagnostics.push({
                     line:       lineIndex + 1,
@@ -435,6 +487,13 @@ export class KParser {
                     message:    `Se ignora \`${rest}\`: no forma parte de la instrucción.`,
                     suggestion: 'Revisa el orden de las opciones, o bórralo.',
                 });
+            }
+            for (const story of storyTexts(instruction)) {
+                for (const problem of parseMarkup(story).problems) {
+                    // En un texto de varias líneas la columna no se conoce: se señala su principio.
+                    const at = endLineIndex > lineIndex ? 0 : Math.max(text.indexOf(problem.tag), 0);
+                    diagnostics.push(diagnoseMarkup(problem, lineIndex + 1, column + at));
+                }
             }
         }
 
@@ -571,10 +630,43 @@ export class KParser {
      *   IF_*      → COND_JUMP { targetIndex: índice tras ENDIF }
      *   ...cuerpo...
      *   ENDIF     → (eliminado)
+     *
+     * Resultado para `choice / option… / endchoice`:
+     *   CHOICE    → CHOICE    { options: [{ targetIndex: su primer paso }], targetIndex: tras ENDCHOICE }
+     *   ...cuerpo de una opción...
+     *   JUMP      → { targetIndex: tras ENDCHOICE }
      */
     #compileConditionalBlocks(matchedInstructions: MatchedInstruction[], diagnostics: Diagnostic[]): Instruction[] {
         const compiledOutput: Instruction[]          = [];
-        const pendingJumpsStack: ConditionalFrame[] = [];
+        const openBlocks: (ConditionalFrame | ChoiceFrame)[] = [];
+        const problem = (line: number, message: string, suggestion: string) =>
+            diagnostics.push({ line: line + 1, column: 1, severity: 'error', message, suggestion });
+
+        /** El `if` más interno, salvo que haya una elección abierta dentro de él. */
+        const currentIf = () => {
+            const block = openBlocks.at(-1);
+            return block && 'pendingJump' in block ? block : undefined;
+        };
+        /** La elección más interna. Un `if` sin cerrar dentro de ella se cierra aquí. */
+        const currentChoice = (): ChoiceFrame | undefined => {
+            if (!openBlocks.some((block) => 'choice' in block)) return undefined;
+            for (let block; (block = openBlocks.at(-1)!); openBlocks.pop()) {
+                if ('choice' in block) return block;
+                problem(block.line, 'Este `if` no tiene `endif`.', 'Ciérralo con `endif` antes de que acabe la opción.');
+                block.pendingJump.targetIndex = compiledOutput.length;
+            }
+        };
+        /** Lo que hay tras una opción no debe caer en la siguiente. */
+        const leaveOption = ({ choice, exits }: ChoiceFrame, line: number) => {
+            if (!choice.options.length) return;
+            const exit: JumpInstruction = { type: 'JUMP', targetIndex: -1, line };
+            exits.push(exit);
+            compiledOutput.push(exit);
+        };
+        const closeChoice = ({ choice, exits, line }: ChoiceFrame) => {
+            for (const target of [choice, ...exits]) target.targetIndex = compiledOutput.length;
+            if (!choice.options.length) problem(line, 'Esta elección no tiene opciones.', 'Añade al menos dos: `option "Texto"`.');
+        };
 
         for (const instruction of matchedInstructions) {
 
@@ -585,11 +677,11 @@ export class KParser {
                     targetIndex: -1, // se rellena al encontrar ELSE o ENDIF
                     line:        instruction.line,
                 };
-                pendingJumpsStack.push({ pendingJump: conditionalJump, hasElse: false, line: instruction.line, column: 1 });
+                openBlocks.push({ pendingJump: conditionalJump, hasElse: false, line: instruction.line, column: 1 });
                 compiledOutput.push(conditionalJump);
 
             } else if (instruction.type === 'ELSE') {
-                const currentFrame = pendingJumpsStack[pendingJumpsStack.length - 1];
+                const currentFrame = currentIf();
                 if (!currentFrame) {
                     diagnostics.push({
                         line: instruction.line + 1, column: 1, severity: 'error',
@@ -620,7 +712,7 @@ export class KParser {
                 compiledOutput.push(unconditionalJump);
 
             } else if (instruction.type === 'ENDIF') {
-                const currentFrame = pendingJumpsStack.pop();
+                const currentFrame = currentIf();
                 if (!currentFrame) {
                     diagnostics.push({
                         line: instruction.line + 1, column: 1, severity: 'error',
@@ -632,14 +724,48 @@ export class KParser {
 
                 // El último jump pendiente apunta al índice actual (tras el ENDIF)
                 currentFrame.pendingJump.targetIndex = compiledOutput.length;
+                openBlocks.pop();
                 // ENDIF no emite instrucción — se elimina del output
 
+            } else if (instruction.type === 'CHOICE') {
+                const choice: ChoiceInstruction = { ...instruction, options: [] };
+                openBlocks.push({ choice, exits: [], line: choice.line });
+                compiledOutput.push(choice);
+
+            } else if (instruction.type === 'OPTION') {
+                const frame = currentChoice();
+                if (!frame) {
+                    problem(instruction.line, '`option` fuera de una elección.', 'Va dentro de un bloque `choice … endchoice`.');
+                    continue;
+                }
+                leaveOption(frame, instruction.line);
+                const { text, condition } = instruction;
+                frame.choice.options.push({ text, ...(condition && { condition }), targetIndex: compiledOutput.length });
+
+            } else if (instruction.type === 'ENDCHOICE') {
+                const frame = currentChoice();
+                if (!frame) {
+                    problem(instruction.line, '`endchoice` sin un `choice` abierto.', 'Sobra este `endchoice`, o falta el `choice` que lo abre.');
+                    continue;
+                }
+                closeChoice(frame);
+                openBlocks.pop();
+
             } else if (instruction.type !== 'END') { // los `end` ya se agruparon
+                const block = openBlocks.at(-1);
+                if (block && 'choice' in block && !block.choice.options.length && instruction.type !== 'UNKNOWN') {
+                    problem(instruction.line, 'Esto no ocurrirá nunca: está antes de la primera `option`.', 'Muévelo antes de `choice` o dentro de una opción.');
+                }
                 compiledOutput.push(instruction);
             }
         }
 
-        for (const unclosedFrame of pendingJumpsStack) {
+        for (const unclosedFrame of openBlocks) {
+            if ('choice' in unclosedFrame) {
+                closeChoice(unclosedFrame);
+                problem(unclosedFrame.line, 'Este `choice` no tiene `endchoice`.', 'Cierra el bloque con `endchoice` en su propia línea.');
+                continue;
+            }
             diagnostics.push({
                 line: unclosedFrame.line + 1, column: unclosedFrame.column, severity: 'error',
                 message:    'Este `if` no tiene `endif`.',

@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="icon" type="image/svg+xml" href="/assets/icons/favicon.svg">
+    <title>Pantalla de título · Dramaturge</title>
+    <!-- Estilos aquí y no en el JS: así la página nunca se ve a medio vestir. -->
+    <link rel="stylesheet" href="/src/ui/styles/tokens.css">
+    <link rel="stylesheet" href="/dev/shared/dev.css">
+    <link rel="stylesheet" href="/dev/title.css">
+    <script type="module" src="./shared/shell.js" blocking="render"></script>
+</head>
+<body data-page="title">
+    <div class="toolbar">
+        <strong id="title-count"></strong>
+        <span class="muted">El jugador ve la última de la lista cuya condición se cumple. Se guarda solo.</span>
+        <span class="spacer"></span>
+        <button type="button" class="btn btn--primary" data-icon="plus" id="btn-new">Nueva portada</button>
+    </div>
+    <main class="titles">
+        <nav id="title-list" class="panel" aria-label="Portadas, en orden"></nav>
+        <section id="title-form" class="panel"></section>
+        <section class="panel titles__preview">
+            <h2>Así se ve</h2>
+            <!-- `inert`: es el juego de verdad, y sus botones tocarían las partidas. -->
+            <iframe id="title-preview" title="Vista previa de la portada" inert></iframe>
+        </section>
+    </main>
+    <script type="module" src="./title.ts"></script>
+</body>
+</html>

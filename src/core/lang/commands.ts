@@ -5,6 +5,7 @@
 // editor. Añadir un comando al lenguaje incluye añadirlo aquí.
 
 import { SLOT_X } from '../stagePosition.ts';
+import { plainText } from '../markup.ts';
 import { TIMING } from '../../modules/stage/presets.ts';
 import type { Statement } from '../parser/Parser.ts';
 import { EMPTY_TITLE, formatInstruction, INDENT, titleSpan, type Values, type WritableType } from './format.ts';
@@ -14,7 +15,7 @@ export type Group = 'text' | 'actor' | 'scene' | 'camera' | 'audio' | 'puzzle' |
 /** De dónde salen los valores posibles de un campo. */
 export type FieldKind =
     | 'actor' | 'pose' | 'background' | 'music' | 'sound' | 'puzzle' | 'scene'
-    | 'position' | 'target' | 'choice' | 'toggle' | 'duration' | 'number' | 'line' | 'text' | 'name' | 'voice' | 'cast' | 'place' | 'fact';
+    | 'position' | 'target' | 'choice' | 'toggle' | 'duration' | 'number' | 'line' | 'text' | 'name' | 'voice' | 'cast' | 'place' | 'fact' | 'cg';
 
 export interface Field {
     key: string;
@@ -40,6 +41,7 @@ export interface Names {
     scene(id: string): string;
     place(id: string): string;
     fact(actor: string, id: string): string;
+    cg(id: string): string;
 }
 
 export interface Command {
@@ -56,6 +58,8 @@ export interface Command {
     summary: (values: Values, names: Names) => string;
     /** Líneas que cierran un bloque. */
     closing?: WritableType[];
+    /** Todo el bloque, si al insertarlo trae más que la apertura y el cierre. */
+    block?: string[];
     /** No se ofrece para insertar. */
     hidden?: boolean;
 }
@@ -119,6 +123,7 @@ const entranceFields = (going: boolean): Field[] => [
 const FLAG_KEY: Field = { key: 'key', label: 'Dato', kind: 'name', help: 'Un nombre para recordarlo, sin espacios: miki_confio.' };
 const FLAG_VALUE: Field = { key: 'value', label: 'Valor', kind: 'name', help: 'true (sí), false (no), un número o una palabra.' };
 const OPERATOR: Field = { key: 'op', label: 'Comparación', kind: 'choice', options: choice(OPERATORS) };
+const POINTS: Field = { key: 'value', label: 'Puntos', kind: 'number', step: 1 };
 const ITEM: Field = { key: 'item', label: 'Objeto', kind: 'name', help: 'El mismo nombre que pide el acertijo: llave_maestra.' };
 
 // ─── Piezas de los resúmenes ──────────────────────────────────────────────────
@@ -263,10 +268,11 @@ export const COMMANDS: Command[] = [
     {
         id: 'cg', type: 'UNLOCK', group: 'scene', label: 'Desbloquear ilustración', help: 'La añade a la galería del jugador.',
         fields: [
-            { key: 'cgId', label: 'Ilustración', kind: 'name', help: 'Nombre del archivo en assets/cg, sin extensión.' },
-            { key: 'title', label: 'Título en la galería', kind: 'line', optional: true },
+            { key: 'cgId', label: 'Ilustración', kind: 'cg', help: 'Las ilustraciones, con su título y su imagen, se añaden en «Galería».' },
+            // Forma antigua: ahora el título está en la galería.
+            { key: 'title', label: 'Título si no está en la galería', kind: 'line', optional: true, when: ({ title }) => Boolean(title) },
         ],
-        initial: { cgId: 'cg_01' }, summary: (v) => `Desbloquea la ilustración ${v.title || v.cgId}`,
+        initial: { cgId: '' }, summary: (v, names) => `Desbloquea la ilustración: ${names.cg(v.cgId!)}`,
     },
 
     // ── Cámara ──
@@ -342,6 +348,28 @@ export const COMMANDS: Command[] = [
 
     // ── Historia ──
     {
+        id: 'choice', type: 'CHOICE', group: 'logic', label: 'Elección', help: 'El jugador elige entre varias opciones. Lo que hay bajo cada una ocurre solo si se elige.',
+        fields: [], initial: {}, summary: () => 'El jugador elige',
+        block: ['choice', `${INDENT}option "Primera opción"`, INDENT + INDENT, `${INDENT}option "Segunda opción"`, INDENT + INDENT, 'endchoice'],
+    },
+    {
+        id: 'option', type: 'OPTION', group: 'logic', label: 'Opción', help: 'Lo que lee el jugador. Al quitarla se va también lo que lleva dentro.', hidden: true,
+        fields: [
+            { key: 'text', label: 'Texto', kind: 'line' },
+            {
+                key: 'if', label: 'Se ofrece', kind: 'choice', optional: true, placeholder: 'Siempre',
+                options: choice({ flag: 'Si un dato lo cumple', item: 'Si lleva un objeto', score: 'Si tiene puntos' }),
+            },
+            ...[FLAG_KEY, OPERATOR, FLAG_VALUE].map((field) => ({ ...field, when: (v: Values) => v.if === 'flag' })),
+            { ...ITEM, when: (v) => v.if === 'item' },
+            ...[OPERATOR, POINTS].map((field) => ({ ...field, when: (v: Values) => v.if === 'score' })),
+        ],
+        initial: { text: 'Nueva opción' },
+        summary: (v) => join(plainText(v.text ?? ''), v.if === 'flag' && `solo si ${v.key} ${OPERATORS[v.op as keyof typeof OPERATORS]} ${flagText(v.value)}`,
+            v.if === 'item' && `solo si lleva ${v.item}`, v.if === 'score' && `solo si el puntaje ${OPERATORS[v.op as keyof typeof OPERATORS]} ${v.value}`),
+    },
+    { id: 'endchoice', type: 'ENDCHOICE', group: 'logic', label: 'Fin de la elección', help: 'A partir de aquí ocurre siempre, se elija lo que se elija.', fields: [], initial: {}, summary: () => 'Fin de la elección', hidden: true },
+    {
         id: 'if-flag', type: 'IF_FLAG', group: 'logic', label: 'Si… (dato)', help: 'Muestra una parte solo si un dato lo cumple.',
         fields: [FLAG_KEY, OPERATOR, FLAG_VALUE], initial: { key: 'nombre', op: '==', value: 'true' }, closing: ['ELSE', 'ENDIF'],
         summary: (v) => `Si ${v.key} ${OPERATORS[v.op as keyof typeof OPERATORS]} ${flagText(v.value)}`,
@@ -352,7 +380,7 @@ export const COMMANDS: Command[] = [
     },
     {
         id: 'if-score', type: 'IF_SCORE', group: 'logic', label: 'Si tiene puntos', help: 'Según los puntos de los acertijos.',
-        fields: [OPERATOR, { key: 'value', label: 'Puntos', kind: 'number', step: 1 }],
+        fields: [OPERATOR, POINTS],
         initial: { op: '>=', value: '50' }, closing: ['ELSE', 'ENDIF'],
         summary: (v) => `Si el puntaje ${OPERATORS[v.op as keyof typeof OPERATORS]} ${v.value}`,
     },
@@ -401,6 +429,7 @@ export function commandFor(instruction: Statement['instruction']): Command | nul
 
 /** El texto de un comando nuevo. Los bloques llegan cerrados y con sitio para escribir. */
 export function newCommandText(command: Command, values: Values, indent = ''): string {
+    if (command.block) return command.block.map((line) => indent + line).join('\n');
     const lines = [indent + formatInstruction(command.type, values)];
     for (const type of command.closing ?? []) lines.push(indent + INDENT, indent + formatInstruction(type, {}));
     return lines.join('\n');

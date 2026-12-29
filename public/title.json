@@ -1,0 +1,23 @@
+[
+    {
+        "id": "inicial",
+        "name": "Inicial"
+    },
+    {
+        "id": "capitulo_1",
+        "name": "Tras el capítulo 1",
+        "subtitle": "El bosque ya sabe tu nombre",
+        "image": "bg/forest.jpg",
+        "sprite": {
+            "character": "valeria",
+            "pose": "neutral"
+        },
+        "music": "track_01",
+        "when": {
+            "flag": {
+                "key": "cap01_completo",
+                "value": "true"
+            }
+        }
+    }
+]

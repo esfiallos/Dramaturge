@@ -63,6 +63,17 @@ export interface PuzzleResult {
  */
 export type PuzzleResolver = (puzzleId: string) => Promise<boolean | PuzzleResult>;
 
+/** Lo que se le ofrece al jugador en una elección. */
+export interface ChoiceQuestion {
+    /** Narración a la que responde, si es lo último que se leyó: su cuadro taparía las opciones. */
+    prompt: string | null;
+    /** Textos de las opciones, con sus estilos. */
+    options: string[];
+}
+
+/** Muestra las opciones y devuelve la posición de la elegida. */
+export type ChoiceResolver = (question: ChoiceQuestion) => Promise<number>;
+
 /** Carga y ejecuta otra escena `.dan`. */
 export type SceneLoader = (target: string, fadeColor: 'black' | 'white' | null) => Promise<void>;
 
@@ -72,6 +83,8 @@ export type SceneLoader = (target: string, fadeColor: 'black' | 'white' | null) 
 export interface BacklogEntry {
     speaker: string | null;
     text: string;
+    /** Es una opción que eligió el jugador. */
+    chosen?: boolean;
 }
 
 /**
@@ -98,6 +111,9 @@ export interface EngineHooks {
     /** Si el modo skip está activo. */
     getSkipMode(): boolean;
     getPuzzleResolver(): PuzzleResolver | null;
+    getChoiceResolver(): ChoiceResolver | null;
+    /** Una elección siempre detiene el salto de texto. */
+    stopSkip(): void;
     getSceneLoader(): SceneLoader | null;
     /** Bloquea o desbloquea el avance por input del jugador. */
     setBlocked(blocked: boolean): void;

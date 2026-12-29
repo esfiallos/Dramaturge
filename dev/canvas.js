@@ -14,6 +14,7 @@ import { NOVEL }            from '../src/novel.ts';
 import { PuzzleFlow }       from '../src/ui/PuzzleFlow.ts';
 import { ScreenManager }    from '../src/ui/ScreenManager.ts';
 import { loadTextSpeed }    from '../src/ui/textSpeed.ts';
+import { ChoicePanel }      from '../src/ui/screens/game/ChoicePanel.ts';
 import { createStageView }  from '../src/ui/screens/game/GameScreen.ts';
 
 const channel = new BroadcastChannel('dan-debug');
@@ -37,7 +38,8 @@ else fail(new Error('No hay guion que mostrar. Escribe una escena en el editor.'
 async function boot() {
     let engine;
     const game = document.createElement('section');
-    game.append(createStageView(() => engine?.next()));
+    const choices = new ChoicePanel();
+    game.append(createStageView(() => { if (!choices.active) engine?.next(); }, choices));
     const screens = new ScreenManager(document.getElementById('stage'));
     screens.register({ name: 'game', root: game });
     screens.replace('game');
@@ -51,6 +53,7 @@ async function boot() {
     const puzzleSystem = new PuzzleSystem(content, puzzles, NOVEL.puzzleHost, () => engine.state);
     const sceneManager = new SceneManager(engine, parser);
     engine.puzzleResolver = (id) => puzzleSystem.open(id);
+    engine.choiceResolver = (question) => choices.ask(question);
     engine.sceneLoader    = (target, fade) => sceneManager.goto(target, fade);
 
     const emitScript = () => emit('parsed', { instructions: engine.instructions });
@@ -79,6 +82,7 @@ async function boot() {
     });
 
     document.addEventListener('keydown', (event) => {
+        if (choices.onKey(event) || choices.active) return;
         if (puzzles.active || (event.code !== 'Space' && event.code !== 'Enter')) return;
         if (/** @type {Element} */ (event.target).closest('input, button, a')) return;
         event.preventDefault();

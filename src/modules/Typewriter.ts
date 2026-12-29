@@ -3,6 +3,9 @@
 // Escribe el texto carácter a carácter. El texto completo está colocado desde
 // el principio, con lo que falta invisible: ninguna palabra salta de línea.
 
+import { parseMarkup } from '../core/markup.ts';
+import { richText, styledSpan } from './richText.ts';
+
 /** Velocidades que elige el jugador, en ms por carácter. */
 export const TEXT_SPEEDS = Object.freeze({ slow: 48, normal: 30, fast: 15, instant: 0 });
 export type TextSpeed = keyof typeof TEXT_SPEEDS;
@@ -36,20 +39,25 @@ export function revealTimes(chars: string[], charMs: number): number[] {
     });
 }
 
+/** Un tramo con su estilo: lo ya escrito y lo que falta. */
+interface Stretch {
+    chars: string[];
+    /** Cuántos caracteres hay antes de él. */
+    start: number;
+    shown: HTMLSpanElement;
+    hidden: HTMLSpanElement;
+}
+
 export class Typewriter {
     charMs: number = TEXT_SPEEDS.normal;
     /** Cuánto se alarga lo que elige el jugador; 1, nada. */
     drag = 1;
 
-    readonly #shown  = document.createElement('span');
-    readonly #hidden = document.createElement('span');
     #frame = 0;
     #text  = '';
     #onDone: (() => void) | null = null;
 
-    constructor(private readonly element: HTMLElement) {
-        this.#hidden.style.visibility = 'hidden';
-    }
+    constructor(private readonly element: HTMLElement) {}
 
     /** true mientras quedan caracteres por aparecer. */
     get isTyping(): boolean {
@@ -63,6 +71,7 @@ export class Typewriter {
         this.element.replaceChildren();
     }
 
+    /** @param text puede llevar estilos: `{rojo}no{/rojo}` */
     type(text: string, onDone: () => void): void {
         this.clear();
         this.#text   = text;
@@ -72,11 +81,9 @@ export class Typewriter {
             return;
         }
 
-        const chars = graphemes(text);
+        const stretches = this.#lay(text);
+        const chars = stretches.flatMap((stretch) => stretch.chars);
         const times = revealTimes(chars, this.charMs * this.drag);
-        this.#shown.textContent  = '';
-        this.#hidden.textContent = text;
-        this.element.append(this.#shown, this.#hidden);
 
         let count = 0, elapsed = 0;
         let last: number | null = null;
@@ -89,13 +96,32 @@ export class Typewriter {
                 this.finish();
                 return;
             }
-            if (count !== before) {
-                this.#shown.textContent  = chars.slice(0, count).join('');
-                this.#hidden.textContent = chars.slice(count).join('');
+            for (const { chars: own, start, shown, hidden } of stretches) {
+                if (count <= start || before >= start + own.length || count === before) continue;
+                shown.textContent  = own.slice(0, count - start).join('');
+                hidden.textContent = own.slice(count - start).join('');
             }
             this.#frame = requestAnimationFrame(tick);
         };
         this.#frame = requestAnimationFrame(tick);
+    }
+
+    /** Coloca el texto entero, invisible. */
+    #lay(text: string): Stretch[] {
+        let start = 0;
+        return parseMarkup(text).runs.map((run) => {
+            const span   = styledSpan(run.style);
+            const shown  = document.createElement('span');
+            const hidden = document.createElement('span');
+            hidden.style.visibility = 'hidden';
+            hidden.textContent = run.text;
+            span.append(shown, hidden);
+            this.element.append(span);
+            const chars = graphemes(run.text);
+            const stretch = { chars, start, shown, hidden };
+            start += chars.length;
+            return stretch;
+        });
     }
 
     /** Muestra el texto completo y avisa. */
@@ -104,7 +130,7 @@ export class Typewriter {
         if (!done) return;
         cancelAnimationFrame(this.#frame);
         this.#onDone = null;
-        this.element.textContent = this.#text;
+        this.element.replaceChildren(...richText(this.#text));
         done();
     }
 }

@@ -165,13 +165,15 @@ export class AudioManager {
      * @param {number} [fadeDurationMs]
      */
     stopBGM(fadeDurationMs = BGM_STOP_FADE_MS) {
-        if (!this.#activeBgmHowl?.playing()) return;
-        this.#activeBgmHowl.fade(this.#activeBgmHowl.volume(), 0, fadeDurationMs);
-        this.#activeBgmHowl.once('fade', () => {
-            this.#activeBgmHowl?.stop();
-            this.#activeBgmHowl     = null;
-            this.#activeBgmTrackName = null;
-        });
+        const howl = this.#activeBgmHowl;
+        if (!howl) return;
+        // Deja de ser la activa ya: la que empiece durante el fundido, aunque sea la misma, va aparte.
+        this.#activeBgmHowl      = null;
+        this.#activeBgmTrackName = null;
+        // Aún cargando o a la espera del primer clic: si no se quita, sonaría después. Muda: no hay fundido que avise.
+        if (!howl.playing() || howl.volume() === 0) return void howl.unload();
+        howl.once('fade', () => howl.unload());
+        howl.fade(howl.volume(), 0, fadeDurationMs);
     }
 
     /**

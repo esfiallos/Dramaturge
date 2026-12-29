@@ -107,6 +107,11 @@ gestiona en [`BACKLOG.md`](BACKLOG.md).
 - [x] Velocidad del texto en Ajustes; modo automático según la longitud
 - [ ] Ajustar tiempos por defecto tras probarlos en un navegador a 60 fps
 
+## Pantalla de título
+
+- [x] Portadas que cambian con la historia: título, fondo, personaje y música
+- [x] Página «Título» del taller, con vista previa
+
 ## Editor de escritura
 
 - [x] Escritura visual sobre el `.dan`, con modo Código (CodeMirror 6)
@@ -115,6 +120,9 @@ gestiona en [`BACKLOG.md`](BACKLOG.md).
 - [x] Guardar, abrir y crear escenas en `public/scripts/`
 - [x] Avisos de contenido inexistente (parte de DRM-031; falta actor sin `pawn`)
 - [x] «Probar desde aquí»
+- [x] Estilos de texto en el juego y desde la selección: menú «Estilo», Ctrl+B, Ctrl+I (DRM-036 y DRM-117)
+- [x] Elecciones: `choice`, con ficha para escribir, ordenar y condicionar las opciones (DRM-040)
+- [x] Página «Galería»: qué ilustraciones se desbloquean, con qué pista y en qué escena
 - [ ] Buscar dentro del guion: necesita `@codemirror/search`
 
 ## Acertijos

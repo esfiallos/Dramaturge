@@ -9,6 +9,8 @@ const PAGES = [
     { id: 'puzzles',    label: 'Acertijos',  icon: 'puzzle', href: '/dev/puzzles.html' },
     { id: 'characters', label: 'Personajes', icon: 'people', href: '/dev/characters.html' },
     { id: 'places',     label: 'Lugares',    icon: 'image',  href: '/dev/places.html' },
+    { id: 'gallery',    label: 'Galería',    icon: 'frame',  href: '/dev/gallery.html' },
+    { id: 'title',      label: 'Título',     icon: 'title',  href: '/dev/title.html' },
     { id: 'debug',      label: 'Depurar',    icon: 'bug',    href: '/dev/debug.html' },
 ];
 
@@ -19,7 +21,7 @@ function mountShell(current) {
     header.innerHTML = `
         <a class="shell__brand" href="/dev/editor.html"><span class="shell__logo">${logo}</span>Dramaturge <small>taller</small></a>
         <nav>${PAGES.map((page) => `
-            <a href="${page.href}" ${page.id === current ? 'aria-current="page"' : ''}>${icon(/** @type {any} */ (page.icon))}${page.label}</a>`).join('')}
+            <a href="${page.href}" title="${page.label}" ${page.id === current ? 'aria-current="page"' : ''}>${icon(/** @type {any} */ (page.icon))}${page.label}</a>`).join('')}
         </nav>
         <a class="shell__play" href="/">${icon('play')}Jugar</a>`;
     document.body.prepend(header);

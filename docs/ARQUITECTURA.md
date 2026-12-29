@@ -333,6 +333,44 @@ nunca encima de la pausa: si el jugador la tiene abierta, sigue delante.
 `ReadProgress` guarda en `localStorage` hasta dónde se leyó cada escena, para que
 Saltar funcione en partidas nuevas. Es provisional hasta DRM-091.
 
+### Portada que cambia con la historia
+
+`public/title.json` es una lista de portadas. Cada vez que se vuelve al título,
+`pickTitle` elige **la última cuya condición se cumple**: haber llegado a una escena
+(`ReadProgress`), que una marca haya tenido un valor (`FlagHistory`), o las dos.
+Ambos registros son de todas las partidas: empezar de nuevo no la hace retroceder.
+Lo que una portada no indica sale de `src/novel.ts` y del dibujo del motor.
+
+En desarrollo, `/?portada=<id>` enseña una portada sin mirar su condición y sin
+música; es la vista previa de `/dev/title.html`.
+
+### Galería
+
+`public/gallery.json` dice qué ilustraciones existen, en qué orden y con qué pista;
+`db.gallery`, cuáles ha conseguido el jugador. `galleryItems` (`src/core/gallery.ts`)
+une las dos cosas para la pantalla.
+
+---
+
+## Elecciones
+
+El parser compila `choice … endchoice` a una sola instrucción `CHOICE` con el índice
+al que salta cada opción; al final de cada una, un `JUMP` lleva tras `endchoice`.
+
+El executor filtra las opciones por su condición y espera a `engine.choiceResolver`,
+que inyectan `main.js` (vía `App.choose`) y la vista previa. Las dos usan `ChoicePanel`.
+Devuelve la posición **entre las ofrecidas**, no la del guion.
+
+Al guardar en una elección se apunta la frase anterior, si era justo la pregunta:
+así se repite al cargar.
+
+## Estilos del texto
+
+`src/core/markup.ts` separa `{rojo}no{/rojo}` en tramos con estilo, sin tocar el DOM.
+Lo usan `Typewriter`, el historial y las opciones a través de `richText.ts`, y el
+editor para dibujar y para cortar o unir textos sin dejar etiquetas sueltas. Quien
+necesite solo lo que se lee (modo Auto, doblaje, contar palabras) usa `plainText`.
+
 ---
 
 ## Configuración de slots
@@ -358,6 +396,7 @@ Dentro de la pantalla de juego. Las demás pantallas no compiten por z-index:
 | 18 | `.scene-card` | Tarjetas de presentación |
 | 20 | `#fx-flash-overlay` | Destello de color |
 | 30 | `#click-zone` | Cuadro de texto + área de avance |
+| 32 | `.choice` | Opciones de una elección |
 | 35 | `#scene-transition` | Fundido entre escenas |
 | 50 | `.hud` | Botones en juego |
 

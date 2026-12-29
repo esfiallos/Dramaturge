@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="icon" type="image/svg+xml" href="/assets/icons/favicon.svg">
+    <title>Galería · Dramaturge</title>
+    <!-- Estilos aquí y no en el JS: así la página nunca se ve a medio vestir. -->
+    <link rel="stylesheet" href="/src/ui/styles/tokens.css">
+    <link rel="stylesheet" href="/dev/shared/dev.css">
+    <link rel="stylesheet" href="/dev/gallery.css">
+    <script type="module" src="./shared/shell.js" blocking="render"></script>
+</head>
+<body data-page="gallery">
+    <div class="toolbar">
+        <strong id="cg-count"></strong>
+        <span class="muted">Lo que el jugador puede conseguir, en el orden en que lo verá. Se guarda solo.</span>
+        <span class="spacer"></span>
+        <button type="button" class="btn btn--primary" data-icon="plus" id="btn-new">Nueva ilustración</button>
+    </div>
+    <main class="gallery">
+        <div class="gallery__main">
+            <label class="drop" id="cg-drop"><input type="file" accept="image/png,image/jpeg,image/webp" multiple>Suelta aquí las ilustraciones, o pulsa para elegirlas. PNG, JPG o WebP.</label>
+            <section id="cg-list" class="cgs" aria-label="Ilustraciones de la galería"></section>
+            <section id="cg-loose"></section>
+        </div>
+        <section id="cg-form" class="panel" aria-label="Datos de la ilustración"></section>
+    </main>
+    <script type="module" src="./gallery.ts"></script>
+</body>
+</html>

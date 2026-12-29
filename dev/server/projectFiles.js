@@ -1,7 +1,7 @@
 // @ts-nocheck — corre en Node; el proyecto no incluye sus tipos.
 // dev/server/projectFiles.js — plugin de Vite, solo en `npm run dev`:
 // el editor lista, abre y guarda escenas en public/scripts/, acertijos en public/puzzles/
-// guarda los personajes y los lugares en public/characters.json y public/places.json, y sube imágenes y voces a public/assets/.
+// guarda los personajes, los lugares, las portadas y la galería en public/characters.json, places.json, title.json y gallery.json, y sube imágenes y voces a public/assets/.
 
 import { createHash } from 'node:crypto';
 import { mkdir, readdir, readFile, realpath, unlink, writeFile } from 'node:fs/promises';
@@ -18,6 +18,9 @@ const SCENE_PATH = /^[\w-]+(?:\/[\w-]+)*$/;
 
 const PUZZLE_ID = /^\w+$/;
 const IMAGE_NAME = /^[\w-]+\.(png|jpg|jpeg|webp)$/;
+/** `unlock cg_01`: la ilustración que consigue el jugador. */
+const UNLOCK = /^[ \t]*unlock\s+(\w+)/gm;
+
 const SPRITE_NAME = /^(?:[\w-]+\/)+[\w-]+\.(png|jpg|jpeg|webp)$/;
 const VOICE_NAME = /^(\w+)\.(mp3|ogg|wav|webm|m4a)$/;
 const IMAGES = ['.webp', '.png', '.jpg', '.jpeg'];
@@ -46,6 +49,21 @@ function isAudio(bytes, extension) {
 const PLAIN_GOTO = /^[ \t]*goto\s+([\w/]+)(?![\w/]|\s+fade:(?:black|white))/gm;
 /** `actor:pose "texto" [voz]`, también con el texto en varias líneas. */
 const VOICED_LINE = /^[ \t]*(\w+):\w+\s+"(?:[^"\\]|\\.)*"[ \t]*\[(\w+)\]/gm;
+
+/** Lo que pone una marca: `set flag.x = 1`, o un acertijo, que deja `<ID>_result`. */
+const SET_FLAG = /^[ \t]*set\s+flag\.(\w+)\s*=\s*(\d+(?:\.\d+)?|\w+)/gm;
+const USED_PUZZLE = /^[ \t]*puzzle\s+(\w+)/gm;
+
+/** Marcas de las escenas, sin repetir. El valor, como lo guarda la partida: `1.0` es `1`. */
+function flagsIn(texts) {
+    const found = new Map();
+    const add = (key, value) => found.set(`${key}=${value}`, { key, value });
+    for (const text of texts) {
+        for (const [, key, value] of text.matchAll(SET_FLAG)) add(key, Number.isNaN(Number(value)) ? value : String(Number(value)));
+        for (const [, id] of text.matchAll(USED_PUZZLE)) for (const value of ['true', 'false']) add(`${id}_result`, value);
+    }
+    return [...found.values()];
+}
 
 class RequestError extends Error {
     constructor(status, message, data = {}) {
@@ -109,9 +127,12 @@ export function createHandler(publicDir) {
     const puzzles = resolve(publicDir, 'puzzles');
     const images  = resolve(publicDir, 'assets/puzzles');
     const sprites = resolve(publicDir, 'assets/sprites');
+    const cgs     = resolve(publicDir, 'assets/cg');
     const voices  = resolve(publicDir, 'assets/audio/voice');
     const characters = resolve(publicDir, 'characters.json');
     const places     = resolve(publicDir, 'places.json');
+    const titles     = resolve(publicDir, 'title.json');
+    const gallery    = resolve(publicDir, 'gallery.json');
 
     /** Ruta del archivo, o error si un enlace simbólico lo saca de su carpeta. */
     async function inside(root, name) {
@@ -199,6 +220,19 @@ export function createHandler(publicDir) {
     /** Grabaciones con ese nombre, en cualquier formato. */
     const takesOf = async (base) => (await list(voices, AUDIO, true)).filter((name) => name.replace(/\.\w+$/, '') === base);
 
+    /** Guarda una imagen nueva. Sin mirar el formato: el motor no distingue feliz.png de feliz.webp. */
+    async function addImage(root, name, valid, request) {
+        const extension = valid.exec(name ?? '')?.[1];
+        if (!extension) throw new RequestError(400, 'Imagen no válida: PNG, JPG o WebP, con letras, números y guiones en el nombre.');
+        const path = name.replace(/\.\w+$/, '');
+        if ((await list(root, IMAGES)).includes(path)) throw new RequestError(409, `Ya hay una imagen llamada ${path}.`);
+        const file = await inside(root, name);
+        const bytes = await readBytes(request, MAX_SPRITE_BYTES, 'La imagen pesa demasiado: como mucho 25 MB.');
+        if (!isImage(bytes, extension)) throw new RequestError(400, 'El archivo no es una imagen PNG, JPG o WebP.');
+        await mkdir(dirname(file), { recursive: true });
+        await writeFile(file, bytes, { flag: 'wx' });
+    }
+
     const routes = {
         'GET /content': async () => ({
             continued:   [...new Set((await sceneTexts()).flatMap(({ text }) => [...text.matchAll(PLAIN_GOTO)].map(([, target]) => target)))],
@@ -215,6 +249,10 @@ export function createHandler(publicDir) {
             /** Qué voz nombra cada diálogo de cada escena. */
             voiceUses:   (await sceneTexts()).flatMap(({ scene, text }) =>
                 [...text.matchAll(VOICED_LINE)].map(([, actor, vo]) => ({ scene, actor, vo }))),
+            /** Qué ilustración desbloquea cada escena. */
+            unlocks:     (await sceneTexts()).flatMap(({ scene, text }) =>
+                [...new Set([...text.matchAll(UNLOCK)].map(([, cg]) => cg))].map((cg) => ({ scene, cg }))),
+            flags:       flagsIn((await sceneTexts()).map(({ text }) => text)),
             puzzles:     await Promise.all((await list(puzzles, ['.json'])).filter((id) => PUZZLE_ID.test(id)).map(async (id) => {
                 try { return { id, title: String(JSON.parse(await read(join(puzzles, `${id}.json`))).title ?? '') }; }
                 catch { return { id, title: '' }; }
@@ -247,6 +285,10 @@ export function createHandler(publicDir) {
         'GET /places': () => openList(places),
         'PUT /places': async (_path, request) => save(places, request, assertList('lugares', ({ name, backgrounds = [] }) =>
             typeof name === 'string' && name !== '' && Array.isArray(backgrounds) && backgrounds.every((background) => typeof background === 'string'))),
+        'GET /titles': () => openList(titles),
+        'PUT /titles': async (_path, request) => save(titles, request, assertList('portadas', ({ name }) => typeof name === 'string' && name !== '')),
+        'GET /gallery': () => openList(gallery),
+        'PUT /gallery': async (_path, request) => save(gallery, request, assertList('ilustraciones', ({ title }) => typeof title === 'string' && title !== '')),
         /** Escenas que presentan el lugar. */
         'GET /place-uses': async (id) => {
             if (!PUZZLE_ID.test(id ?? '')) throw new RequestError(400, 'ID no válido.');
@@ -278,17 +320,12 @@ export function createHandler(publicDir) {
             return {};
         },
         'PUT /sprite': async (name, request) => {
-            const extension = SPRITE_NAME.exec(name ?? '')?.[1];
-            if (!extension) throw new RequestError(400, 'Imagen no válida: PNG, JPG o WebP, con letras, números y guiones en el nombre.');
-            const path = name.replace(/\.\w+$/, '');
-            // Sin mirar el formato: el motor no distingue feliz.png de feliz.webp.
-            if ((await list(sprites, IMAGES)).includes(path)) throw new RequestError(409, `Ya hay una imagen llamada ${path}.`);
-            const file = await inside(sprites, name);
-            const bytes = await readBytes(request, MAX_SPRITE_BYTES, 'La imagen pesa demasiado: como mucho 25 MB.');
-            if (!isImage(bytes, extension)) throw new RequestError(400, 'El archivo no es una imagen PNG, JPG o WebP.');
-            await mkdir(dirname(file), { recursive: true });
-            await writeFile(file, bytes, { flag: 'wx' });
+            await addImage(sprites, name, SPRITE_NAME, request);
             return {};
+        },
+        'PUT /cg': async (name, request) => {
+            await addImage(cgs, name, IMAGE_NAME, request);
+            return { src: `cg/${name}` };
         },
 
         /** Guarda una grabación. Con `X-Replace: 1` sustituye a la que hubiera, en cualquier formato. */

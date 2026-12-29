@@ -1,6 +1,6 @@
 // src/core/lang/stage.ts — quién está en escena en cada punto del guion.
 //
-// Se sigue el guion por todos sus caminos: tras una condición está en escena
+// Se sigue el guion por todos sus caminos: tras una condición o una elección está en escena
 // quien haya entrado por alguno. Así solo falta quien no puede estar.
 
 import type { Statement } from '../parser/Parser.ts';
@@ -13,20 +13,25 @@ import type { Statement } from '../parser/Parser.ts';
 export function stageBefore(statements: Statement[], carried: readonly string[] = []): ReadonlySet<string>[] {
     let present: ReadonlySet<string> = new Set(carried);
     const moments = [present];
-    /** Por cada `if` abierto: cómo se llegó y cómo acabó su primera rama. */
-    const open: { start: ReadonlySet<string>; then?: ReadonlySet<string> }[] = [];
+    /** Por cada bloque abierto: cómo se llegó y cómo acabó cada rama anterior. */
+    const open: { start: ReadonlySet<string>; ends: ReadonlySet<string>[]; hasBranch: boolean }[] = [];
 
     for (const { instruction } of statements) {
         const { type } = instruction;
         if (type === 'SPRITE_SHOW') present = new Set([...present, instruction.actor]);
         else if (type === 'SPRITE_HIDE') present = new Set([...present].filter((id) => id !== instruction.actor));
-        else if (type.startsWith('IF_')) open.push({ start: present });
-        else if (type === 'ELSE' && open.length) {
-            open.at(-1)!.then = present;
-            present = open.at(-1)!.start;
-        } else if (type === 'ENDIF' && open.length) {
-            const { start, then } = open.pop()!;
-            present = new Set([...(then ?? start), ...present]);
+        else if (type.startsWith('IF_')) open.push({ start: present, ends: [], hasBranch: true });
+        else if (type === 'CHOICE') open.push({ start: present, ends: [], hasBranch: false });
+        else if ((type === 'ELSE' || type === 'OPTION') && open.length) {
+            const block = open.at(-1)!;
+            if (block.hasBranch) block.ends.push(present);
+            block.hasBranch = true;
+            present = block.start;
+        } else if ((type === 'ENDIF' || type === 'ENDCHOICE') && open.length) {
+            const { start, ends } = open.pop()!;
+            // Un `if` sin `else` puede no cumplirse.
+            if (type === 'ENDIF' && !ends.length) ends.push(start);
+            present = new Set([...ends.flatMap((end) => [...end]), ...present]);
         }
         moments.push(present);
     }

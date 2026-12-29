@@ -263,6 +263,30 @@ export interface IfInventoryCondition extends Base<'IF_INVENTORY'> {
 /** Condición que abre un bloque `if`. */
 export type Condition = IfFlagCondition | IfScoreCondition | IfInventoryCondition;
 
+// ─── Elecciones ───────────────────────────────────────────────────────────────
+
+/** Una opción, ya compilada: lo que se lee, cuándo se ofrece y a dónde lleva. */
+export interface ChoiceOption {
+    text: string;
+    condition?: Condition;
+    targetIndex: number;
+}
+
+/** `choice … endchoice`: el jugador elige por dónde sigue la historia. */
+export interface ChoiceInstruction extends Base<'CHOICE'> {
+    options: ChoiceOption[];
+    /** Tras `endchoice`: por dónde seguir si no hay ninguna opción que ofrecer. */
+    targetIndex: number;
+}
+
+/** `option "Confiar en Miki" if flag.x == true` */
+export interface OptionMarker extends Base<'OPTION'> {
+    text: string;
+    condition?: Condition;
+}
+
+export type EndchoiceMarker = Base<'ENDCHOICE'>;
+
 export type ElseMarker  = Base<'ELSE'>;
 export type EndifMarker = Base<'ENDIF'>;
 
@@ -320,6 +344,7 @@ export type ExecutableInstruction =
     | AudioInstruction
     | WaitInstruction
     | PuzzleInstruction
+    | ChoiceInstruction
     | GotoInstruction
     | SetFlagInstruction
     | InventoryAddInstruction
@@ -334,6 +359,8 @@ export type MatchedInstruction =
     | ElseMarker
     | EndifMarker
     | EndMarker
+    | OptionMarker
+    | EndchoiceMarker
     | UnknownInstruction;
 
 /** Instrucción final que produce `KParser.parse()` y ejecuta el motor. */

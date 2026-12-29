@@ -20,6 +20,7 @@ import type { SaveManager } from './SaveManager.ts';
 import type { Instruction } from './parser/Instruction.ts';
 import type {
     BacklogEntry,
+    ChoiceResolver,
     EngineAudio,
     EngineHooks,
     EngineRenderer,
@@ -32,7 +33,7 @@ export type { PuzzleResolver, SceneLoader };
 // ─── Constantes ───────────────────────────────────────────────────────────────
 
 /** Si se guarda durante una de estas, al cargar se empieza por ella. */
-const REPEATED_ON_LOAD: ReadonlySet<Instruction['type']> = new Set(['DIALOGUE', 'NARRATE', 'PUZZLE', 'GOTO']);
+const REPEATED_ON_LOAD: ReadonlySet<Instruction['type']> = new Set(['DIALOGUE', 'NARRATE', 'PUZZLE', 'CHOICE', 'GOTO']);
 
 const AUTOSAVE_DEBOUNCE_MS     = 2500;
 const SKIP_ADVANCE_INTERVAL_MS = 30;
@@ -54,6 +55,7 @@ const AFTER_VOICE_MS = 600;
  *
  * Dependencias externas inyectadas tras instanciar:
  * - `puzzleResolver` — abre puzzles y devuelve el resultado
+ * - `choiceResolver` — muestra una elección y devuelve la opción elegida
  * - `sceneLoader`    — carga y ejecuta otra escena .dan
  *
  * @example
@@ -76,6 +78,7 @@ export class Dramaturge {
     // ── Callbacks externos ─────────────────────────────────────────────────
 
     puzzleResolver: PuzzleResolver | null = null;
+    choiceResolver: ChoiceResolver | null = null;
     sceneLoader: SceneLoader | null = null;
     /** Avisa de cada línea leída, para recordar el progreso de lectura por escena. */
     onLineRead: ((file: string, readCount: number) => void) | null = null;
@@ -121,6 +124,9 @@ export class Dramaturge {
      * la frase en pantalla se vuelve a mostrar, y un acertijo o cambio de escena a medias se repite.
      */
     #resumeIndex = 0;
+
+    /** Índice de la última frase mostrada; -1 si ninguna en esta escena. */
+    #lineIndex = -1;
 
     /** true entre cargar una partida y ejecutar su primera instrucción. */
     #isResuming = false;
@@ -183,6 +189,7 @@ export class Dramaturge {
         this.instructions  = parsedInstructions;
         this.currentIndex  = 0;
         this.#resumeIndex  = 0;
+        this.#lineIndex    = -1;
         // El progreso leído es por escena: un índice de otra escena no aplica aquí.
         // Al reanudar un save, resumeFromState() lo restaura después de esta llamada.
         this.highWaterMark = 0;
@@ -365,6 +372,9 @@ export class Dramaturge {
             while (this.currentIndex < this.instructions.length) {
                 const instruction = this.instructions[this.currentIndex];
                 this.#resumeIndex = REPEATED_ON_LOAD.has(instruction.type) ? this.currentIndex : this.currentIndex + 1;
+                // La frase a la que responde una elección se vuelve a leer con ella.
+                if (instruction.type === 'CHOICE' && this.#lineIndex === this.currentIndex - 1) this.#resumeIndex = Math.max(this.#lineIndex, 0);
+                if (instruction.type === 'DIALOGUE' || instruction.type === 'NARRATE') this.#lineIndex = this.currentIndex;
                 this.currentIndex++;
                 this.#activateInstantModeIfSkipping(instruction);
 
@@ -410,6 +420,8 @@ export class Dramaturge {
             getState:          () => this.state,
             getSkipMode:       () => this.skipMode,
             getPuzzleResolver: () => this.puzzleResolver,
+            getChoiceResolver: () => this.choiceResolver,
+            stopSkip:          () => { if (this.skipMode) this.#cancelSkipMode(); },
             getSceneLoader:    () => this.sceneLoader,
             setBlocked:        (blocked) => { this.isBlocked = blocked; },
             onVoice:           (ended) => { this.#voiceEnded = ended; },

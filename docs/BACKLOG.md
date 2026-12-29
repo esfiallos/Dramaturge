@@ -87,11 +87,11 @@ A 3 pts/semana, **el MVP (solo Must) son ~53 sprints ≈ 12–13 meses** (el edi
 | DRM-033 | Variables numéricas y aritmética | 2 | M | K3 | `set score += 10`, `set var.x = 3`, comparaciones en `if`; se guardan en el save. |
 | DRM-034 | Condiciones compuestas `and`/`or`/`not` | 2 | M | K4 | Precedencia documentada; se extrae un `ConditionEvaluator` puro (hoy es `#evaluateCondition` privado) con tests de tabla. |
 | DRM-035 | Comillas escapadas y texto multilínea | 1 | S | K9 | `\"` y continuación de línea; tests. |
-| DRM-036 | Marcado de texto: colores y estilos | 3 | M | K5 | Rojo/azul/dorado, negrita y cursiva dentro del typewriter y del backlog. |
+| ✅ DRM-036 | Marcado de texto: colores y estilos | 3 | M | K5 | Rojo/azul/dorado, negrita y cursiva dentro del typewriter y del backlog. |
 | DRM-037 | Marcado de texto: animación y pausas | 3 | M | K5 | Temblor, onda, aparición lenta y `{p 0.5}`; el skip y el modo instantáneo los respetan. |
 | DRM-038 | Modo NVL (texto a pantalla completa) | 3 | M | K6 | `mode nvl`/`mode adv`; acumulación de párrafos, limpiar página; se restaura desde el save. |
 | DRM-039 | `act` y `ending` | 2 | M | K7 | `act` registra el acto actual (visible en el slot de guardado); `ending` dispara el flujo de finales (E6). |
-| DRM-040 | Menú de elecciones `choice` … `endchoice` | 3 | S | K8 | Opciones con efectos sobre flags y variables; se integra con skip y rollback-safe. |
+| ✅ DRM-040 | Menú de elecciones `choice` … `endchoice` | 3 | S | K8 | Opciones con efectos sobre flags y variables; se integra con skip y rollback-safe. |
 | DRM-041 | Compatibilidad y migración `.dan` 1.x | 1 | S | K10 | Los scripts actuales parsean o un script los migra. |
 
 ## E4 — Director de escena (estilo Umineko)
@@ -153,7 +153,7 @@ A 3 pts/semana, **el MVP (solo Must) son ~53 sprints ≈ 12–13 meses** (el edi
 | DRM-114 | Modo Escritura: condiciones y bloques anidados | 2 | M | W8 | `if`/`else`/`endif` como bloque plegable con zonas "Si" / "Si no" donde se añaden bloques; no se puede dejar un bloque sin cerrar. |
 | DRM-115 | Barra de bloques: insertar | 3 | M | W9 | Botones Diálogo, Narración, Condición, Puzzle, Fondo, Audio, Efecto; insertan la forma canónica en el cursor; comillas escapadas solas. |
 | DRM-116 | Edición de campos dentro del bloque | 2 | M | W9 | Personaje, pose, puzzle, asset y escena se cambian con desplegables del contenido real (reusa DRM-104); el texto se edita en línea. |
-| DRM-117 | Estilos de texto desde la selección | 2 | S | W10 | Seleccionar un fragmento + botón aplica el marcado de DRM-036/037; se ve con el estilo en el modo Escritura. |
+| ✅ DRM-117 | Estilos de texto desde la selección | 2 | S | W10 | Seleccionar un fragmento + botón aplica el marcado de DRM-036/037; se ve con el estilo en el modo Escritura. |
 
 > El aspecto y el catálogo exacto de bloques de DRM-113–117 se pulen en cada review con el guionista; los criterios de arriba son el mínimo.
 

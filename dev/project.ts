@@ -1,8 +1,10 @@
 // dev/project.ts — lo que hay en el proyecto: personajes, acertijos, escenas y recursos.
 
 import type { PlaceData } from '../src/core/content.ts';
+import type { CgData } from '../src/core/gallery.ts';
 import type { ProjectContent } from '../src/core/lang/content.ts';
 import type { CharacterData } from '../src/core/models/Character.ts';
+import type { TitleVersion } from '../src/core/titles.ts';
 
 const API = '/__taller';
 
@@ -11,6 +13,10 @@ export interface Project extends ProjectContent {
     voicePrefixes: Record<string, string>;
     characters: CharacterData[];
     places: PlaceData[];
+    /** Ilustraciones de la galería. */
+    cgs: CgData[];
+    /** Escenas que desbloquean cada ilustración. */
+    unlocks: { scene: string; cg: string }[];
     /** Archivos de voz, con extensión. */
     voices: string[];
     /** Qué voz nombra cada diálogo de las escenas guardadas. */
@@ -23,6 +29,8 @@ export interface Project extends ProjectContent {
     spriteFolders: string[];
     /** Imágenes que puede usar un acertijo, desde `public/assets/`. */
     images: string[];
+    /** Marcas que ponen las escenas, con cada valor: `{ key: 'miki_confio', value: 'true' }`. */
+    flags: { key: string; value: string }[];
 }
 
 export class ProjectError extends Error {
@@ -39,15 +47,17 @@ async function request<T>(path: string, options?: RequestInit): Promise<T> {
 }
 
 export async function loadProject(): Promise<Project> {
-    const [files, { characters }, { places }] = await Promise.all([
-        request<Omit<Project, 'actors' | 'voicePrefixes' | 'characters' | 'places'>>('/content'),
+    const [files, { characters }, { places }, { cgs }] = await Promise.all([
+        request<Omit<Project, 'actors' | 'voicePrefixes' | 'characters' | 'places' | 'cgs'>>('/content'),
         openCharacters(),
         openPlaces(),
+        openGallery(),
     ]);
     return {
         ...files,
         characters,
         places,
+        cgs,
         actors: characters.map(({ id, name, poses, facts }) => ({
             id, name, facts, poses: (poses ?? []).filter((pose) => pose?.alias && pose.file).map(({ alias }) => alias),
         })),
@@ -92,6 +102,23 @@ export const savePlaces = (places: PlaceData[], version: string | null) =>
     request<{ version: string }>('/places', json('PUT', { text: `${JSON.stringify(places, null, 4)}\n`, version }));
 /** Escenas que presentan el lugar. */
 export const placeUses = async (id: string) => (await request<{ scenes: string[] }>(at('place-uses', id))).scenes;
+/** `public/title.json`. */
+export async function openTitles(): Promise<{ titles: TitleVersion[]; version: string | null }> {
+    const { text, version } = await request<{ text: string; version: string | null }>('/titles');
+    return { titles: JSON.parse(text), version };
+}
+export const saveTitles = (titles: TitleVersion[], version: string | null) =>
+    request<{ version: string }>('/titles', json('PUT', { text: `${JSON.stringify(titles, null, 4)}\n`, version }));
+/** `public/gallery.json`. */
+export async function openGallery(): Promise<{ cgs: CgData[]; version: string | null }> {
+    const { text, version } = await request<{ text: string; version: string | null }>('/gallery');
+    return { cgs: JSON.parse(text), version };
+}
+export const saveGallery = (cgs: CgData[], version: string | null) =>
+    request<{ version: string }>('/gallery', json('PUT', { text: `${JSON.stringify(cgs, null, 4)}\n`, version }));
+/** Sube una ilustración a `public/assets/cg/` y devuelve su ruta desde `public/assets/`. */
+export const uploadCg = async (name: string, file: Blob) =>
+    (await request<{ src: string }>(at('cg', name), { method: 'PUT', body: file })).src;
 /** Dónde se nombra a un personaje. */
 export const characterUses = (id: string) =>
     request<{ scenes: { scene: string; poses: string[]; facts: string[] }[]; puzzles: string[] }>(at('character-uses', id));

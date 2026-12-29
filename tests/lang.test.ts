@@ -62,13 +62,13 @@ describe('formatScript', () => {
 });
 
 describe('catálogo', () => {
-    const FILL: Record<string, string> = { actor: 'valeria', pose: 'neutral', target: 'forest', param: 'track', puzzleId: 'P01', names: 'valeria', fact: 'secreto', place: 'mansion' };
+    const FILL: Record<string, string> = { actor: 'valeria', pose: 'neutral', target: 'forest', param: 'track', puzzleId: 'P01', names: 'valeria', fact: 'secreto', place: 'mansion', cgId: 'reunion' };
     const filled = (values: Record<string, string | undefined>) =>
         Object.fromEntries(Object.entries(values).map(([key, value]) => [key, value || FILL[key] || 'Hola "tú"']));
-    const names = { actor: (id: string) => id, puzzle: (id: string) => id, scene: (id: string) => id, place: (id: string) => id, fact: (_: string, id: string) => id };
+    const names = { actor: (id: string) => id, puzzle: (id: string) => id, scene: (id: string) => id, place: (id: string) => id, fact: (_: string, id: string) => id, cg: (id: string) => id };
 
     it.each(COMMANDS.map((command) => ({ id: command.id, command })))('$id se inserta como Koedan válido', ({ command }) => {
-        if (!command.closing && ['ELSE', 'ENDIF', 'END'].includes(command.type)) return;
+        if (!command.closing && ['ELSE', 'ENDIF', 'END', 'OPTION', 'ENDCHOICE'].includes(command.type)) return;
         const source = newCommandText(command, filled(command.initial));
         expect(parser.analyze(source).diagnostics).toEqual([]);
         const [first] = parser.outline(source);
@@ -79,7 +79,7 @@ describe('catálogo', () => {
     it.each(COMMANDS.map((command) => ({ id: command.id, command })))('$id acepta todas sus opciones', ({ command }) => {
         for (const field of command.fields) {
             for (const { value } of field.options ?? []) {
-                const base = { ...filled(command.initial), ...(field.key === 'side' && { effect: 'slide' }), [field.key]: value };
+                const base = { ...filled(command.initial), ...(field.key === 'side' && { effect: 'slide' }), ...(command.id === 'option' && { if: 'flag' }), [field.key]: value };
                 const line = formatInstruction(command.type, base);
                 const [statement] = parser.outline(line);
                 expect(valuesOf(statement.instruction)[field.key], line).toBe(value);

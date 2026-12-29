@@ -19,6 +19,7 @@
 
 import { Character } from './models/Character.ts';
 import { parseDuration } from './duration.ts';
+import { plainText } from './markup.ts';
 import { positionToX } from './stagePosition.ts';
 import type { GameContent } from './content.ts';
 import type { CameraSnapshot, SpriteSlotState } from './State.ts';
@@ -131,6 +132,9 @@ export class InstructionExecutor {
 
     #backlog: BacklogEntry[] = [];
 
+    /** Lo que se lee ahora en el cuadro; null si está retirado. */
+    #line: string | null = null;
+
     constructor({ content, renderer, audio }: ExecutorDependencies, hooks: EngineHooks) {
         this.#content  = content;
         this.#renderer = renderer;
@@ -154,6 +158,7 @@ export class InstructionExecutor {
         this.#epoch++;
         this.#loadedCharacters.clear();
         this.#backlog = [];
+        this.#line = null;
     }
 
     /**
@@ -209,6 +214,7 @@ export class InstructionExecutor {
 
         WAIT: async (instruction) => {
             if (!this.#hooks.getSkipMode()) {
+                this.#line = null;
                 await this.#renderer.hideTextBox();
                 await this.#renderer.pause(parseDuration(instruction.duration));
             }
@@ -235,6 +241,7 @@ export class InstructionExecutor {
         // ── Control de flujo ───────────────────────────────────────────────
 
         PUZZLE: (instruction) => this.#openAndResolvePuzzle(instruction),
+        CHOICE: (instruction) => this.#offerChoice(instruction),
         GOTO:   (instruction) => this.#navigateToScene(instruction),
 
         COND_JUMP: async (instruction) =>
@@ -307,7 +314,10 @@ export class InstructionExecutor {
     async #perform(...instructions: ParallelChild[]): Promise<DispatchResult> {
         const epoch = this.#epoch;
         const waits = (instruction: ParallelChild) => !AMBIENT.has(instruction.type) && !('nowait' in instruction && instruction.nowait);
-        if (instructions.some(waits)) await this.#renderer.hideTextBox(this.#ms(undefined));
+        if (instructions.some(waits)) {
+            this.#line = null;
+            await this.#renderer.hideTextBox(this.#ms(undefined));
+        }
         if (epoch !== this.#epoch) return 'next';
 
         await Promise.all(instructions.map(async (instruction) => {
@@ -544,16 +554,21 @@ export class InstructionExecutor {
         if (character && epoch === this.#epoch) this.#audio.preloadVoice(`${character.voicePrefix}${vo}`);
     }
 
+    #remember(entry: BacklogEntry): void {
+        this.#backlog.push(entry);
+        if (this.#backlog.length > BACKLOG_MAX_ENTRIES) this.#backlog.shift();
+    }
+
     /** Escribe una línea y queda a la espera del jugador. */
     async #typeLine(mode: 'dialogue' | 'narrate', speaker: string | null, text: string, actor: string | null = null): Promise<DispatchResult> {
         this.#hooks.getState().visualState.mode = mode;
-        this.#backlog.push({ speaker, text });
-        if (this.#backlog.length > BACKLOG_MAX_ENTRIES) this.#backlog.shift();
+        this.#line = text;
+        this.#remember({ speaker, text });
 
         this.#hooks.setBlocked(true);
         await this.#renderer.typewriter(speaker, text, () => {
             this.#hooks.setBlocked(false);
-            this.#hooks.onTextComplete(text);
+            this.#hooks.onTextComplete(plainText(text)); // el ritmo de Auto no cuenta las etiquetas
         }, actor);
         return 'wait';
     }
@@ -600,6 +615,34 @@ export class InstructionExecutor {
         return this.#typeLine('narrate', null, passed ? passText : failText);
     }
 
+    /** Ofrece las opciones cuya condición se cumple y sigue por la elegida. */
+    async #offerChoice(instruction: InstructionOf<'CHOICE'>): Promise<DispatchResult> {
+        const options = instruction.options.filter(({ condition }) => !condition || this.#evaluateCondition(condition));
+        if (!options.length) {
+            console.warn(`[Executor] La elección de la línea ${instruction.line + 1} no tiene opciones que ofrecer. Saltando.`);
+            return { jump: instruction.targetIndex };
+        }
+        const epoch = this.#epoch;
+        this.#hooks.stopSkip();
+
+        // La narración ocupa el centro, donde van las opciones: se lee con ellas.
+        const prompt = this.#hooks.getState().visualState.mode === 'narrate' ? this.#line : null;
+        if (prompt !== null) {
+            this.#line = null;
+            await this.#renderer.hideTextBox();
+            if (epoch !== this.#epoch) return 'wait';
+        }
+
+        const choiceResolver = this.#hooks.getChoiceResolver();
+        if (!choiceResolver) console.warn('[Executor] choice: choiceResolver no inyectado. Se toma la primera opción.');
+        const index = await choiceResolver?.({ prompt, options: options.map(({ text }) => text) }) ?? 0;
+        if (epoch !== this.#epoch) return 'wait';
+
+        const picked = options[index] ?? options[0];
+        this.#remember({ speaker: null, text: picked.text, chosen: true });
+        return { jump: picked.targetIndex };
+    }
+
     async #navigateToScene(instruction: InstructionOf<'GOTO'>): Promise<DispatchResult> {
         const sceneLoader = this.#hooks.getSceneLoader();
         if (!sceneLoader) {
@@ -607,6 +650,7 @@ export class InstructionExecutor {
             console.warn(`[Executor] GOTO "${instruction.target}": sceneLoader no inyectado.`);
             return 'wait';
         }
+        if (instruction.fadeColor) this.#line = null; // el telón se lleva el cuadro
         await sceneLoader(instruction.target, instruction.fadeColor ?? null);
         return 'next'; // ya con el guion nuevo
     }

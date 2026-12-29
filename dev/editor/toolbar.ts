@@ -1,6 +1,9 @@
 // dev/editor/toolbar.ts — botones para insertar comandos y menús desplegables.
 
 import { COMMANDS, type Command, type Group } from '../../src/core/lang/commands.ts';
+import { TEXT_COLORS, type TextStyle } from '../../src/core/markup.ts';
+import { richAttributes } from '../../src/modules/richText.ts';
+import { h } from '../../src/ui/dom.ts';
 import { icon, type IconName } from '../../src/ui/icons.ts';
 
 export const GROUPS: { id: Group; label: string; icon: IconName }[] = [
@@ -15,12 +18,12 @@ export const GROUPS: { id: Group; label: string; icon: IconName }[] = [
 ];
 export const groupIcon = (group: Group) => GROUPS.find(({ id }) => id === group)!.icon;
 
-export const commandIcon = ({ id, group }: Command): IconName => (id === 'title' ? 'title' : groupIcon(group));
+export const commandIcon = ({ id, group }: Command): IconName => (id === 'title' ? 'title' : id === 'choice' ? 'choice' : id === 'option' ? 'next' : groupIcon(group));
 
 /** Comandos que se ofrecen, en orden. */
 export const OFFERED = COMMANDS.filter(({ hidden }) => !hidden);
 
-interface MenuItem { label: string; help?: string; run: () => void }
+interface MenuItem { label: string | Node; help?: string; run: () => void }
 
 /** Botón con un menú: flechas para moverse, Escape para cerrar. */
 export function menuButton(content: string, items: MenuItem[], className = ''): HTMLElement {
@@ -66,7 +69,26 @@ export function menuButton(content: string, items: MenuItem[], className = ''): 
     return wrapper;
 }
 
-export function mountInsertBar(container: HTMLElement, onInsert: (command: Command) => void, onCast: () => void, onVoice: () => void): void {
+/** Menú de estilos del texto. */
+function styleMenu(onStyle: (style: TextStyle | null) => void): HTMLElement {
+    const picker = h('input', { type: 'color', value: '#a04040', class: 'menu__color', tabindex: -1, 'aria-hidden': 'true' });
+    picker.addEventListener('change', () => onStyle({ color: picker.value }));
+    const sample = (label: string, style: TextStyle) => h('span', richAttributes(style), label);
+    const menu = menuButton(`${icon('style')}Estilo ▾`, [
+        ...TEXT_COLORS.map((color) => ({ label: sample(color[0].toUpperCase() + color.slice(1), { color }), run: () => onStyle({ color }) })),
+        { label: 'Otro color…', run: () => picker.click() },
+        { label: sample('Negrita', { bold: true }), help: 'Ctrl+B', run: () => onStyle({ bold: true }) },
+        { label: sample('Cursiva', { italic: true }), help: 'Ctrl+I', run: () => onStyle({ italic: true }) },
+        { label: 'Quitar estilos', run: () => onStyle(null) },
+    ]);
+    menu.querySelector('button')!.title = 'Color, negrita o cursiva para el texto seleccionado.';
+    menu.append(picker);
+    return menu;
+}
+
+export function mountInsertBar(container: HTMLElement, { onInsert, onCast, onVoice, onStyle }: {
+    onInsert: (command: Command) => void; onCast: () => void; onVoice: () => void; onStyle: (style: TextStyle | null) => void;
+}): void {
     const button = (label: string, help: string, name: IconName, run: () => void): HTMLElement => {
         const element = document.createElement('button');
         element.type = 'button';
@@ -82,7 +104,7 @@ export function mountInsertBar(container: HTMLElement, onInsert: (command: Comma
             : [menuButton(`${icon(group.icon)}${group.label} ▾`,
                 commands.map((command) => ({ label: command.label, help: command.help, run: () => onInsert(command) })))];
         if (group.id === 'actor') elements.unshift(button('Reparto', 'Elegir quién participa en la escena.', group.icon, onCast));
-        if (group.id === 'text') elements.push(button('Voz', 'Poner voz al diálogo del cursor, o al último antes de él.', 'mic', onVoice));
+        if (group.id === 'text') elements.push(styleMenu(onStyle), button('Voz', 'Poner voz al diálogo del cursor, o al último antes de él.', 'mic', onVoice));
         elements.forEach((element) => { element.dataset.group = group.id; });
         container.append(...elements);
     }
