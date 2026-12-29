@@ -8,14 +8,12 @@
 
 ## Estado — 28 de diciembre de 2026
 
-**En `main`:** portadas, galería, tapiz, ramas, elecciones, estilos de texto, actos y finales, y transiciones de cine.
+**En `main`:** portadas, galería, tapiz, ramas, elecciones, estilos de texto, actos y finales, y transiciones de cine. Lo último en entrar:
 
-**Por fusionar, en este orden** (cada uno va encima del anterior):
-
-1. [Organizador de escenas](https://github.com/esfiallos/Dramaturge/pull/49) (DRM-101)
-2. [Partidas que aguantan cambios del guion, y renombrar escenas](https://github.com/esfiallos/Dramaturge/pull/50) (DRM-025)
-3. [«Insertar» con buscador y favoritos](https://github.com/esfiallos/Dramaturge/pull/51)
-4. [Transiciones de estilo anime y su galería](https://github.com/esfiallos/Dramaturge/pull/52) (parte de DRM-055)
+- [Organizador de escenas](https://github.com/esfiallos/Dramaturge/pull/49) (DRM-101)
+- [Partidas que aguantan cambios del guion, y renombrar escenas](https://github.com/esfiallos/Dramaturge/pull/50) (DRM-025)
+- [«Insertar» con buscador y favoritos](https://github.com/esfiallos/Dramaturge/pull/51)
+- [Transiciones de estilo anime y su galería](https://github.com/esfiallos/Dramaturge/pull/52) (parte de DRM-055)
 
 **Pendiente de comprobar:** el service worker nuevo en un navegador real (solo tiene test) y las transiciones en un móvil.
 
