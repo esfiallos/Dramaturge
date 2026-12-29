@@ -1,0 +1,18 @@
+# Prueba de actos y finales. Escena de ensayo: no es parte de la historia.
+act "Acto I — La encrucijada"
+pawn valeria
+
+bg.set forest fade 1s
+show valeria:neutral at center fade
+
+valeria:neutral "Lo que decida ahora cambia cómo termina."
+choice
+    option "Encender el farol"
+        set flag.farol = encendido
+    option "Seguir a oscuras"
+        set flag.farol = apagado
+endchoice
+
+act "Acto II — El desenlace"
+valeria:neutral "Guarda la partida: el acto sale en la ranura."
+ending

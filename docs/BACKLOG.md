@@ -90,7 +90,7 @@ A 3 pts/semana, **el MVP (solo Must) son ~53 sprints ≈ 12–13 meses** (el edi
 | ✅ DRM-036 | Marcado de texto: colores y estilos | 3 | M | K5 | Rojo/azul/dorado, negrita y cursiva dentro del typewriter y del backlog. |
 | DRM-037 | Marcado de texto: animación y pausas | 3 | M | K5 | Temblor, onda, aparición lenta y `{p 0.5}`; el skip y el modo instantáneo los respetan. |
 | DRM-038 | Modo NVL (texto a pantalla completa) | 3 | M | K6 | `mode nvl`/`mode adv`; acumulación de párrafos, limpiar página; se restaura desde el save. |
-| DRM-039 | `act` y `ending` | 2 | M | K7 | `act` registra el acto actual (visible en el slot de guardado); `ending` dispara el flujo de finales (E6). |
+| ✅ DRM-039 | `act` y `ending` | 2 | M | K7 | `act` registra el acto actual (visible en el slot de guardado); `ending` dispara el flujo de finales (E6). |
 | ✅ DRM-040 | Menú de elecciones `choice` … `endchoice` | 3 | S | K8 | Opciones con efectos sobre flags y variables; se integra con skip y rollback-safe. |
 | DRM-041 | Compatibilidad y migración `.dan` 1.x | 1 | S | K10 | Los scripts actuales parsean o un script los migra. |
 
@@ -131,7 +131,7 @@ A 3 pts/semana, **el MVP (solo Must) son ~53 sprints ≈ 12–13 meses** (el edi
 
 | ID | Historia | Pts | Prio | Ref | Criterios de aceptación |
 |---|---|---|---|---|---|
-| DRM-090 | `endings.json` + evaluador de reglas | 2 | M | F1 | `ending` evalúa las reglas en orden (puntaje, flags) y salta a la escena final correspondiente; tests de tabla. |
+| ✅ DRM-090 | `endings.json` + evaluador de reglas | 2 | M | F1 | `ending` evalúa las reglas en orden (puntaje, flags) y salta a la escena final correspondiente; tests de tabla. |
 | DRM-091 | Lectura global entre partidas | 3 | M | F3 | Registro persistente de líneas leídas por escena + ID estable; el skip solo salta texto leído en cualquier partida. |
 | DRM-092 | Galería de finales | 2 | S | F2 | Finales alcanzados visibles en el menú; los no alcanzados como `?`. |
 
@@ -145,7 +145,7 @@ A 3 pts/semana, **el MVP (solo Must) son ~53 sprints ≈ 12–13 meses** (el edi
 | DRM-103 | Resaltado de sintaxis (CodeMirror 6) | 3 | M | W2 | Gramática Koedan; tema acorde al diseño del motor. |
 | DRM-104 | Autocompletado contextual | 3 | M | W2 | Instrucciones, actores, poses del actor, assets, puzzles y escenas, según la posición del cursor. |
 | DRM-105 | Preview jugable desde una línea | 3 | M | W4 | "Jugar desde aquí" con flags/inventario/puntaje iniciales configurables. |
-| DRM-106 | Editor de puzzles y finales | 3 | S | W5 | Formulario por tipo de puzzle con botón "Probar"; editor de reglas de finales. |
+| ✅ DRM-106 | Editor de puzzles y finales | 3 | S | W5 | Formulario por tipo de puzzle con botón "Probar"; editor de reglas de finales. |
 | DRM-107 | Referencia Koedan integrada | 1 | S | W6 | Panel lateral con búsqueda y ejemplos insertables. |
 | DRM-108 | Exportador de voz adaptado a 2.0 | 1 | S | W7 | CSV con el ID estable de línea. |
 | DRM-109 | Formateador canónico de `.dan` | 2 | M | K11 | `format(parse(x))` es idempotente; los scripts de ejemplo no cambian de significado; alternar modos no genera diffs. |

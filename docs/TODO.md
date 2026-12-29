@@ -51,7 +51,7 @@ Historial de versiones completadas. **Lo pendiente vive en [`BACKLOG.md`](BACKLO
 ## ✅ Completado — v0.0.7 (refactor de arquitectura)
 
 - [x] `InstructionExecutor` extraído de Engine — responsabilidad única (`dispatch()` con switch; el handler map tipado queda para DRM-012)
-- [ ] `ConditionEvaluator` puro — **no se llegó a extraer**; la evaluación vive en `InstructionExecutor.#evaluateCondition()` (pendiente: DRM-034)
+- [x] Evaluador de condiciones puro: `src/core/conditions.ts`
 - [x] `EngineHooks` — contrato explícito entre Engine e InstructionExecutor
 - [x] `engine.state` privado — escritura solo a través de métodos de Engine
 - [x] `engine.updateAudioVolume()` — punto único de escritura de volúmenes
@@ -118,6 +118,8 @@ gestiona en [`BACKLOG.md`](BACKLOG.md).
 - [x] Tapiz de momentos en el título y en la pausa, que se teje al vivirlos
 - [x] Página «Historia» del taller, con vista previa
 - [x] Página «Ramas»: mapa de escenas, qué cambia cada elección y avisos
+- [x] Actos y finales, con la página «Finales» (DRM-039, DRM-090)
+- [ ] Galería de finales alcanzados (DRM-092)
 - [ ] Volver a jugar una escena desde el tapiz
 
 ## Editor de escritura
@@ -138,7 +140,7 @@ gestiona en [`BACKLOG.md`](BACKLOG.md).
 - [x] Un archivo por acertijo en `public/puzzles/`, con validador en español (DRM-020 y DRM-021, solo acertijos)
 - [x] Ocho piezas, siete cifrados y diez formas de responder (DRM-071, 075, 076, 077)
 - [x] Hasta tres pistas que restan puntos, guardadas en la partida (parte de DRM-073 y DRM-074)
-- [x] Editor con plantillas, vista previa real y «Probar en grande» (DRM-106, sin finales)
+- [x] Editor con plantillas, vista previa real y «Probar en grande» (DRM-106)
 - [x] Editar y crear desde el guion; «Jugar escena» abre el juego completo
 - [x] Capítulo de prueba `pruebas/acertijos.dan` con cinco acertijos
 - [ ] Monedas de pista (DRM-074)

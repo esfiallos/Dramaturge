@@ -1,9 +1,11 @@
 // dev/branches/map.ts — cómo se ramifica la historia: sale entero de los guiones. Puro: sin DOM ni red.
 
+import type { Rule } from '../../src/core/conditions.ts';
+import type { EndingData } from '../../src/core/endings.ts';
 import { plainText } from '../../src/core/markup.ts';
 import type { StoryMoment } from '../../src/core/story.ts';
 import type { TitleCondition, TitleVersion } from '../../src/core/titles.ts';
-import { type Condition, KParser } from '../../src/core/parser/Parser.ts';
+import { KParser } from '../../src/core/parser/Parser.ts';
 
 export interface Sources {
     /** Primera escena de la novela. */
@@ -13,6 +15,8 @@ export interface Sources {
     puzzles: { id: string; text: string }[];
     titles: Pick<TitleVersion, 'name' | 'when'>[];
     moments: Pick<StoryMoment, 'title' | 'when'>[];
+    /** Finales, en el orden en que se miran. */
+    endings: EndingData[];
 }
 
 /** Un sitio al que ir: una línea de un guion o una página del taller. */
@@ -47,11 +51,16 @@ export interface SceneNode {
     /** La nombra un `goto`, pero no hay archivo. */
     missing: boolean;
     exits: Exit[];
+    /** Actos que empiezan aquí. */
+    acts: string[];
+    /** Finales que cuenta esta escena. */
+    endings: string[];
     decisions: Decision[];
     warnings: Warning[];
 }
 
-export interface Warning { scene: string; line: number; text: string }
+/** `href`: si no se arregla en un guion. Entonces `scene` solo dice de qué es el aviso. */
+export interface Warning { scene: string; line: number; text: string; href?: string }
 
 /** Algo que la historia recuerda: una marca, un objeto o el puntaje. */
 export interface Fact {
@@ -71,23 +80,29 @@ export interface StoryMap {
     /** Las demás, cada grupo con su propia distancia. */
     loose: string[][];
     facts: Fact[];
+    /** Los de las escenas y los de los finales. */
     warnings: Warning[];
+    /** Lo que impide que cada final salga, o que salga bien. */
+    endingProblems: Map<string, string[]>;
+    /** Puntos que hay entre todos los acertijos que usa la historia. */
+    points: number;
 }
 
+const ENDINGS_PAGE = '/dev/endings.html';
 export const editorLink = (scene: string, line = 1) => `/dev/editor.html?escena=${encodeURIComponent(scene)}&linea=${line}`;
 
 const SYMBOLS = { '==': '=', '!=': '≠', '>': '>', '<': '<', '>=': '≥', '<=': '≤' } as const;
 /** Las cuenta el motor al resolver acertijos. */
-const COUNTERS = ['puzzles_solved', 'puzzles_failed'];
+export const COUNTERS = ['puzzles_solved', 'puzzles_failed'];
 const RESULT = /^(\w+)_result$/;
 
 /** El valor como lo guarda la partida: `1.0` es `1`. */
 const stored = (value: string) => (Number.isNaN(Number(value)) ? value : String(Number(value)));
 
-const factOf = (condition: Condition) => (condition.type === 'IF_FLAG' ? `flag:${condition.key}`
+export const factOf = (condition: Rule) => (condition.type === 'IF_FLAG' ? `flag:${condition.key}`
     : condition.type === 'IF_INVENTORY' ? `item:${condition.item}` : 'score');
 
-export function conditionText(condition: Condition): string {
+export function conditionText(condition: Rule): string {
     if (condition.type === 'IF_INVENTORY') return `lleva ${condition.item}`;
     if (condition.type === 'IF_SCORE') return `puntaje ${SYMBOLS[condition.op]} ${condition.value}`;
     const { key, op, value } = condition;
@@ -99,7 +114,7 @@ export function conditionText(condition: Condition): string {
 }
 
 /** Por qué no se cumplirá nunca, o null si puede cumplirse. */
-function impossible(condition: Condition, facts: Map<string, Fact>): string | null {
+function impossible(condition: Rule, facts: Map<string, Fact>): string | null {
     const fact = facts.get(factOf(condition))!;
     if (condition.type === 'IF_INVENTORY') return fact.sets.length ? null : `Nunca se cumple: ninguna escena da ${condition.item}.`;
     if (condition.type === 'IF_SCORE') {
@@ -124,12 +139,17 @@ function holds(left: number, op: string, right: number): boolean {
     }
 }
 
-export function buildMap({ start, scenes, puzzles, titles, moments }: Sources): StoryMap {
+export function buildMap({ start, scenes, puzzles, titles, moments, endings }: Sources): StoryMap {
     const parser = new KParser();
     const nodes = new Map<string, SceneNode>();
     const facts = new Map<string, Fact>();
-    const checks: { scene: string; line: number; condition: Condition }[] = [];
+    const checks: { scene: string; line: number; condition: Rule }[] = [];
     const firstSet = new Map<string, { scene: string; line: number }>();
+    const broken: Omit<Warning, 'href'>[] = [];
+    const used = new Set<string>();
+    /** Finales que alguna escena pide por su nombre, y si alguna deja que lo decidan las reglas. */
+    const forced = new Set<string>();
+    let decided = false;
 
     const fact = (id: string): Fact => {
         let found = facts.get(id);
@@ -141,10 +161,10 @@ export function buildMap({ start, scenes, puzzles, titles, moments }: Sources): 
     };
 
     for (const { scene, text } of scenes) {
-        const node: SceneNode = { scene, missing: false, exits: [], decisions: [], warnings: [] };
+        const node: SceneNode = { scene, missing: false, exits: [], acts: [], endings: endings.filter((ending) => ending.scene === scene).map(({ name }) => name), decisions: [], warnings: [] };
         nodes.set(scene, node);
         const ref = (line: number): Ref => ({ label: `${scene}, línea ${line}`, href: editorLink(scene, line) });
-        const look = (condition: Condition, line: number) => {
+        const look = (condition: Rule, line: number) => {
             fact(factOf(condition)).uses.push(ref(line));
             checks.push({ scene, line, condition });
         };
@@ -160,6 +180,11 @@ export function buildMap({ start, scenes, puzzles, titles, moments }: Sources): 
         const enter = (path: Path) => { open.at(-1)!.path = path; open.at(-1)!.decision?.paths.push(path); };
         const change = (id: string, line: number, words: string) => {
             for (const { path } of open) path?.changes.push({ fact: id, text: words, line });
+        };
+
+        const leave = (to: string, line: number, why: string) => {
+            node.exits.push({ to, line, label: [...open.map(({ label }) => label), why].filter(Boolean).join(' · ') || 'Sigue' });
+            for (const { path } of open) if (path && !path.goesTo.includes(to)) path.goesTo.push(to);
         };
 
         for (const { instruction, line: index } of parser.outline(text.replace(/\r\n/g, '\n'))) {
@@ -211,6 +236,7 @@ export function buildMap({ start, scenes, puzzles, titles, moments }: Sources): 
                     break;
                 case 'PUZZLE': {
                     const { puzzleId } = instruction;
+                    used.add(puzzleId);
                     const id = `flag:${puzzleId}_result`;
                     for (const value of ['true', 'false']) if (!fact(id).values.includes(value)) fact(id).values.push(value);
                     fact(id).sets.push(ref(line));
@@ -218,10 +244,17 @@ export function buildMap({ start, scenes, puzzles, titles, moments }: Sources): 
                     node.decisions.push({ kind: 'puzzle', title: `Acertijo ${puzzleId}`, line, paths: [], fact: id });
                     break;
                 }
-                case 'GOTO':
-                    node.exits.push({ to: instruction.target, line, label: open.map(({ label }) => label).filter(Boolean).join(' · ') || 'Sigue' });
-                    for (const { path } of open) if (path && !path.goesTo.includes(instruction.target)) path.goesTo.push(instruction.target);
+                case 'ACT': node.acts.push(instruction.title); break;
+                case 'GOTO': leave(instruction.target, line, ''); break;
+                case 'ENDING': {
+                    const { id } = instruction;
+                    if (id) forced.add(id);
+                    else decided = true;
+                    const possible = id ? endings.filter((ending) => ending.id === id) : endings;
+                    if (!possible.length) broken.push({ scene, line, text: id ? `No existe el final ${id}.` : 'Todavía no hay finales: créalos en «Finales».' });
+                    for (const ending of possible) if (ending.scene) leave(ending.scene, line, `Final «${ending.name}»`);
                     break;
+                }
             }
         }
     }
@@ -232,6 +265,9 @@ export function buildMap({ start, scenes, puzzles, titles, moments }: Sources): 
     };
     for (const { name, when } of titles) watch(when, `Portada «${name}»`, '/dev/title.html');
     for (const { title, when } of moments) watch(when, `Momento «${title}»`, '/dev/story.html');
+    for (const { name, when = [] } of endings) {
+        for (const rule of when) fact(factOf(rule)).uses.push({ label: `Final «${name}»`, href: ENDINGS_PAGE });
+    }
     for (const { id, text } of puzzles) {
         for (const item of facts.values()) {
             if (item.kind === 'item' && text.includes(`"${item.name}"`)) item.uses.push({ label: `Acertijo ${id}`, href: '/dev/puzzles.html' });
@@ -239,6 +275,7 @@ export function buildMap({ start, scenes, puzzles, titles, moments }: Sources): 
     }
 
     const warn = (scene: string, line: number, text: string) => nodes.get(scene)!.warnings.push({ scene, line, text });
+    for (const { scene, line, text } of broken) warn(scene, line, text);
     for (const { scene, line, condition } of checks) {
         const why = impossible(condition, facts);
         if (why) warn(scene, line, why);
@@ -251,14 +288,35 @@ export function buildMap({ start, scenes, puzzles, titles, moments }: Sources): 
         for (const { to, line } of node.exits) {
             if (nodes.has(to) && !nodes.get(to)!.missing) continue;
             warn(node.scene, line, `Va a ${to}, que no existe.`);
-            nodes.set(to, { scene: to, missing: true, exits: [], decisions: [], warnings: [] });
+            nodes.set(to, { scene: to, missing: true, exits: [], acts: [], endings: [], decisions: [], warnings: [] });
         }
     }
 
     const { main, loose, roots } = arrange(nodes, start);
     for (const scene of roots) warn(scene, 1, 'No se llega desde el principio. Si es un ensayo, es normal.');
     for (const node of nodes.values()) node.warnings.sort((a, b) => a.line - b.line);
-    return { nodes, main, loose, facts: [...facts.values()], warnings: [...nodes.values()].flatMap(({ warnings }) => warnings) };
+
+    const endingProblems = new Map(endings.map((ending, index) => {
+        const { id, scene, when = [] } = ending;
+        const problems = when.map((rule) => impossible(rule, facts)).filter((why) => why !== null);
+        const cover = endings.slice(0, index).find((other) => !other.when?.length);
+        if (cover) problems.unshift(`Las reglas no lo elegirán nunca: «${cover.name}» va antes y sale siempre. Baja «${cover.name}» o ponle una regla.`);
+        if (!scene) problems.push('Sin escena: la historia seguirá en el mismo guion.');
+        else if (!nodes.has(scene) || nodes.get(scene)!.missing) problems.push(`No existe la escena ${scene}.`);
+        if (!decided && !forced.has(id)) problems.push('Ninguna escena lleva a los finales: añade «Ir al final» donde acabe la historia.');
+        if (decided && index === endings.length - 1 && when.length && !endings.some((other) => !other.when?.length)) {
+            problems.push('Si no se cumple ninguna regla, no habrá final: deja el último sin reglas.');
+        }
+        return [id, problems];
+    }));
+    const points = puzzles.filter(({ id }) => used.has(id)).reduce((sum, { text }) => {
+        try { return sum + (Number(JSON.parse(text).score) || 0); } catch { return sum; }
+    }, 0);
+    const warnings: Warning[] = [
+        ...[...nodes.values()].flatMap((node) => node.warnings),
+        ...endings.flatMap(({ id, name }) => endingProblems.get(id)!.map((text) => ({ scene: `Final «${name}»`, line: 1, text, href: ENDINGS_PAGE }))),
+    ];
+    return { nodes, main, loose, facts: [...facts.values()], warnings, endingProblems, points };
 }
 
 /** Reparte las escenas en columnas según los saltos que hacen falta para llegar. */

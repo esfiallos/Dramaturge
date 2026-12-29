@@ -355,15 +355,32 @@ une las dos cosas para la pantalla.
 ## Ramas — mapa de la historia
 
 `/dev/branches.html` no guarda nada: `buildMap()` (`dev/branches/map.ts`) lee todos los
-guiones y saca las escenas, sus salidas (`goto`, con lo que hace falta para llegar a cada
+guiones y saca las escenas, sus salidas (`goto` y `ending`, con lo que hace falta para llegar a cada
 uno), las decisiones y los datos que se recuerdan (marcas, objetos y puntaje), con dónde
-cambian y dónde se miran, también en portadas, tapiz y acertijos.
+cambian y dónde se miran, también en portadas, tapiz, finales y acertijos.
 
 Avisa de escenas a las que no se llega, saltos a escenas que no existen, datos que nadie
 usa y condiciones que nunca se cumplen. No simula partidas: una condición solo es
 imposible si ningún guion puede darle ese valor.
 
 `/dev/editor.html?escena=cap01/scene_01&linea=12` abre el guion en esa línea.
+
+---
+
+## Actos y finales
+
+`act` guarda su texto en `GameState.act`, que enseñan las ranuras y la pausa. `ending` pide
+los finales a `content.endings` (`public/endings.json`, se editan en `/dev/endings.html`),
+elige con `pickEnding()` (`src/core/endings.ts`) y navega como un `goto fade:black`.
+`GameState.ending` recuerda su nombre para el mensaje de fin.
+
+- Gana **el primero** de la lista que cumple todas sus reglas (en las portadas gana el
+  último). Uno sin reglas sale siempre, así que va al final.
+- Una regla es una condición de Koedan sin línea. `ruleHolds()` (`src/core/conditions.ts`)
+  es el único evaluador: lo usan también `if` y `option`.
+- Las reglas miran solo la partida en curso, no lo vivido en otras.
+- Al cargar una partida guardada durante el fundido, `ending` se repite (`REPEATED_ON_LOAD`).
+- Los avisos salen de `buildMap()` (`endingProblems`): los comparten «Finales» y «Ramas».
 
 ---
 

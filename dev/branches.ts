@@ -5,7 +5,7 @@ import { h } from '../src/ui/dom.ts';
 import { icon, type IconName } from '../src/ui/icons.ts';
 import { sceneLabel } from '../src/ui/sceneLabel.ts';
 import { buildMap, editorLink, type Decision, type Path, type Ref, type SceneNode, type StoryMap } from './branches/map.ts';
-import { loadScripts, openStory, openTitles } from './project.ts';
+import { loadScripts, openEndings, openStory, openTitles } from './project.ts';
 import { toast } from './shared/shell.js';
 
 const byId = (id: string) => document.getElementById(id)!;
@@ -23,8 +23,8 @@ arrows.setAttribute('class', 'map__arrows');
 arrows.setAttribute('aria-hidden', 'true');
 
 async function reload(): Promise<void> {
-    const [{ scenes, puzzles }, { titles }, { moments }] = await Promise.all([loadScripts(), openTitles(), openStory()]);
-    map = buildMap({ start: NOVEL.startScene, scenes, puzzles, titles, moments });
+    const [{ scenes, puzzles }, { titles }, { moments }, { endings }] = await Promise.all([loadScripts(), openTitles(), openStory(), openEndings()]);
+    map = buildMap({ start: NOVEL.startScene, scenes, puzzles, titles, moments, endings });
     render();
 }
 
@@ -58,7 +58,7 @@ function lane(columns: string[][], title: string | null): HTMLElement | null {
 }
 
 function card(node: SceneNode): HTMLElement {
-    const { scene, exits, decisions, warnings, missing } = node;
+    const { scene, exits, acts, endings, decisions, warnings, missing } = node;
     if (missing) {
         return h('div', { class: 'node is-missing', 'data-scene': scene }, h('span', { class: 'node__head' }, h('strong', {}, scene), h('small', {}, 'No existe')));
     }
@@ -72,8 +72,10 @@ function card(node: SceneNode): HTMLElement {
     },
         h('span', { class: 'node__head' },
             h('strong', {}, sceneLabel(scene)), h('small', {}, scene === NOVEL.startScene ? `${scene} · empieza aquí` : scene),
-            h('span', { class: 'node__tally' }, ...tally,
-                exits.length ? null : h('span', { class: 'tag' }, 'Termina aquí'),
+            h('span', { class: 'node__tally' },
+                ...acts.map((act) => h('span', { class: 'tag tag--act' }, act)), ...tally,
+                ...endings.map((name) => h('span', { class: 'tag', html: icon('flag') }, `Final «${name}»`)),
+                exits.length || endings.length ? null : h('span', { class: 'tag' }, 'Termina aquí'),
                 warnings.length ? h('span', { class: 'tag tag--warning' }, count(warnings.length, 'aviso', 'avisos')) : null)),
         ...exits.map(({ label }) => h('span', { class: 'node__exit' }, label)));
 }
@@ -153,7 +155,7 @@ function pathBlock(scene: string, { label, condition, changes, goesTo }: Path): 
 
 function drawWarnings(): void {
     byId('warnings').replaceChildren(...(map.warnings.length
-        ? map.warnings.map(({ scene, line, text }) => h('a', { href: editorLink(scene, line) }, text, h('small', {}, line > 1 ? `${scene}, línea ${line}` : scene)))
+        ? map.warnings.map(({ scene, line, text, href }) => h('a', { href: href ?? editorLink(scene, line) }, text, h('small', {}, line > 1 ? `${scene}, línea ${line}` : scene)))
         : [h('p', { class: 'blank' }, 'Todo encaja: se llega a todas las escenas y cada dato sirve para algo.')]));
 }
 

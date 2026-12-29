@@ -48,7 +48,7 @@ type Labels = Names & { voice: (actor: string, vo?: string) => { name: string; r
 const setNames    = StateEffect.define<Labels>();
 const setProblems = StateEffect.define<Diagnostic[]>();
 
-const rawNames: Labels = { voice: (_actor, vo = '') => ({ name: vo, recorded: false }), carried: () => [], tone: () => 0, actor: (id) => id, puzzle: (id) => id, scene: (id) => id, place: (id) => id, fact: (_actor, id) => id, cg: (id) => id };
+const rawNames: Labels = { voice: (_actor, vo = '') => ({ name: vo, recorded: false }), carried: () => [], tone: () => 0, actor: (id) => id, puzzle: (id) => id, scene: (id) => id, place: (id) => id, fact: (_actor, id) => id, cg: (id) => id, ending: (id) => id };
 
 const statementsField = StateField.define<Statement[]>({
     create: (state) => editing.outline(state.doc.toString()),
@@ -604,6 +604,7 @@ export function createScriptEditor({ parent, text, mode, onChange, onSelect, car
                 place:  (id) => label(next.places ?? [], id, 'name'),
                 fact:   (actor, id) => next.actors.find((item) => item.id === actor)?.facts?.find((fact) => fact.id === id)?.label || id,
                 cg:     (id) => label(next.cgs ?? [], id, 'title'),
+                ending: (id) => label(next.endings ?? [], id, 'name'),
                 voice: (actor, vo) => {
                     const file = takeFor(actor, vo, next);
                     return { name: vo ? file?.replace(/\.\w+$/, '') ?? `${next.voicePrefixes[actor] ?? ''}${vo}` : '', recorded: Boolean(file) };

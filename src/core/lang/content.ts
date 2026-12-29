@@ -13,6 +13,7 @@ export interface ProjectContent {
     puzzles: { id: string; title: string }[];
     /** Ilustraciones de la galería. */
     cgs?: { id: string; title: string }[];
+    endings?: { id: string; name: string }[];
     /** Rutas sin extensión: `cap01/scene_01`. */
     scenes: string[];
     backgrounds: string[];
@@ -97,6 +98,9 @@ export function checkContent(source: string, statements: Statement[], content: P
                 break;
             case 'PUZZLE':
                 check('puzzleId', instruction.puzzleId, content.puzzles.map(({ id }) => id), 'El acertijo');
+                break;
+            case 'ENDING':
+                check('id', instruction.id, (content.endings ?? []).map(({ id }) => id), 'En «Finales», el final');
                 break;
             case 'GOTO':
                 check('target', instruction.target, content.scenes, 'La escena');

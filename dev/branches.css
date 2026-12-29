@@ -23,6 +23,7 @@
 .node__head small { color: var(--ink-soft); }
 .node__tally { display: flex; flex-wrap: wrap; gap: .3rem; margin-top: .35rem; }
 .tag { display: inline-flex; align-items: center; gap: .3rem; padding: .05rem .5rem; font-size: .88rem; background: var(--paper-deep); border-radius: 1rem; }
+.tag--act { font-weight: 700; color: var(--teal-ink); background: var(--teal-wash); }
 .tag--warning { color: var(--danger); background: var(--danger-wash); }
 .node__exit { display: block; padding: .3rem .8rem; font-size: .92rem; border-top: 1.5px solid var(--line); overflow-wrap: anywhere; }
 .node__exit:last-child { border-radius: 0 0 .7rem .7rem; }

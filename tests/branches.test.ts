@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { buildMap, editorLink, type Sources } from '../dev/branches/map.ts';
 
 const build = (scenes: Record<string, string>, more: Partial<Sources> = {}) => buildMap({
-    start: 'a', scenes: Object.entries(scenes).map(([scene, text]) => ({ scene, text })), puzzles: [], titles: [], moments: [], ...more,
+    start: 'a', scenes: Object.entries(scenes).map(([scene, text]) => ({ scene, text })), puzzles: [], titles: [], moments: [], endings: [], ...more,
 });
 const texts = (map: ReturnType<typeof build>) => map.warnings.map(({ scene, line, text }) => `${scene}:${line} ${text}`);
 

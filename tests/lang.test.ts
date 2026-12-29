@@ -65,7 +65,7 @@ describe('catálogo', () => {
     const FILL: Record<string, string> = { actor: 'valeria', pose: 'neutral', target: 'forest', param: 'track', puzzleId: 'P01', names: 'valeria', fact: 'secreto', place: 'mansion', cgId: 'reunion' };
     const filled = (values: Record<string, string | undefined>) =>
         Object.fromEntries(Object.entries(values).map(([key, value]) => [key, value || FILL[key] || 'Hola "tú"']));
-    const names = { actor: (id: string) => id, puzzle: (id: string) => id, scene: (id: string) => id, place: (id: string) => id, fact: (_: string, id: string) => id, cg: (id: string) => id };
+    const names = { actor: (id: string) => id, puzzle: (id: string) => id, scene: (id: string) => id, place: (id: string) => id, fact: (_: string, id: string) => id, cg: (id: string) => id, ending: (id: string) => id };
 
     it.each(COMMANDS.map((command) => ({ id: command.id, command })))('$id se inserta como Koedan válido', ({ command }) => {
         if (!command.closing && ['ELSE', 'ENDIF', 'END', 'OPTION', 'ENDCHOICE'].includes(command.type)) return;

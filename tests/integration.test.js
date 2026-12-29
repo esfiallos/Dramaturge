@@ -114,6 +114,7 @@ function createMockDb() {
         characters: { get: vi.fn((id) => Promise.resolve(characters.get(id))) },
         puzzles:    { get: vi.fn().mockResolvedValue(null) },
         gallery:    { get: vi.fn().mockResolvedValue(null), put: vi.fn().mockResolvedValue(undefined) },
+        endings:    { all: vi.fn().mockResolvedValue([]) },
         saves:      { put: vi.fn().mockResolvedValue(undefined), get: vi.fn().mockResolvedValue(null) },
     };
 }

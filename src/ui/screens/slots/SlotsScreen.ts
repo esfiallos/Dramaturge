@@ -58,6 +58,7 @@ export class SlotsScreen implements Screen {
             on: { click: () => (saving ? this.#actions.onSave(id) : this.#actions.onLoad(id)) },
         },
             h('strong', {}, name),
+            save?.act ? h('span', { class: 'slots__act' }, save.act) : null,
             h('span', { class: 'slots__scene' }, save ? sceneLabel(save.currentFile) : 'Vacía'),
             h('span', { class: 'slots__meta' }, save?.savedAt
                 ? `${formatDate(save.savedAt)} · ${playTimeLabel(save.playTime ?? 0)}`

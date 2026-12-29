@@ -15,7 +15,7 @@ export type Group = 'text' | 'actor' | 'scene' | 'camera' | 'audio' | 'puzzle' |
 /** De dónde salen los valores posibles de un campo. */
 export type FieldKind =
     | 'actor' | 'pose' | 'background' | 'music' | 'sound' | 'puzzle' | 'scene'
-    | 'position' | 'target' | 'choice' | 'toggle' | 'duration' | 'number' | 'line' | 'text' | 'name' | 'voice' | 'cast' | 'place' | 'fact' | 'cg';
+    | 'position' | 'target' | 'choice' | 'toggle' | 'duration' | 'number' | 'line' | 'text' | 'name' | 'voice' | 'cast' | 'place' | 'fact' | 'cg' | 'ending';
 
 export interface Field {
     key: string;
@@ -42,6 +42,7 @@ export interface Names {
     place(id: string): string;
     fact(actor: string, id: string): string;
     cg(id: string): string;
+    ending(id: string): string;
 }
 
 export interface Command {
@@ -429,6 +430,17 @@ export const COMMANDS: Command[] = [
         ],
         initial: { target: '', effect: 'black' },
         summary: (v, names) => join(`Ir a ${names.scene(v.target!)}`, effect(v), centered(v, names), time(v.time)),
+    },
+
+    {
+        id: 'act', type: 'ACT', group: 'logic', label: 'Empezar un acto', help: 'El jugador lo ve en sus partidas guardadas y en la pausa.',
+        fields: [{ key: 'title', label: 'Nombre del acto', kind: 'line' }],
+        initial: { title: 'Acto I' }, summary: (v) => `Empieza: ${v.title}`,
+    },
+    {
+        id: 'ending', type: 'ENDING', group: 'logic', label: 'Ir al final', help: 'Lleva al final que se haya ganado el jugador.',
+        fields: [{ key: 'id', label: 'Final', kind: 'ending', optional: true, placeholder: 'El que toque según sus reglas', help: 'Los finales y sus reglas están en «Finales».' }],
+        initial: {}, summary: (v, names) => (v.id ? `Va al final: ${names.ending(v.id)}` : 'Va al final que toque'),
     },
 
     { id: 'title', type: 'COMMENT', group: 'note', label: 'Título', help: 'Separa las partes de la escena. El jugador no lo ve.', fields: [], initial: { text: EMPTY_TITLE }, summary: () => 'Título' },

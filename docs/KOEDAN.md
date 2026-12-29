@@ -314,6 +314,20 @@ La transición es opcional: `fade:black`, `fade:white` o una de las [transicione
 
 Usar una transición para cambios de capítulo o saltos narrativos importantes. Los `goto` sin transición son instantáneos, conservan lo que hay en escena y son adecuados para ramificaciones dentro del mismo capítulo.
 
+### Actos y finales
+
+```
+act "Acto I — La mansión"
+ending
+ending verdadero
+```
+
+`act` dice en qué acto está el jugador: lo ve en sus partidas guardadas y en la pausa. Sigue hasta el siguiente `act`.
+
+`ending` mira los finales de la página «Finales» de arriba abajo y va, con un fundido a negro, a la escena del primero que cumple sus reglas (puntaje, marcas y objetos). Si no se cumple ninguno, la historia sigue en la línea siguiente. Con un nombre, `ending verdadero`, va a ese final aunque no se cumplan sus reglas: útil para probarlo.
+
+Al acabar la escena del final, el juego enseña su nombre. Para probarlo: `pruebas/finales`.
+
 ### Elecciones
 
 ```

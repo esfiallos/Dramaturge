@@ -105,6 +105,9 @@ const WRITERS: Record<Exclude<MatchedInstruction['type'], 'UNKNOWN'> | 'COMMENT'
     GOTO:   (v) => words(`goto ${v.target}`, v.effect && words(
         v.effect === 'black' || v.effect === 'white' ? `fade:${v.effect}` : v.effect, screen(v), v.time && canonicalDuration(v.time))),
 
+    ACT:    (v) => `act ${quote(v.title)}`,
+    ENDING: (v) => words('ending', v.id),
+
     SET_FLAG:         (v) => `set flag.${v.key} = ${v.value}`,
     INVENTORY_ADD:    (v) => `set inventory.add ${v.item}`,
     INVENTORY_REMOVE: (v) => `set inventory.remove ${v.item}`,

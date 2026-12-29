@@ -213,6 +213,12 @@ it('guarda los momentos de la historia', async () => {
     expect((await put([{ id: 'a', title: 'A' }])).status).toBe(200);
 });
 
+it('guarda los finales y rechaza reglas que el motor no entiende', async () => {
+    const put = (list) => fetch(`${base}/endings`, { method: 'PUT', body: JSON.stringify({ text: JSON.stringify(list), version: null }) });
+    for (const bad of [[{ id: 'a' }], [{ id: 'a', name: 'A', when: {} }], [{ id: 'a', name: 'A', when: [{ type: 'GOTO' }] }]]) expect((await put(bad)).status).toBe(400);
+    expect((await put([{ id: 'a', name: 'A', when: [{ type: 'IF_SCORE', op: '>=', value: '5' }] }])).status).toBe(200);
+});
+
 it('guarda la galería, sube ilustraciones y dice qué escena desbloquea cada una', async () => {
     const put = (list, version) => fetch(`${base}/gallery`, { method: 'PUT', body: JSON.stringify({ text: JSON.stringify(list), version }) });
     expect(await (await fetch(`${base}/gallery`)).json()).toEqual({ text: '[]', version: null });

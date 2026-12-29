@@ -237,6 +237,16 @@ export interface SetFlagInstruction extends Base<'SET_FLAG'> {
     value: string;
 }
 
+/** `act "Acto I — La mansión"` */
+export interface ActInstruction extends Base<'ACT'> {
+    title: string;
+}
+
+/** `ending`: el que toque según `endings.json`. `ending verdadero`: ese, se cumpla o no. */
+export interface EndingInstruction extends Base<'ENDING'> {
+    id?: string;
+}
+
 /** `set inventory.add llave` */
 export interface InventoryAddInstruction extends Base<'INVENTORY_ADD'> {
     item: string;
@@ -359,6 +369,8 @@ export type ExecutableInstruction =
     | PuzzleInstruction
     | ChoiceInstruction
     | GotoInstruction
+    | ActInstruction
+    | EndingInstruction
     | SetFlagInstruction
     | InventoryAddInstruction
     | InventoryRemoveInstruction

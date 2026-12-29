@@ -1,6 +1,7 @@
 // dev/project.ts — lo que hay en el proyecto: personajes, acertijos, escenas y recursos.
 
 import type { PlaceData } from '../src/core/content.ts';
+import type { EndingData } from '../src/core/endings.ts';
 import type { CgData } from '../src/core/gallery.ts';
 import type { ProjectContent } from '../src/core/lang/content.ts';
 import type { CharacterData } from '../src/core/models/Character.ts';
@@ -16,6 +17,7 @@ export interface Project extends ProjectContent {
     places: PlaceData[];
     /** Ilustraciones de la galería. */
     cgs: CgData[];
+    endings: EndingData[];
     /** Escenas que desbloquean cada ilustración. */
     unlocks: { scene: string; cg: string }[];
     /** Archivos de voz, con extensión. */
@@ -48,17 +50,19 @@ async function request<T>(path: string, options?: RequestInit): Promise<T> {
 }
 
 export async function loadProject(): Promise<Project> {
-    const [files, { characters }, { places }, { cgs }] = await Promise.all([
-        request<Omit<Project, 'actors' | 'voicePrefixes' | 'characters' | 'places' | 'cgs'>>('/content'),
+    const [files, { characters }, { places }, { cgs }, { endings }] = await Promise.all([
+        request<Omit<Project, 'actors' | 'voicePrefixes' | 'characters' | 'places' | 'cgs' | 'endings'>>('/content'),
         openCharacters(),
         openPlaces(),
         openGallery(),
+        openEndings(),
     ]);
     return {
         ...files,
         characters,
         places,
         cgs,
+        endings,
         actors: characters.map(({ id, name, poses, facts }) => ({
             id, name, facts, poses: (poses ?? []).filter((pose) => pose?.alias && pose.file).map(({ alias }) => alias),
         })),
@@ -127,6 +131,13 @@ export async function openStory(): Promise<{ moments: StoryMoment[]; version: st
 }
 export const saveStory = (moments: StoryMoment[], version: string | null) =>
     request<{ version: string }>('/story', json('PUT', { text: `${JSON.stringify(moments, null, 4)}\n`, version }));
+/** `public/endings.json`. */
+export async function openEndings(): Promise<{ endings: EndingData[]; version: string | null }> {
+    const { text, version } = await request<{ text: string; version: string | null }>('/endings');
+    return { endings: JSON.parse(text), version };
+}
+export const saveEndings = (endings: EndingData[], version: string | null) =>
+    request<{ version: string }>('/endings', json('PUT', { text: `${JSON.stringify(endings, null, 4)}\n`, version }));
 /** Sube una ilustración a `public/assets/cg/` y devuelve su ruta desde `public/assets/`. */
 export const uploadCg = async (name: string, file: Blob) =>
     (await request<{ src: string }>(at('cg', name), { method: 'PUT', body: file })).src;

@@ -13,6 +13,7 @@ const PAGES = [
     { id: 'gallery',    label: 'Galería',    icon: 'frame',  href: '/dev/gallery.html' },
     { id: 'title',      label: 'Título',     icon: 'title',  href: '/dev/title.html' },
     { id: 'story',      label: 'Historia',   icon: 'tapestry', href: '/dev/story.html' },
+    { id: 'endings',    label: 'Finales',    icon: 'flag',   href: '/dev/endings.html' },
     { id: 'debug',      label: 'Depurar',    icon: 'bug',    href: '/dev/debug.html' },
 ];
 

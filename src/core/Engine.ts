@@ -33,7 +33,7 @@ export type { PuzzleResolver, SceneLoader };
 // ─── Constantes ───────────────────────────────────────────────────────────────
 
 /** Si se guarda durante una de estas, al cargar se empieza por ella. */
-const REPEATED_ON_LOAD: ReadonlySet<Instruction['type']> = new Set(['DIALOGUE', 'NARRATE', 'PUZZLE', 'CHOICE', 'GOTO']);
+const REPEATED_ON_LOAD: ReadonlySet<Instruction['type']> = new Set(['DIALOGUE', 'NARRATE', 'PUZZLE', 'CHOICE', 'GOTO', 'ENDING']);
 
 const AUTOSAVE_DEBOUNCE_MS     = 2500;
 const SKIP_ADVANCE_INTERVAL_MS = 30;

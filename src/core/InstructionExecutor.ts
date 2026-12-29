@@ -18,6 +18,8 @@
 //   4. Aquí                  — handler en #handlers (si falta, no compila)
 
 import { Character } from './models/Character.ts';
+import { ruleHolds } from './conditions.ts';
+import { pickEnding } from './endings.ts';
 import { parseDuration } from './duration.ts';
 import { plainText } from './markup.ts';
 import { positionToX } from './stagePosition.ts';
@@ -25,8 +27,6 @@ import type { GameContent } from './content.ts';
 import type { CameraSnapshot, SpriteSlotState } from './State.ts';
 import { CAMERA_HOME } from '../modules/stage/camera.ts';
 import type {
-    ComparisonOp,
-    Condition,
     Instruction,
     InstructionHandlers,
     InstructionOf,
@@ -52,31 +52,6 @@ const BACKLOG_MAX_ENTRIES  = 80;
 
 function buildAssetUrl(relativePath: string): string {
     return `${DEPLOYMENT_BASE_URL}${relativePath.replace(/^\//, '')}`;
-}
-
-
-/** Convierte un valor a su tipo nativo para comparaciones de condiciones. */
-function coerceToNativeType(rawValue: unknown): unknown {
-    if (rawValue === 'true')  return true;
-    if (rawValue === 'false') return false;
-    const asNumber = Number(rawValue);
-    return Number.isNaN(asNumber) ? rawValue : asNumber;
-}
-
-function compare(left: unknown, op: ComparisonOp, right: unknown): boolean {
-    switch (op) {
-        case '==': return left == right;
-        case '!=': return left != right;
-        case '>':  return Number(left) >  Number(right);
-        case '<':  return Number(left) <  Number(right);
-        case '>=': return Number(left) >= Number(right);
-        case '<=': return Number(left) <= Number(right);
-        default: {
-            const unknownOp: never = op;
-            console.warn(`[Executor] Operador desconocido: "${unknownOp as string}"`);
-            return false;
-        }
-    }
 }
 
 // ─── InstructionExecutor ──────────────────────────────────────────────────────
@@ -243,12 +218,18 @@ export class InstructionExecutor {
         PUZZLE: (instruction) => this.#openAndResolvePuzzle(instruction),
         CHOICE: (instruction) => this.#offerChoice(instruction),
         GOTO:   (instruction) => this.#navigateToScene(instruction),
+        ENDING: (instruction) => this.#goToEnding(instruction),
 
         COND_JUMP: async (instruction) =>
-            this.#evaluateCondition(instruction.condition) ? 'next' : { jump: instruction.targetIndex },
+            ruleHolds(instruction.condition, this.#hooks.getState()) ? 'next' : { jump: instruction.targetIndex },
         JUMP: async (instruction) => ({ jump: instruction.targetIndex }),
 
         // ── Estado del juego ───────────────────────────────────────────────
+
+        ACT: async (instruction) => {
+            this.#hooks.getState().act = instruction.title;
+            return 'next';
+        },
 
         SET_FLAG: async (instruction) => {
             this.#hooks.getState().setFlag(instruction.key, instruction.value);
@@ -618,7 +599,7 @@ export class InstructionExecutor {
 
     /** Ofrece las opciones cuya condición se cumple y sigue por la elegida. */
     async #offerChoice(instruction: InstructionOf<'CHOICE'>): Promise<DispatchResult> {
-        const options = instruction.options.filter(({ condition }) => !condition || this.#evaluateCondition(condition));
+        const options = instruction.options.filter(({ condition }) => !condition || ruleHolds(condition, this.#hooks.getState()));
         if (!options.length) {
             console.warn(`[Executor] La elección de la línea ${instruction.line + 1} no tiene opciones que ofrecer. Saltando.`);
             return { jump: instruction.targetIndex };
@@ -657,6 +638,23 @@ export class InstructionExecutor {
         return 'next'; // ya con el guion nuevo
     }
 
+    /** Sin final que toque, la historia sigue por donde iba. */
+    async #goToEnding({ id, line }: InstructionOf<'ENDING'>): Promise<DispatchResult> {
+        const epoch = this.#epoch;
+        const endings = await this.#content.endings.all();
+        if (epoch !== this.#epoch) return 'wait';
+
+        const state = this.#hooks.getState();
+        const ending = id ? endings.find((item) => item.id === id) : pickEnding(endings, state);
+        if (!ending) {
+            console.warn(id ? `[Executor] ENDING: no existe el final "${id}".` : '[Executor] ENDING: no se cumple ninguna regla de endings.json.');
+            return 'next';
+        }
+        state.ending = ending.name;
+        if (!ending.scene) return 'next';
+        return this.#navigateToScene({ type: 'GOTO', target: ending.scene, effect: 'black', line });
+    }
+
     async #unlockGalleryCg(instruction: InstructionOf<'UNLOCK'>): Promise<void> {
         const alreadyUnlocked = await this.#content.gallery?.get(instruction.cgId);
         if (alreadyUnlocked) return;
@@ -669,36 +667,6 @@ export class InstructionExecutor {
             unlockedAt: Date.now(),
         });
         console.log(`[Executor] CG desbloqueado: "${instruction.cgId}"`);
-    }
-
-    // ─────────────────────────────────────────────────────────────────────────
-    // EVALUADOR DE CONDICIONES
-    // ─────────────────────────────────────────────────────────────────────────
-
-    #evaluateCondition(condition: Condition): boolean {
-        const state = this.#hooks.getState();
-
-        switch (condition.type) {
-            case 'IF_INVENTORY':
-                return state.hasItem(condition.item);
-
-            case 'IF_FLAG':
-                return compare(
-                    coerceToNativeType(state.getFlag(condition.key, null)),
-                    condition.op,
-                    coerceToNativeType(condition.value),
-                );
-
-            case 'IF_SCORE':
-                return compare(state.score, condition.op, Number(condition.value));
-
-            default: {
-                // Si se añade un tipo a Condition sin evaluarlo aquí, no compila.
-                const unhandledCondition: never = condition;
-                console.warn(`[Executor] Tipo de condición desconocido: "${(unhandledCondition as Condition).type}"`);
-                return false;
-            }
-        }
     }
 
     // ─────────────────────────────────────────────────────────────────────────

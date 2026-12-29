@@ -108,6 +108,7 @@ Node.js 20.19+ o 22.12+ (requisito de Vite 7). Sin otras dependencias de sistema
 | `public/places.json` | — | Lugares, sus fondos y su tarjeta (`card place`) · se editan en `/dev/places.html` |
 | `public/gallery.json` | — | Ilustraciones desbloqueables, su orden y su pista · se editan en `/dev/gallery.html` |
 | `public/story.json` | — | Momentos del tapiz · se editan en `/dev/story.html` · los decide `src/core/story.ts` |
+| `public/endings.json` | — | Finales y sus reglas · se editan en `/dev/endings.html` · elige `src/core/endings.ts` |
 | `public/title.json` | — | Portadas y cuándo sale cada una · se editan en `/dev/title.html` · elige `src/core/titles.ts` |
 | `src/modules/Renderer.ts` | `Renderer` | Lo que se ve en la escena: cuadro de texto, fundidos, efectos · letterbox 16:9 |
 | `src/modules/stage/` | `Director` · `Stage` | Reproducción de animaciones · fondo, personajes y cámara (PixiJS v8) · tiempos por defecto |
@@ -129,6 +130,7 @@ Node.js 20.19+ o 22.12+ (requisito de Vite 7). Sin otras dependencias de sistema
 | `gallery.html` / `gallery.ts` | `/dev/gallery.html` | Galería: ilustraciones que se desbloquean, su pista y dónde se consiguen |
 | `branches.html` / `branches.ts` | `/dev/branches.html` | Ramas: mapa de escenas, qué cambia cada elección y avisos. Sale de los guiones |
 | `story.html` / `story.ts` | `/dev/story.html` | Tapiz de la historia: momentos, cuándo se tejen y vista previa |
+| `endings.html` / `endings.ts` | `/dev/endings.html` | Finales: su escena, sus reglas y prueba de cuál saldría |
 | `title.html` / `title.ts` | `/dev/title.html` | Pantalla de título: portadas, su condición, su aspecto y vista previa |
 | `canvas.html` / `canvas.js` | `/dev/canvas.html` | Vista previa de una escena; la usa el editor y se puede abrir aparte |
 | `debug.html` / `debug.js` | `/dev/debug.html` | Consola de estado del engine en tiempo real |
@@ -314,6 +316,7 @@ Ver [`docs/ARQUITECTURA.md`](docs/ARQUITECTURA.md) para el schema completo y reg
 | `/dev/gallery.html` | Galería: ilustraciones que se desbloquean |
 | `/dev/branches.html` | Ramas: mapa de la historia, decisiones y avisos |
 | `/dev/story.html` | Historia: tapiz con los momentos importantes |
+| `/dev/endings.html` | Finales y sus reglas |
 | `/dev/title.html` | Pantalla de título: portadas que cambian con la historia |
 | `/dev/canvas.html` | Vista previa de una escena; la usa el editor y se puede abrir aparte |
 | `/dev/debug.html` | Consola de estado del engine en tiempo real |

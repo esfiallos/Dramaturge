@@ -297,6 +297,9 @@ const PARSE_RULES: ParseRule[] = [
         ...(g.side && { side: g.side as Side }), ...(g.at && { at: g.at }), ...(g.time && { time: g.time }),
     })),
 
+    rule('ACT', KDN_GRAMMAR.ACT, g => ({ title: g.title })),
+    rule('ENDING', KDN_GRAMMAR.ENDING, g => ({ ...(g.id && { id: g.id }) })),
+
     // ── Efectos de pantalla ────────────────────────────────────────────────
     rule('FX_SHAKE', KDN_GRAMMAR.FX_SHAKE, g => ({ duration: g.duration })),
     rule('FX_FLASH', KDN_GRAMMAR.FX_FLASH, g => ({

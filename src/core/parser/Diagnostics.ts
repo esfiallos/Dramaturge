@@ -48,6 +48,8 @@ export const KEYWORD_USAGE: Readonly<Record<string, string>> = {
     'wait':       '`wait 2s` o `wait 500ms`',
     'puzzle':     '`puzzle P01 pass:"Texto si acierta." fail:"Texto si falla."`',
     'goto':       '`goto carpeta/escena`, con transición si quieres: `fade:black`, `fade:white`, `iris [at personaje]`, `wipe [lado]`, `clock` o `burn [at personaje]`, y su duración',
+    'act':        '`act "Acto I — La mansión"`',
+    'ending':     '`ending`, para el final que toque, o `ending id_del_final`',
     'fx':         '`fx shake 0.4s`, `fx flash white 0.3s`, `fx vignette on` o `fx splat ink|blood|mud|rain|petals [cantidad 0–1] [duración]`',
     'set':        '`set flag.nombre = valor`, `set inventory.add ítem` o `set inventory.remove ítem`',
     'unlock':     '`unlock cg_id [title:"Título"]`',

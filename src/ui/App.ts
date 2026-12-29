@@ -177,12 +177,15 @@ export class App {
             this.#read.set(file, count);
             this.#flags.record(services.engine.state.flags);
         };
-        services.engine.onScriptEnd = () => void this.#exitToTitle({
-            title: 'Fin de la historia, por ahora',
-            message: 'Has llegado al final de lo que hay escrito. Gracias por jugar.',
-            confirmLabel: 'Volver al inicio',
-            cancelLabel: 'Quedarme aquí',
-        });
+        services.engine.onScriptEnd = () => {
+            const { ending } = services.engine.state;
+            void this.#exitToTitle({
+                title: ending ? `Fin: ${ending}` : 'Fin de la historia, por ahora',
+                message: ending ? 'Has llegado a un final. Gracias por jugar.' : 'Has llegado al final de lo que hay escrito. Gracias por jugar.',
+                confirmLabel: 'Volver al inicio',
+                cancelLabel: 'Quedarme aquí',
+            });
+        };
         document.addEventListener('keydown', (event) => this.#onKey(event));
         setInterval(() => this.#updateSceneLabel(), 1000);
         await this.#showTitle();
@@ -280,7 +283,7 @@ export class App {
         this.#stopReading();
         this.#services.audio.pauseDuck();
         const { state, sessionElapsedMs } = this.#services.engine;
-        this.#pause.update(sceneLabel(state.currentFile), playTimeLabel(state.playTime + sessionElapsedMs / 1000));
+        this.#pause.update([state.act, sceneLabel(state.currentFile)].filter(Boolean).join(' · '), playTimeLabel(state.playTime + sessionElapsedMs / 1000));
         this.#screens.open('pause');
     }
 

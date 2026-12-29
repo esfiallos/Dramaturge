@@ -123,6 +123,12 @@ export const KDN_GRAMMAR = {
     // goto cap02/scene_01 iris at valeria 1.2s   |   wipe left   |   clock   |   burn at center
     GOTO: new RegExp(String.raw`^goto\s+(?<target>[\w/]+)(?:\s+(?:fade:(?<fade>black|white)|(?<effect>iris|wipe|clock|burn)\b${SCREEN})(?:\s+(?<time>${TIME})\b)?)?`),
 
+    // act "Acto I — La mansión"
+    ACT: /^act\s+"(?<title>(?:[^"\\]|\\.)+)"/,
+
+    // ending  |  ending verdadero
+    ENDING: /^ending(?:\s+(?<id>\w+))?(?=\s*(?:#|$))/,
+
     // ── Efectos de pantalla ───────────────────────────────────────────────────
     // fx shake 0.4s
     FX_SHAKE: /^fx\s+shake\s+(?<duration>\d+(?:\.\d+)?(?:s|ms))/,

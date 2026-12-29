@@ -81,6 +81,7 @@ export function createInspector(container: HTMLElement, { onChange, onRemove, vo
             case 'scene':      return project.scenes.map((path) => ({ value: path, label: sceneLabel(path) }));
             case 'place':      return (project.places ?? []).map(({ id, name }) => ({ value: id, label: name }));
             case 'cg':         return (project.cgs ?? []).map(({ id, title }) => ({ value: id, label: title }));
+            case 'ending':     return (project.endings ?? []).map(({ id, name }) => ({ value: id, label: name }));
             case 'fact':       return (project.actors.find(({ id }) => id === values.actor)?.facts ?? []).map(({ id, label }) => ({ value: id, label: label || id }));
             case 'position':   return [...PLACES, { value: CUSTOM, label: 'Otro sitio…' }];
             case 'target':     return [...actors, ...PLACES, { value: CUSTOM, label: 'Otro sitio…' }];
