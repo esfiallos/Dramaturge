@@ -12,6 +12,13 @@
     --wood:        #7a4b59;
     --wood-dark:   #4a2c3d;
     --night:       #2c2140;
+    --night-ink:   #fff3dc;
+    --backdrop:    #3a2553;
+    --trim:        #e0b06a;
+    --btn-top:     #8d5a67;
+    --btn-bottom:  #6d4252;
+    --btn-ink:     #fff3dc;
+    --primary-ink: var(--ink);
 
     /* Acertijos */
     --slate:       #1b3640;

@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="icon" type="image/svg+xml" href="/assets/icons/favicon.svg">
+    <title>Idiomas · Dramaturge</title>
+    <!-- Estilos aquí y no en el JS: así la página nunca se ve a medio vestir. -->
+    <link rel="stylesheet" href="/src/ui/styles/tokens.css">
+    <link rel="stylesheet" href="/dev/shared/dev.css">
+    <link rel="stylesheet" href="/dev/languages.css">
+    <script type="module" src="./shared/shell.js" blocking="render"></script>
+</head>
+<body data-page="languages">
+    <div class="toolbar">
+        <label class="languages__pick">Idioma <select id="language"></select></label>
+        <strong id="language-progress" role="status"></strong>
+        <label class="languages__filter"><input type="checkbox" id="only-missing"> Solo lo que falta</label>
+        <input id="search" type="search" placeholder="Buscar texto" aria-label="Buscar texto">
+        <span class="spacer"></span>
+        <button type="button" class="btn" data-icon="play" id="btn-play">Jugar en este idioma</button>
+        <button type="button" class="btn btn--danger" data-icon="trash" id="btn-remove">Quitar idioma</button>
+        <select id="add-language" aria-label="Añadir un idioma"></select>
+    </div>
+    <main class="languages">
+        <nav id="groups" class="panel" aria-label="Partes de la novela"></nav>
+        <section id="texts" class="panel" aria-label="Textos"></section>
+    </main>
+    <script type="module" src="./languages.ts"></script>
+</body>
+</html>

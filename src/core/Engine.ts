@@ -129,6 +129,9 @@ export class Dramaturge {
     /** Índice de la última frase mostrada; -1 si ninguna en esta escena. */
     #lineIndex = -1;
 
+    /** Línea antigua que se está releyendo; null, la de ahora. */
+    #past: number | null = null;
+
     /** Huellas de la escena cargada. */
     #marks = '';
 
@@ -172,6 +175,11 @@ export class Dramaturge {
     // API PÚBLICA
     // ─────────────────────────────────────────────────────────────────────────
 
+    /** Cambia al dejar la partida: quien esperaba algo comprueba si sigue siendo la suya. */
+    get run(): number {
+        return this.#run;
+    }
+
     /**
      * Milisegundos transcurridos desde el inicio de la sesión actual.
      * Usado por la pantalla de pausa para mostrar el tiempo jugado.
@@ -213,6 +221,7 @@ export class Dramaturge {
             this.renderer.finishAnimations();
             return;
         }
+        if (this.#past !== null) return this.#showLine(this.#past + 1);
 
         if (this.isBlocked) {
             if (this.renderer.isSkipLocked) {
@@ -225,6 +234,45 @@ export class Dramaturge {
         }
 
         await this.#advance();
+    }
+
+    /** El jugador está releyendo una línea antigua. */
+    get isLookingBack(): boolean {
+        return this.#past !== null;
+    }
+
+    /**
+     * Enseña la línea anterior. Solo cambia el texto: la escena, la música y la
+     * historia se quedan donde están, y al avanzar se vuelve a la línea de ahora.
+     * @returns false si no hay ninguna anterior o la escena está en movimiento
+     */
+    lookBack(): boolean {
+        if (this.#isAdvancing) return false;
+        if (this.isBlocked) this.renderer.skipTypewriter();
+        const at = (this.#past ?? this.#presentLine) - 1;
+        if (at < 0) return false;
+        this.#showLine(at);
+        return true;
+    }
+
+    /** Lo ya leído, sin las opciones elegidas. */
+    get #lines(): BacklogEntry[] {
+        return this.backlog.filter(({ chosen }) => !chosen);
+    }
+
+    /** Posición de la línea de ahora; con el cuadro retirado, detrás de la última. */
+    get #presentLine(): number {
+        return this.#lines.length - (this.#executor.isLineShown ? 1 : 0);
+    }
+
+    #showLine(at: number): void {
+        const present = this.#presentLine;
+        this.#past = at < present ? at : null;
+        this.renderer.showLine(this.#lines[Math.min(at, present)] ?? null, this.#past !== null);
+    }
+
+    #backToPresent(): void {
+        if (this.#past !== null) this.#showLine(this.#presentLine);
     }
 
     /** Vacía el escenario al cambiar de escena; la música y la historia continúan. */
@@ -262,6 +310,7 @@ export class Dramaturge {
      */
     reset(): void {
         this.#run++;
+        this.#past = null;
         this.state.reset();
         this.instructions  = [];
         this.#marks        = '';
@@ -290,6 +339,7 @@ export class Dramaturge {
      * @returns estado resultante del modo auto
      */
     toggleAutoMode(): boolean {
+        this.#backToPresent();
         this.autoMode = !this.autoMode;
         this.skipMode = false;
         if (!this.autoMode) clearTimeout(this.#readingModeTimer ?? undefined);
@@ -313,6 +363,7 @@ export class Dramaturge {
             return false;
         }
 
+        this.#backToPresent();
         this.skipMode    = true;
         this.autoMode    = false;
         this.#onSkipStop = onStop ?? null;
@@ -395,6 +446,10 @@ export class Dramaturge {
 
                 const result = await this.#executor.dispatch(instruction);
                 if (run !== this.#run || result === 'wait') return;
+                if (result === 'retry') {
+                    this.currentIndex = this.#resumeIndex;
+                    return;
+                }
                 if (typeof result === 'object') this.currentIndex = this.#resumeIndex = result.jump;
             }
             console.log('[Engine] Fin del script.');
@@ -561,6 +616,8 @@ export class Dramaturge {
         if (visualState.motion) this.renderer.setBackgroundMotion(visualState.motion, true);
         if (visualState.frame) await this.renderer.setFrame(visualState.frame, 0);
         if (visualState.mood) this.renderer.setMood(visualState.mood, 0);
+        if (visualState.weather) this.renderer.setWeather(visualState.weather, 0);
+        if (visualState.page) this.#executor.resumePage();
         if (visualState.vignette) await this.renderer.fxVignette(true, 0);
 
         if (visualState.sprites) {

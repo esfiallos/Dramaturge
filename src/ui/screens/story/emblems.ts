@@ -1,5 +1,5 @@
 // src/ui/screens/story/emblems.ts — emblemas bordados para los momentos que aún no tienen imagen.
-// Formas rectas y escalonadas, como en un telar. a: tinta, b: ámbar, c: turquesa.
+// Formas rectas y escalonadas, como en un telar. a: hilo claro, b: oro, c: turquesa.
 
 import type { EmblemName } from '../../../core/story.ts';
 

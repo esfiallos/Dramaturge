@@ -36,7 +36,7 @@ El lenguaje **Koedan** (`.dan`) es la pieza que hace posible el producto: un gui
 
 ### No-objetivos 1.0
 - Motor genérico para terceros (documentación pública, estabilidad de API para externos).
-- Multiidioma (1.0 es **solo español**; el formato no debe impedir i18n futuro, pero no se construye).
+- Voces en varios idiomas (los textos sí se traducen: ver «Idiomas» en `ARQUITECTURA.md`).
 - Live2D / Spine (se usan spritesheets y capas; reevaluar post-1.0).
 - Sistema de investigación libre / exploración de escenas tipo point-and-click fuera de puzzles.
 - Accesibilidad avanzada (se mantienen velocidad de texto y volúmenes; el resto post-1.0).

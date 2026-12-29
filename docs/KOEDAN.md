@@ -105,6 +105,21 @@ narrate "La mansión Voss llevaba décadas abandonada. Nadie entraba por volunta
 
 La narración activa el modo pantalla completa: el textbox ocupa más espacio, el texto va en cursiva y centrado, los personajes se atenúan. Al cambiar entre diálogo y narración solo se funde el cuadro de texto.
 
+### Texto a página completa
+
+```
+mode nvl
+narrate "La casa llevaba vacía desde el invierno."
+valeria:triste "¿Hay alguien?"
+nvl clear
+narrate "Página nueva."
+mode adv
+```
+
+`mode nvl` cubre la escena con una página donde las líneas se acumulan, diálogos incluidos. `nvl clear` empieza otra; si una línea no cabe, la página se pasa sola. `mode adv` vuelve al cuadro de siempre. Dura hasta entonces o hasta un `goto` con transición, y se guarda con la partida. Ensayo: `pruebas/clima`.
+
+El jugador puede releer las líneas anteriores con «Atrás», ←, RePág o la rueda del ratón. Solo cambia el texto: la escena, la música y las decisiones no se mueven.
+
 ### Comillas dentro del texto
 
 Para escribir comillas dentro de un texto, se antepone una barra invertida: `\"`. Para escribir una barra invertida, `\\`.
@@ -218,6 +233,18 @@ bg.motion off
 ```
 
 `drift` lo desplaza y acerca muy despacio; `sway` lo mece, como en un barco. No detiene la historia: sigue hasta `off` o hasta un `goto` con transición, y se conserva al cambiar de fondo.
+
+### Clima
+
+```
+weather rain
+weather snow 0.4
+weather fog 0.8 4s
+weather embers
+weather off
+```
+
+`rain`, lluvia; `snow`, nieve; `fog`, niebla; `embers`, brasas. La intensidad va de 0 a 1 y el tiempo es lo que tarda en llegar o en irse. Cae delante de los personajes y detrás del cuadro de texto, no detiene la historia y se guarda con la partida. Sigue hasta `off` o hasta un `goto` con transición. Ensayo: `pruebas/clima`.
 
 ### Marcos
 

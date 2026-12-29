@@ -148,16 +148,23 @@ export class AudioManager {
         this.#bgmBaseVolume     = targetVolume;
         this.#activeBgmTrackName = trackName;
 
-        this.#activeBgmHowl = new Howl({
+        /** @type {Howl} */
+        const howl = new Howl({
             src:    this.#buildSourceUrls(trackName, 'bgm'),
             volume: targetVolume,
             loop:   true,
+            // En streaming: suena mientras se descarga. Con Web Audio se decodificaría entera antes
+            // (~2 s y ~65 MB en una pista de 3 min). Voz y efectos siguen allí: son cortos y piden poca espera.
+            html5:  true,
             onloaderror: (id, error) => {
                 console.error(`[Audio] BGM no encontrado: "${trackName}"`, error);
             },
+            // El navegador no deja sonar nada hasta el primer clic: la de la portada empieza con él.
+            onplayerror: () => { howl.once('unlock', () => howl.play()); },
         });
 
-        this.#activeBgmHowl.play();
+        this.#activeBgmHowl = howl;
+        howl.play();
     }
 
     /**

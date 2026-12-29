@@ -21,10 +21,11 @@ import { Character } from './models/Character.ts';
 import { ruleHolds } from './conditions.ts';
 import { pickEnding } from './endings.ts';
 import { parseDuration } from './duration.ts';
+import { t } from './i18n.ts';
 import { plainText } from './markup.ts';
 import { positionToX } from './stagePosition.ts';
 import type { GameContent } from './content.ts';
-import type { CameraSnapshot, SpriteSlotState } from './State.ts';
+import type { CameraSnapshot, PageLine, SpriteSlotState } from './State.ts';
 import { CAMERA_HOME } from '../modules/stage/camera.ts';
 import type {
     Instruction,
@@ -57,7 +58,7 @@ function buildAssetUrl(relativePath: string): string {
 // ─── InstructionExecutor ──────────────────────────────────────────────────────
 
 /** Se posan mientras la historia sigue. */
-const AMBIENT: ReadonlySet<string> = new Set<ParallelChild['type']>(['AUDIO', 'FX_VIGNETTE', 'FX_SPLAT', 'BG_MOTION', 'FRAME', 'MOOD']);
+const AMBIENT: ReadonlySet<string> = new Set<ParallelChild['type']>(['AUDIO', 'FX_VIGNETTE', 'FX_SPLAT', 'BG_MOTION', 'FRAME', 'MOOD', 'WEATHER']);
 
 /** Altura de la cara si el Renderer no la conoce. */
 const USUAL_FACE_HEIGHT = 0.6;
@@ -110,6 +111,9 @@ export class InstructionExecutor {
     /** Lo que se lee ahora en el cuadro; null si está retirado. */
     #line: string | null = null;
 
+    /** La página viene de una partida guardada: puede traer ya la línea que se va a repetir. */
+    #isPageRestored = false;
+
     constructor({ content, renderer, audio }: ExecutorDependencies, hooks: EngineHooks) {
         this.#content  = content;
         this.#renderer = renderer;
@@ -134,7 +138,14 @@ export class InstructionExecutor {
         this.#loadedCharacters.clear();
         this.#backlog = [];
         this.#line = null;
+        this.#isPageRestored = false;
     }
+
+    /** Hay una línea a la vista. */
+    get isLineShown(): boolean { return this.#line !== null; }
+
+    /** La partida se guardó con el texto a página completa. Llamar al cargarla. */
+    resumePage(): void { this.#isPageRestored = true; }
 
     /**
      * Restaura los sprites activos al cargar una partida guardada.
@@ -183,6 +194,7 @@ export class InstructionExecutor {
         FX_SPLAT:    (instruction) => this.#perform(instruction),
         FRAME:       (instruction) => this.#perform(instruction),
         MOOD:        (instruction) => this.#perform(instruction),
+        WEATHER:     (instruction) => this.#perform(instruction),
         CARD:        (instruction) => this.#perform(instruction),
         CARD_PLACE:  (instruction) => this.#perform(instruction),
         PARALLEL:    (instruction) => this.#perform(...instruction.children),
@@ -212,6 +224,13 @@ export class InstructionExecutor {
 
         DIALOGUE: (instruction) => this.#renderDialogueLine(instruction),
         NARRATE:  (instruction) => this.#typeLine('narrate', null, instruction.text),
+
+        TEXT_MODE: async ({ mode }) => {
+            const { visualState } = this.#hooks.getState();
+            if ((mode === 'nvl') === Boolean(visualState.page)) return 'next';
+            return this.#turnPage(mode === 'nvl' ? [] : undefined);
+        },
+        NVL_CLEAR: async () => (this.#hooks.getState().visualState.page ? this.#turnPage([]) : 'next'),
 
         // ── Control de flujo ───────────────────────────────────────────────
 
@@ -253,7 +272,7 @@ export class InstructionExecutor {
             const fact = character.facts.find(({ id }) => id === instruction.fact);
             if (!fact) console.warn(`[Executor] reveal: "${instruction.actor}" no tiene el dato "${instruction.fact}".`);
             else if (this.#hooks.getState().reveal(character.id, fact.id) && !this.#hooks.getSkipMode()) {
-                this.#renderer.showNotice(`Nuevo dato de ${character.name}: ${fact.label}`);
+                this.#renderer.showNotice(t('Nuevo dato de {name}: {fact}', { name: character.name, fact: fact.label }));
             }
             return 'next';
         },
@@ -383,6 +402,12 @@ export class InstructionExecutor {
             case 'MOOD':
                 visualState.mood = instruction.mood === 'off' ? undefined : instruction.mood;
                 return this.#renderer.setMood(visualState.mood ?? null, this.#ms(instruction.time));
+
+            case 'WEATHER': {
+                const { kind, amount } = instruction;
+                visualState.weather = kind === 'off' ? undefined : { kind, intensity: Math.min(Number(amount ?? 0.5), 1) };
+                return this.#renderer.setWeather(visualState.weather ?? null, this.#ms(instruction.time));
+            }
 
             case 'FX_SPLAT':
                 return this.#renderer.fxSplat(instruction.kind,
@@ -541,17 +566,53 @@ export class InstructionExecutor {
         if (this.#backlog.length > BACKLOG_MAX_ENTRIES) this.#backlog.shift();
     }
 
-    /** Escribe una línea y queda a la espera del jugador. */
-    async #typeLine(mode: 'dialogue' | 'narrate', speaker: string | null, text: string, actor: string | null = null): Promise<DispatchResult> {
-        this.#hooks.getState().visualState.mode = mode;
-        this.#line = text;
-        this.#remember({ speaker, text });
+    /** Retira la página, o el cuadro, y deja lo que toque para la línea siguiente. */
+    async #turnPage(page: PageLine[] | undefined): Promise<DispatchResult> {
+        this.#hooks.getState().visualState.page = page;
+        this.#line = null;
+        await this.#renderer.hideTextBox(this.#ms(undefined));
+        return 'next';
+    }
 
-        this.#hooks.setBlocked(true);
-        await this.#renderer.typewriter(speaker, text, () => {
+    /** Escribe una línea y queda a la espera del jugador. `source`: como está en el guion, sin traducir. */
+    async #typeLine(mode: 'dialogue' | 'narrate', speaker: string | null, source: string, actor: string | null = null): Promise<DispatchResult> {
+        this.#hooks.getState().visualState.mode = mode;
+        const text = t(source);
+        this.#line = text;
+        const onDone = () => {
             this.#hooks.setBlocked(false);
             this.#hooks.onTextComplete(plainText(text)); // el ritmo de Auto no cuenta las etiquetas
-        }, actor);
+        };
+        if (this.#hooks.getState().visualState.page) return this.#typeOnPage({ actor, text: source }, speaker, onDone);
+
+        this.#remember({ speaker, text });
+        this.#hooks.setBlocked(true);
+        await this.#renderer.typewriter(speaker, text, onDone, actor);
+        return 'wait';
+    }
+
+    /** Añade la línea a la página. Si no cabe, empieza otra. */
+    async #typeOnPage(line: PageLine, speaker: string | null, onDone: () => void): Promise<DispatchResult> {
+        const epoch = this.#epoch;
+        const { visualState } = this.#hooks.getState();
+        let page = visualState.page!;
+        // Al cargar se repite la línea que se leía, que ya está en la página guardada.
+        const last = page.at(-1);
+        if (this.#isPageRestored && last?.actor === line.actor && last.text === line.text) page = page.slice(0, -1);
+        this.#isPageRestored = false;
+
+        this.#hooks.setBlocked(true);
+        const before = await Promise.all(page.map(async ({ actor, text }) =>
+            ({ speaker: actor && ((await this.#getOrLoadCharacter(actor))?.name ?? actor), text: t(text) })));
+        if (epoch !== this.#epoch) return 'wait';
+
+        const entry: BacklogEntry = { speaker, text: t(line.text), page: [...before, { speaker, text: t(line.text) }] };
+        this.#remember(entry);
+        visualState.page = [...page, line];
+        await this.#renderer.typeOnPage(entry.page!, onDone, line.actor, (kept) => {
+            entry.page = entry.page!.slice(-kept);
+            visualState.page = visualState.page!.slice(-kept);
+        });
         return 'wait';
     }
 
@@ -607,8 +668,9 @@ export class InstructionExecutor {
         const epoch = this.#epoch;
         this.#hooks.stopSkip();
 
-        // La narración ocupa el centro, donde van las opciones: se lee con ellas.
-        const prompt = this.#hooks.getState().visualState.mode === 'narrate' ? this.#line : null;
+        // La narración y la página ocupan el centro, donde van las opciones: se lee con ellas.
+        const { mode, page } = this.#hooks.getState().visualState;
+        const prompt = mode === 'narrate' || page ? this.#line : null;
         if (prompt !== null) {
             this.#line = null;
             await this.#renderer.hideTextBox();
@@ -617,11 +679,11 @@ export class InstructionExecutor {
 
         const choiceResolver = this.#hooks.getChoiceResolver();
         if (!choiceResolver) console.warn('[Executor] choice: choiceResolver no inyectado. Se toma la primera opción.');
-        const index = await choiceResolver?.({ prompt, options: options.map(({ text }) => text) }) ?? 0;
+        const index = await choiceResolver?.({ prompt, options: options.map(({ text }) => t(text)) }) ?? 0;
         if (epoch !== this.#epoch) return 'wait';
 
         const picked = options[index] ?? options[0];
-        this.#remember({ speaker: null, text: picked.text, chosen: true });
+        this.#remember({ speaker: null, text: t(picked.text), chosen: true });
         return { jump: picked.targetIndex };
     }
 
@@ -634,8 +696,8 @@ export class InstructionExecutor {
         }
         const { target, effect, side, at, time } = instruction;
         if (effect) this.#line = null; // el telón se lleva el cuadro
-        await sceneLoader(target, effect ? { effect, side, at, time } : null);
-        return 'next'; // ya con el guion nuevo
+        const loaded = await sceneLoader(target, effect ? { effect, side, at, time } : null);
+        return loaded === false ? 'retry' : 'next'; // ya con el guion nuevo
     }
 
     /** Sin final que toque, la historia sigue por donde iba. */

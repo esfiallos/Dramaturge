@@ -14,6 +14,8 @@ const PAGES = [
     { id: 'title',      label: 'Título',     icon: 'title',  href: '/dev/title.html' },
     { id: 'story',      label: 'Historia',   icon: 'tapestry', href: '/dev/story.html' },
     { id: 'endings',    label: 'Finales',    icon: 'flag',   href: '/dev/endings.html' },
+    { id: 'interface',  label: 'Interfaz',   icon: 'palette', href: '/dev/interface.html' },
+    { id: 'languages',  label: 'Idiomas',    icon: 'globe',  href: '/dev/languages.html' },
     { id: 'debug',      label: 'Depurar',    icon: 'bug',    href: '/dev/debug.html' },
 ];
 

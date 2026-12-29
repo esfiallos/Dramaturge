@@ -315,6 +315,7 @@ game
   ├─ Pausa / Escape  → pause
   ├─ Guardar         → slots(save)
   ├─ Historial / L   → backlog
+  ├─ Atrás / ← / rueda → relee la línea anterior; la historia no se mueve
   ├─ Auto · Saltar   → modos de lectura del Engine
   ├─ puzzle P01      → puzzle ⇄ verdict (reintentos) → game
   └─ fin del guion   → engine.onScriptEnd → pregunta si volver a la portada
@@ -346,11 +347,26 @@ Lo que una portada no indica sale de `src/novel.ts` y del dibujo del motor.
 En desarrollo, `/?portada=<id>` enseña una portada sin mirar su condición y sin
 música; es la vista previa de `/dev/title.html`.
 
+### Menús, paneles y aspecto propios
+
+`public/interface.json` dice cómo quiere la novela su interfaz; se edita en `/dev/interface.html`.
+
+- **`theme`**: colores, letras y marcos. `themeCss` (`src/ui/theme.ts`) calcula los tonos que derivan
+  de cada color, repinta los marcos y escribe variables de `tokens.css`. Un color fijo en el CSS de una pantalla no cambia con el tema.
+- **`menus`**: orden, texto y visibilidad de los botones de la portada, la pausa y la barra. Los del motor
+  están en `MENUS` (`src/core/interface.ts`); los que la novela no nombra salen en su sitio.
+- **`panels`**: pantallas propias hechas de títulos, textos, imágenes y botones a otros paneles. Un panel
+  o una parte pueden esperar a una escena o una marca, con las mismas condiciones que las portadas.
+- **`css`**: va el último y manda sobre todo.
+
+En desarrollo, `/?interfaz=pause` (o `game`, `settings`, `panel:<id>`) enseña una parte con todo a la vista.
+
 ### Galería
 
 `public/gallery.json` dice qué ilustraciones existen, en qué orden y con qué pista;
 `db.gallery`, cuáles ha conseguido el jugador. `galleryItems` (`src/core/gallery.ts`)
-une las dos cosas para la pantalla.
+une las dos cosas para la pantalla. Lo que falta se ve como una caja cerrada con su pista, sin título;
+`text` y `note` son los textos que elige el autor para cuando se amplía. Al pulsar la imagen ampliada, se queda sola.
 
 ---
 
@@ -386,6 +402,28 @@ el taller apunta el nombre antiguo en `public/moved.json`, y ninguna otra puede 
 «Saltar lo leído» entre partidas sigue siendo por índice, aproximado, hasta DRM-091.
 
 `public/sw.js` pide primero a la red la página, los guiones y los JSON; sin conexión usa lo guardado.
+Lo demás lo sirve de la caché, por su huella: el build escribe `dist/files.json`
+(`dev/server/fileList.js`) y un archivo solo se vuelve a descargar si su huella cambia.
+
+Si una escena no se puede leer, `SceneManager.goto` no toca nada y el jugador elige reintentar o
+quedarse. El handler devuelve `'retry'`: la instrucción se repetirá al avanzar.
+
+---
+
+## Idiomas
+
+`t(texto)` (`src/core/i18n.ts`) devuelve el texto en el idioma del jugador. **La clave es el texto original**:
+guiones, datos, huellas y partidas guardan siempre el original y solo se traduce al enseñarlo. Lo que falte se ve en el original.
+
+- `public/languages.json`: idioma en que se escribió y traducciones que se ofrecen. Con una o más, sale el selector en Ajustes.
+- `public/lang/<id>.json`: cada texto con su traducción. Se edita en `/dev/languages.html`.
+- `src/ui/lang/en.ts`: la interfaz del motor en inglés. La novela puede cambiar cualquiera de sus textos.
+- Qué campos se traducen: `src/core/texts.ts` y `src/modules/puzzle/texts.ts`. Los usan el juego y el taller.
+
+Un texto nuevo de la interfaz va en `t('…')` y en `en.ts`; un test avisa si falta. Los huecos llevan nombre:
+`t('Escena {n}', { n: 2 })`. Las pantallas toman sus textos al crearse, así que cambiar de idioma guarda, recarga y vuelve a la partida.
+
+Límites: un mismo texto tiene una sola traducción en toda la novela, y las voces son las mismas en todos los idiomas.
 
 ---
 
@@ -458,6 +496,7 @@ Dentro de la pantalla de juego. Las demás pantallas no compiten por z-index:
 | z-index | Elemento | Descripción |
 |---|---|---|
 | 5 | PixiJS canvas | Fondo y sprites |
+| 13 | `#scene-weather` | Lluvia, nieve, niebla y brasas |
 | 14 | `#scene-mood` | Luz, destellos y bordes de una emoción |
 | 15 | `#fx-vignette-overlay` | Viñeta de bordes |
 | 16 | `.scene-frame` | Marcos |

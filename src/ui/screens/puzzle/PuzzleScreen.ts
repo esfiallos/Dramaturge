@@ -2,6 +2,7 @@
 // Lo propio de cada tipo está en pieces.ts y answers.ts.
 
 import './puzzle.css';
+import { t } from '../../../core/i18n.ts';
 import type { PuzzleSession } from '../../../modules/PuzzleSystem.ts';
 import { type PuzzleAnswer, type PuzzleData, scoreWith } from '../../../modules/puzzle/types.ts';
 import { iconButton } from '../../components/sheet.ts';
@@ -11,7 +12,7 @@ import type { Screen } from '../../ScreenManager.ts';
 import { renderAnswer } from './answers.ts';
 import { assetUrl, renderPieces } from './pieces.ts';
 
-const points = (count: number) => (count === 1 ? '1 punto' : `${count} puntos`);
+const points = (count: number) => (count === 1 ? t('1 punto') : t('{n} puntos', { n: count }));
 
 export class PuzzleScreen implements Screen {
     readonly name = 'puzzle';
@@ -22,7 +23,7 @@ export class PuzzleScreen implements Screen {
     readonly #host   = h('img', { class: 'puzzle__host', alt: '', hidden: true });
     readonly #pieces = h('div', { class: 'puzzle__pieces' });
     readonly #area   = h('div', { class: 'puzzle__area' });
-    readonly #hints  = h('div', { class: 'puzzle__hints', role: 'region', 'aria-label': 'Pistas', hidden: true });
+    readonly #hints  = h('div', { class: 'puzzle__hints', role: 'region', 'aria-label': t('Pistas'), hidden: true });
     readonly #hintButton: HTMLButtonElement;
     readonly #zoom: HTMLButtonElement;
     readonly #submit: HTMLButtonElement;
@@ -30,14 +31,14 @@ export class PuzzleScreen implements Screen {
     #resolve: ((answer: PuzzleAnswer) => void) | null = null;
 
     constructor(options: { onPause?: () => void; confirmGiveUp(): Promise<boolean> }) {
-        this.#submit = h('button', { class: 'ticket ticket--gold', type: 'submit' }, 'Comprobar');
+        this.#submit = h('button', { class: 'ticket ticket--gold', type: 'submit' }, t('Comprobar'));
         this.#hintButton = h('button', { class: 'puzzle__link', type: 'button', 'aria-expanded': 'false', on: {
             click: () => this.#toggleHints(this.#hints.hidden),
         } });
         const giveUp = h('button', { class: 'puzzle__link', type: 'button', on: {
             click: async () => { if (await options.confirmGiveUp()) this.#finish(null); },
-        } }, 'Dejarlo sin resolver');
-        this.#zoom = h('button', { class: 'puzzle__zoom', type: 'button', 'aria-label': 'Cerrar imagen', hidden: true, on: {
+        } }, t('Dejarlo sin resolver'));
+        this.#zoom = h('button', { class: 'puzzle__zoom', type: 'button', 'aria-label': t('Cerrar imagen'), hidden: true, on: {
             click: () => { this.#zoom.hidden = true; },
             keydown: (event) => {
                 if (event.key !== 'Escape') return;
@@ -59,7 +60,7 @@ export class PuzzleScreen implements Screen {
 
         this.root = h('section', { class: 'slate' },
             h('header', { class: 'puzzle__header' }, this.#meta, this.#title,
-                options.onPause ? iconButton('pause', 'Pausa', options.onPause, 'puzzle__pause') : null),
+                options.onPause ? iconButton('pause', t('Pausa'), options.onPause, 'puzzle__pause') : null),
             h('div', { class: 'puzzle__page frame' }, h('div', { class: 'puzzle__scroll', tabindex: '-1' }, this.#host, this.#text, this.#pieces), this.#hints),
             form, this.#zoom);
     }
@@ -79,7 +80,7 @@ export class PuzzleScreen implements Screen {
         this.#answer = null;
         this.root.dataset.answer = puzzle.answer.type;
         this.root.toggleAttribute('data-pieces', puzzle.pieces.length > 0);
-        this.#title.textContent = puzzle.title || 'Acertijo';
+        this.#title.textContent = puzzle.title || t('Acertijo');
         this.#text.textContent  = puzzle.text ?? '';
         void setSprite(this.#host, host.thinking);
         this.#zoom.hidden = true;
@@ -96,9 +97,9 @@ export class PuzzleScreen implements Screen {
 
     #paintHints(puzzle: PuzzleData, opened: number, onHint: () => void): void {
         const hints = puzzle.hints ?? [];
-        this.#meta.textContent = puzzle.score ? points(scoreWith(puzzle, opened)) : 'Acertijo';
+        this.#meta.textContent = puzzle.score ? points(scoreWith(puzzle, opened)) : t('Acertijo');
         this.#hintButton.hidden = !hints.length;
-        this.#hintButton.textContent = `Pistas (${opened} de ${hints.length})`;
+        this.#hintButton.textContent = t('Pistas ({n} de {total})', { n: opened, total: hints.length });
 
         const loss = scoreWith(puzzle, opened) - scoreWith(puzzle, opened + 1);
         this.#hints.replaceChildren(
@@ -108,9 +109,9 @@ export class PuzzleScreen implements Screen {
                     onHint();
                     this.#paintHints(puzzle, opened + 1, onHint);
                     this.#hints.querySelector<HTMLElement>('button')?.focus();
-                } } }, loss ? `Ver la pista ${opened + 1} (−${points(loss)})` : `Ver la pista ${opened + 1}`)
-                : h('p', { class: 'puzzle__caption' }, 'No hay más pistas.'),
-            h('button', { type: 'button', class: 'puzzle__link', on: { click: () => this.#toggleHints(false) } }, 'Volver al acertijo'));
+                } } }, loss ? t('Ver la pista {n} (−{puntos})', { n: opened + 1, puntos: points(loss) }) : t('Ver la pista {n}', { n: opened + 1 }))
+                : h('p', { class: 'puzzle__caption' }, t('No hay más pistas.')),
+            h('button', { type: 'button', class: 'puzzle__link', on: { click: () => this.#toggleHints(false) } }, t('Volver al acertijo')));
     }
 
     #toggleHints(open: boolean): void {

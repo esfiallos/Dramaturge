@@ -41,6 +41,12 @@ export class SceneManager {
     #parsedInstructionsCache = new Map();
 
     /**
+     * Una escena no se pudo leer. Si responde true, se vuelve a intentar.
+     * @type {((target: string) => Promise<boolean>) | null}
+     */
+    onLoadError = null;
+
+    /**
      * @param {import('./Engine.ts').Dramaturge}      engine
      * @param {import('./parser/Parser.ts').KParser}  parser
      * @param {string} [scriptsBasePath]
@@ -68,22 +74,32 @@ export class SceneManager {
      * lo llama la instrucción `goto`, y el Engine continúa con el guion nuevo.
      *
      * @param {string}                   target
+     * La escena se lee antes de tocar el escenario: si falla, la de ahora sigue intacta.
+     *
      * @param {import('./parser/Instruction.ts').Transition | null} [transition]
+     * @returns {Promise<boolean>} false si no se pudo cargar
      */
     async goto(target, transition = null) {
         console.log(`[SceneManager] goto → "${target}"${transition ? ` (${transition.effect})` : ''}.`);
 
-        if (!transition) {
-            await this.loadOnly(target);
-            return;
+        const run = this.#engine.run;
+        while (!await this.#fetchAndParseIfNeeded(target)) {
+            const again = run === this.#engine.run && await this.onLoadError?.(target);
+            if (!again) return false;
         }
+        // Mientras se leía, el jugador pudo salir de la partida.
+        if (run !== this.#engine.run) return false;
+
+        if (!transition) return this.loadOnly(target);
 
         const { renderer } = this.#engine;
         await renderer.coverScreen(transition);
+        if (run !== this.#engine.run) return false;
         this.#engine.clearStage({ keepCover: true });
         await this.loadOnly(target);
         await renderer.pause(TIMING.sceneHold);
         // El telón se abre solo con lo primero que muestre la escena nueva.
+        return true;
     }
 
     /**

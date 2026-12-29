@@ -1,6 +1,7 @@
 import './story.css';
+import { t } from '../../../core/i18n.ts';
 import type { TapestryPiece } from '../../../core/story.ts';
-import { createSheet, iconButton } from '../../components/sheet.ts';
+import { iconButton } from '../../components/sheet.ts';
 import { h } from '../../dom.ts';
 import { icon } from '../../icons.ts';
 import type { Screen } from '../../ScreenManager.ts';
@@ -12,10 +13,13 @@ export class StoryScreen implements Screen {
     readonly root: HTMLElement;
     readonly #count = h('p', { class: 'story__count' });
     readonly #cloth = h('div', { class: 'story__cloth' });
-    readonly #scroller = h('div', { class: 'story__scroller', tabindex: '0', role: 'region', 'aria-label': 'Tapiz de la historia' }, this.#cloth);
+    readonly #scroller = h('div', { class: 'story__scroller', tabindex: '0', role: 'region', 'aria-label': t('Tapiz de la historia') }, this.#cloth);
     readonly #thread = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
     readonly #whole: HTMLButtonElement;
-    readonly #picture = h('div', { class: 'story__picture' });
+    /** La imagen es un botón: al pulsarla se queda sola, sin texto ni controles. */
+    readonly #picture = h('button', {
+        class: 'story__picture', type: 'button', 'aria-label': t('Mostrar u ocultar el texto'), on: { click: () => this.#setBare(!this.#viewer.classList.contains('is-bare')) },
+    });
     readonly #heading = h('h2');
     readonly #text = h('p');
     readonly #viewer: HTMLElement;
@@ -30,18 +34,20 @@ export class StoryScreen implements Screen {
         const control = (name: 'prev' | 'next' | 'close', label: string, run: () => void) => h('button', {
             class: `story__${name}`, type: 'button', title: label, 'aria-label': label, html: icon(name), on: { click: run },
         });
-        this.#viewer = h('div', { class: 'story__viewer', role: 'dialog', 'aria-label': 'Momento de la historia', hidden: true },
+        this.#viewer = h('div', { class: 'story__viewer', role: 'dialog', 'aria-label': t('Momento de la historia'), hidden: true },
             this.#picture,
             h('div', { class: 'story__words' }, this.#heading, this.#text),
-            control('prev', 'Momento anterior', () => this.step(-1)),
-            control('next', 'Momento siguiente', () => this.step(1)),
-            control('close', 'Cerrar momento', () => this.closeViewer()));
-        this.#whole = iconButton('expand', 'Ver entero', () => this.#setWhole(!this.#isWhole), 'btn btn--quiet');
+            control('prev', t('Momento anterior'), () => this.step(-1)),
+            control('next', t('Momento siguiente'), () => this.step(1)),
+            control('close', t('Cerrar momento'), () => this.closeViewer()));
+        this.#whole = iconButton('expand', t('Ver entero'), () => this.#setWhole(!this.#isWhole));
         this.#thread.setAttribute('class', 'story__thread');
         this.#thread.setAttribute('aria-hidden', 'true');
-        this.root = createSheet('Historia', h('div', { class: 'story__page' },
-            h('div', { class: 'story__bar' }, this.#count, this.#whole), this.#scroller), actions.onBack).root;
-        this.root.append(this.#viewer);
+        // El paño es la pantalla entera: sin marco ni nada alrededor.
+        this.root = h('section', {},
+            h('header', { class: 'story__bar' }, iconButton('back', t('Volver'), actions.onBack),
+                h('div', { class: 'story__name' }, h('h1', {}, t('Historia')), this.#count), this.#whole),
+            this.#scroller, this.#viewer);
         new ResizeObserver(() => this.#drawThread()).observe(this.#cloth);
     }
 
@@ -50,11 +56,11 @@ export class StoryScreen implements Screen {
         this.#viewer.hidden = true;
         this.#pieces = pieces;
         this.#woven = pieces.filter(({ woven }) => woven);
-        this.#count.textContent = `${this.#woven.length} de ${pieces.length} momentos`;
+        this.#count.textContent = t('{n} de {total} momentos', { n: this.#woven.length, total: pieces.length });
         this.#tiles.clear();
         let order = 0;
         for (const piece of pieces) {
-            const tile = piece.woven ? this.#tile(piece) : h('div', { class: 'story__blank', role: 'img', 'aria-label': 'Momento por vivir' });
+            const tile = piece.woven ? this.#tile(piece) : h('div', { class: 'story__blank', role: 'img', 'aria-label': t('Momento por vivir') });
             tile.classList.add('story__piece', `is-${piece.size}`, ...(piece.place ? [`at-${piece.place}`] : []));
             if (piece.fresh) {
                 tile.classList.add('is-fresh');
@@ -106,9 +112,12 @@ export class StoryScreen implements Screen {
     #setWhole(whole: boolean): void {
         this.#isWhole = whole;
         this.#cloth.style.zoom = '1';
+        this.#cloth.style.width = '';
+        // Con su ancho fijo encoge entero; si no, se volvería a estirar hasta llenar la pantalla.
+        if (whole) this.#cloth.style.width = `${this.#cloth.offsetWidth}px`;
         if (whole) this.#cloth.style.zoom = String(Math.min(1, Math.max(0.2, this.#scroller.clientHeight / this.#cloth.offsetHeight)));
         this.#whole.setAttribute('aria-pressed', String(whole));
-        this.#whole.lastElementChild!.textContent = whole ? 'Ver de cerca' : 'Ver entero';
+        this.#whole.lastElementChild!.textContent = whole ? t('Ver de cerca') : t('Ver entero');
     }
 
     // ── Momento abierto ────────────────────────────────────────────────────
@@ -117,8 +126,14 @@ export class StoryScreen implements Screen {
         this.#show(this.#woven.indexOf(piece));
         this.#aim();
         this.#viewer.classList.remove('is-closing');
+        this.#setBare(false);
         this.#viewer.hidden = false;
         this.#viewer.querySelector<HTMLElement>('.story__close')!.focus();
+    }
+
+    #setBare(bare: boolean): void {
+        this.#viewer.classList.toggle('is-bare', bare);
+        this.#picture.setAttribute('aria-pressed', String(bare));
     }
 
     #show(index: number): void {

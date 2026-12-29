@@ -1,27 +1,36 @@
-.screen--story .sheet__frame { padding: 2.6rem 2.4rem 1.6rem; }
-.screen--story .story__page { display: grid; grid-template-rows: auto minmax(0, 1fr); gap: .5rem; height: 100%; }
-.screen--story .story__bar { display: flex; align-items: center; justify-content: space-between; }
-.screen--story .story__bar .btn { min-height: 0; padding: .3rem 1rem; font-size: 1.05rem; }
-.screen--story .story__count { font: italic 400 1.2rem var(--font-body); color: var(--ink-soft); font-variant-numeric: lining-nums; }
-.screen--story .story__scroller { overflow-y: auto; scrollbar-gutter: stable; outline-offset: -3px; }
+/* La pantalla entera es el paño: terciopelo de noche bordado en oro. */
+.screen--story {
+    --gold-thread: var(--trim);
+    --faint: color-mix(in srgb, var(--trim) 30%, transparent);
+    display: grid; grid-template-rows: auto minmax(0, 1fr); color: var(--night-ink);
+    background: repeating-linear-gradient(90deg, rgb(255 255 255 / .022) 0 1px, transparent 1px 3px), repeating-linear-gradient(0deg, rgb(0 0 0 / .07) 0 1px, transparent 1px 3px),
+        radial-gradient(ellipse at 50% 35%, var(--backdrop), var(--night) 78%);
+}
+/* Cenefa: una rama bordada a cada lado, entre dos filetes. */
+.screen--story::before, .screen--story::after {
+    content: ""; position: absolute; inset: 0 auto 0 1.3rem; width: 2.6rem; pointer-events: none; background: var(--gold-thread); opacity: .75;
+    -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 80'%3E%3Cg fill='none' stroke='%23000' stroke-width='1.6' stroke-linecap='round'%3E%3Cpath d='M20 0C34 12 34 28 20 40S6 68 20 80M30 20C24 22 20 20 18 14M10 60c6 2 10 0 12-6'/%3E%3C/g%3E%3Cpath d='M18 14c-7 0-11-4-11-10 7 0 11 4 11 10zM22 54c7 0 11-4 11-10-7 0-11 4-11 10zM31 24c5 1 7 5 6 10-5-1-7-5-6-10zM9 64c-5 1-7 5-6 10 5-1 7-5 6-10z'/%3E%3Ccircle cx='20' cy='40' r='2.6'/%3E%3Ccircle cx='20' cy='0' r='2.6'/%3E%3Ccircle cx='20' cy='80' r='2.6'/%3E%3C/svg%3E") 50% 0 / 2.2rem 4.4rem repeat-y, linear-gradient(#000, #000) 0 0 / .1rem 100% no-repeat, linear-gradient(#000, #000) 100% 0 / .1rem 100% no-repeat;
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 80'%3E%3Cg fill='none' stroke='%23000' stroke-width='1.6' stroke-linecap='round'%3E%3Cpath d='M20 0C34 12 34 28 20 40S6 68 20 80M30 20C24 22 20 20 18 14M10 60c6 2 10 0 12-6'/%3E%3C/g%3E%3Cpath d='M18 14c-7 0-11-4-11-10 7 0 11 4 11 10zM22 54c7 0 11-4 11-10-7 0-11 4-11 10zM31 24c5 1 7 5 6 10-5-1-7-5-6-10zM9 64c-5 1-7 5-6 10 5-1 7-5 6-10z'/%3E%3Ccircle cx='20' cy='40' r='2.6'/%3E%3Ccircle cx='20' cy='0' r='2.6'/%3E%3Ccircle cx='20' cy='80' r='2.6'/%3E%3C/svg%3E") 50% 0 / 2.2rem 4.4rem repeat-y, linear-gradient(#000, #000) 0 0 / .1rem 100% no-repeat, linear-gradient(#000, #000) 100% 0 / .1rem 100% no-repeat;
+}
+.screen--story::after { inset: 0 1.3rem 0 auto; transform: scaleX(-1); }
 
-/* El paño: lino con una cenefa tejida a cada lado. */
-.screen--story .story__cloth {
-    --zigzag: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%237a4b59' d='M0 0h24v24H0z'/%3E%3Cpath fill='none' stroke='%23f2b04c' stroke-width='3' d='M4-2l14 14L4 26'/%3E%3Cpath fill='%232f8a88' d='M4 8l4 4-4 4-4-4zM22-4l4 4-4 4-4-4zM22 20l4 4-4 4-4-4z'/%3E%3C/svg%3E");
-    position: relative; width: 100%; max-width: 56rem; margin: 0 auto;
-    display: grid; grid-template-columns: repeat(12, 1fr); align-items: center; gap: 2.6rem 1.8rem; padding: 2.6rem 4rem;
-    background: var(--zigzag) 0 0 / 2rem 2rem repeat-y, var(--zigzag) 100% 0 / 2rem 2rem repeat-y,
-        repeating-linear-gradient(90deg, rgb(58 36 54 / .07) 0 1px, transparent 1px 4px),
-        repeating-linear-gradient(0deg, rgb(58 36 54 / .05) 0 1px, transparent 1px 4px), #ead8b6;
-}
-/* Mientras falte algo, el paño acaba en los hilos del telar. */
-.screen--story .story__cloth.is-unfinished { padding-bottom: 6rem; }
+.screen--story .story__bar { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; padding: 1.1rem 5.4rem .6rem; }
+.screen--story .story__bar > .btn { justify-self: start; min-height: 2.7rem; font-size: 1.1rem; }
+.screen--story .story__bar > .btn:last-child { justify-self: end; }
+.screen--story .story__name { text-align: center; }
+.screen--story .story__name h1 { font: 700 2.3rem/1 var(--font-display); }
+.screen--story .story__count { margin-top: .2rem; font: italic 400 1.15rem var(--font-body); color: var(--gold-thread); font-variant-numeric: lining-nums; }
+/* Los momentos se desvanecen al llegar a los bordes. */
+.screen--story .story__scroller { overflow-y: auto; margin: 0 4.4rem; scrollbar-width: thin; scrollbar-color: var(--faint) transparent; outline-offset: -3px; -webkit-mask: linear-gradient(transparent, #000 1.4rem calc(100% - 1.4rem), transparent); mask: linear-gradient(transparent, #000 1.4rem calc(100% - 1.4rem), transparent); }
+.screen--story .story__cloth { position: relative; width: 100%; margin: 0 auto; display: grid; grid-template-columns: repeat(12, 1fr); align-items: center; gap: 3rem 2.4rem; padding: 1.8rem 2.6rem 3rem; }
+/* Mientras falte algo, el bordado acaba en hilos sueltos. */
+.screen--story .story__cloth.is-unfinished { padding-bottom: 6.5rem; }
 .screen--story .story__cloth.is-unfinished::after {
-    content: ""; position: absolute; inset: auto 0 0; height: 4rem;
-    background: repeating-linear-gradient(90deg, #cdb68d 0 2px, var(--paper) 2px 7px);
+    content: ""; position: absolute; inset: auto 2.6rem 0; height: 4.2rem; background: repeating-linear-gradient(90deg, var(--faint) 0 .1rem, transparent .1rem 1.1rem);
+    -webkit-mask: linear-gradient(#000, transparent); mask: linear-gradient(#000, transparent);
 }
-.screen--story .story__thread { position: absolute; inset: 0; width: 100%; height: 100%; fill: none; stroke: #c8b58f; stroke-width: 3; stroke-dasharray: 3 9; stroke-linecap: round; }
-.screen--story .story__thread .is-woven { stroke: #b97a1c; stroke-width: 5; stroke-dasharray: 14 6; }
+.screen--story .story__thread { position: absolute; inset: 0; width: 100%; height: 100%; fill: none; stroke: var(--faint); stroke-width: 2.5; stroke-dasharray: 2 9; stroke-linecap: round; }
+.screen--story .story__thread .is-woven { stroke: var(--gold-thread); stroke-width: 3.5; stroke-dasharray: 12 7; }
 
 .screen--story .story__piece { position: relative; grid-column: span 6; padding: 0; }
 .screen--story .story__piece.is-small { grid-column: span 4; }
@@ -33,27 +42,23 @@
 .screen--story .is-medium.at-center { grid-column: 4 / span 6; }
 .screen--story .is-medium.at-right { grid-column: 7 / span 6; }
 
-.screen--story button.story__piece { display: grid; color: var(--ink); background: var(--wood-dark); border: .35rem solid var(--wood-dark); outline: .15rem dashed var(--amber); outline-offset: -.28rem; cursor: pointer; }
-.screen--story button.story__piece:hover { filter: brightness(1.08); }
-.screen--story button.story__piece:focus-visible { outline: .25rem solid var(--teal); outline-offset: .15rem; }
-.screen--story .story__piece.is-focus { box-shadow: 0 0 0 .5rem var(--teal); }
-.screen--story .story__image { position: relative; display: block; aspect-ratio: 4 / 3; overflow: hidden; background: #e2c48c; }
+.screen--story button.story__piece { display: grid; padding: .5rem .5rem 0; color: inherit; background: color-mix(in srgb, var(--night) 82%, #000); border: .12rem solid var(--gold-thread); border-radius: .5rem; box-shadow: 0 .8rem 1.8rem rgb(0 0 0 / .4); cursor: pointer; }
+.screen--story button.story__piece:hover { box-shadow: 0 0 0 .2rem var(--gold-thread), 0 .8rem 2rem rgb(0 0 0 / .5); }
+.screen--story button.story__piece:focus-visible { outline: .25rem solid var(--amber); outline-offset: .3rem; }
+.screen--story .story__piece.is-focus { box-shadow: 0 0 0 .4rem var(--amber); }
+.screen--story .story__image { position: relative; display: block; aspect-ratio: 4 / 3; overflow: hidden; border-radius: .25rem; }
 .screen--story .is-large .story__image { aspect-ratio: 21 / 9; }
-.screen--story .story__image img { display: block; width: 100%; height: 100%; object-fit: cover; filter: saturate(.85) contrast(1.08) sepia(.18); }
-/* La trama, encima de la imagen. */
-.screen--story .story__image::after {
-    content: ""; position: absolute; inset: 0;
-    background: repeating-linear-gradient(0deg, rgb(35 18 30 / .2) 0 .08rem, transparent .08rem .3rem), repeating-linear-gradient(90deg, rgb(255 240 205 / .13) 0 .08rem, transparent .08rem .3rem);
-}
-.screen--story .story__title { padding: .5rem .8rem .6rem; font: 700 1.3rem/1.15 var(--font-display); text-align: center; color: var(--paper); overflow-wrap: anywhere; }
-.screen--story .story__emblem { display: grid; place-items: center; width: 100%; height: 100%; }
-.screen--story .story__emblem svg { height: 78%; max-width: 78%; aspect-ratio: 1; }
-.screen--story .story__emblem .a { fill: var(--wood-dark); }
-.screen--story .story__emblem .b { fill: #c26a2a; }
-.screen--story .story__emblem .c { fill: var(--teal-ink); }
+.screen--story .story__image img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.screen--story .story__image::after { content: ""; position: absolute; inset: 0; box-shadow: inset 0 0 2.5rem rgb(20 10 30 / .45); }
+.screen--story .story__title { padding: .6rem .8rem .75rem; font: 700 1.4rem/1.15 var(--font-display); text-align: center; overflow-wrap: anywhere; }
+.screen--story .story__emblem { display: grid; place-items: center; width: 100%; height: 100%; background: radial-gradient(circle, color-mix(in srgb, var(--backdrop) 80%, var(--trim)), var(--night)); }
+.screen--story .story__emblem svg { height: 70%; max-width: 70%; aspect-ratio: 1; }
+.screen--story .story__emblem .a { fill: var(--night-ink); }
+.screen--story .story__emblem .b { fill: var(--gold-thread); }
+.screen--story .story__emblem .c { fill: var(--teal); }
 
-/* Por vivir: solo la urdimbre, sin teñir. */
-.screen--story .story__blank { aspect-ratio: 4 / 3; border: .2rem dashed #c8b58f; background: repeating-linear-gradient(90deg, #d8c59d 0 2px, #f3e8cf 2px 7px); }
+/* Por vivir: solo el dibujo marcado en la tela. */
+.screen--story .story__blank { aspect-ratio: 4 / 3; border: .14rem dashed var(--faint); border-radius: .5rem; background: radial-gradient(circle, var(--faint) .1rem, transparent .12rem) 0 0 / 1.4rem 1.4rem, color-mix(in srgb, var(--night) 60%, transparent); }
 .screen--story .story__blank.is-large { aspect-ratio: 21 / 9; }
 
 /* Recién vivido: se teje de arriba abajo, pasada a pasada. */
@@ -61,7 +66,7 @@
 @keyframes story-weave { from { clip-path: inset(0 0 100% 0); } to { clip-path: inset(0); } }
 
 /* Abierto: el iris parte del momento, se detiene un instante y descubre la imagen. */
-.screen--story .story__viewer { position: absolute; inset: 0; z-index: 2; display: grid; grid-template-rows: minmax(0, 1fr) auto; background: var(--night); clip-path: circle(150% at var(--x) var(--y)); animation: story-open 1s linear; }
+.screen--story .story__viewer { position: absolute; inset: 0; z-index: 2; color: var(--night-ink); background: var(--night); clip-path: circle(300% at var(--x) var(--y)); animation: story-open 1s linear; }
 .screen--story .story__viewer[hidden] { display: none; }
 .screen--story .story__viewer.is-closing { animation: story-close .8s linear forwards; }
 @keyframes story-open {
@@ -74,14 +79,15 @@
     50%, 70% { clip-path: circle(9rem at var(--x) var(--y)); animation-timing-function: ease-in; }
     100% { clip-path: circle(0 at var(--x) var(--y)); }
 }
-.screen--story .story__picture { min-height: 0; overflow: hidden; }
+.screen--story .story__picture { position: absolute; inset: 0; padding: 0; background: none; border: 0; cursor: pointer; }
+.screen--story .story__picture:focus-visible { outline-offset: -.4rem; }
 .screen--story .story__picture img { display: block; width: 100%; height: 100%; object-fit: cover; }
-.screen--story .story__picture .story__emblem { background: #e2c48c; }
-.screen--story .story__words { justify-self: center; width: 100%; padding: 1.4rem 9rem 1.8rem; text-align: center; color: var(--ink); background: var(--paper); border-top: .4rem solid var(--wood); }
-.screen--story .story__words h2 { font: 700 2.2rem/1.1 var(--font-display); }
+.screen--story .story__words { position: absolute; inset: auto 0 0; padding: 7rem 9rem 2.2rem; text-align: center; pointer-events: none; background: linear-gradient(transparent, color-mix(in srgb, var(--night) 92%, transparent) 55%); }
+.screen--story .story__words h2 { font: 700 2.4rem/1.1 var(--font-display); }
 .screen--story .story__words p { max-width: 48rem; margin: .5rem auto 0; font: 400 1.45rem/1.4 var(--font-body); white-space: pre-line; }
-.screen--story .story__viewer button { position: absolute; display: grid; place-items: center; width: 3.2rem; height: 3.2rem; font-size: 1.4rem; color: var(--ink); background: var(--paper); border: 0; border-radius: 50%; cursor: pointer; }
-.screen--story .story__viewer button:hover { background: var(--amber); }
+.screen--story .story__viewer.is-bare > :not(.story__picture) { visibility: hidden; }
+.screen--story :is(.story__prev, .story__next, .story__close) { position: absolute; display: grid; place-items: center; width: 3.2rem; height: 3.2rem; font-size: 1.4rem; color: var(--ink); background: var(--paper); border: 0; border-radius: 50%; cursor: pointer; }
+.screen--story :is(.story__prev, .story__next, .story__close):hover { color: var(--primary-ink); background: var(--amber); }
 .screen--story .story__prev { left: 1.5rem; top: 45%; }
 .screen--story .story__next { right: 1.5rem; top: 45%; }
 .screen--story .story__close { top: 1.5rem; right: 1.5rem; }

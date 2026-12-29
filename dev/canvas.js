@@ -3,6 +3,7 @@
 
 import { createContent }    from '../src/core/content.ts';
 import { Dramaturge }       from '../src/core/Engine.ts';
+import { loadInterface }    from '../src/core/interface.ts';
 import { KParser }          from '../src/core/parser/Parser.ts';
 import { startAt }          from '../src/core/lang/startAt.ts';
 import { SceneManager }     from '../src/core/SceneManager.js';
@@ -13,6 +14,7 @@ import { Renderer }         from '../src/modules/Renderer.ts';
 import { NOVEL }            from '../src/novel.ts';
 import { PuzzleFlow }       from '../src/ui/PuzzleFlow.ts';
 import { ScreenManager }    from '../src/ui/ScreenManager.ts';
+import { applyInterface }   from '../src/ui/theme.ts';
 import { loadTextSpeed }    from '../src/ui/textSpeed.ts';
 import { ChoicePanel }      from '../src/ui/screens/game/ChoicePanel.ts';
 import { createStageView }  from '../src/ui/screens/game/GameScreen.ts';
@@ -36,6 +38,7 @@ if (script.trim()) boot().catch(fail);
 else fail(new Error('No hay guion que mostrar. Escribe una escena en el editor.'));
 
 async function boot() {
+    applyInterface(await loadInterface());
     let engine;
     const game = document.createElement('section');
     const choices = new ChoicePanel();
@@ -83,6 +86,7 @@ async function boot() {
 
     document.addEventListener('keydown', (event) => {
         if (choices.onKey(event) || choices.active) return;
+        if (event.code === 'ArrowLeft' && !puzzles.active) return void engine.lookBack();
         if (puzzles.active || (event.code !== 'Space' && event.code !== 'Enter')) return;
         if (/** @type {Element} */ (event.target).closest('input, button, a')) return;
         event.preventDefault();

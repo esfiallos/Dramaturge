@@ -1,0 +1,28 @@
+#title-list h3 { padding: .7rem .7rem .2rem; font: 700 .95rem var(--font-ui); color: var(--ink-soft); }
+#title-form > h3:first-child { padding-top: 0; border-top: 0; }
+#preview-part { font: 500 1rem var(--font-ui); min-height: 34px; padding: .2rem .5rem; color: var(--ink); background: var(--paper-light); border: 1.5px solid var(--line); border-radius: .6rem; }
+
+.swatch { display: grid; grid-template-columns: 3.2rem 1fr auto; align-items: center; gap: .2rem .8rem; }
+.swatch input { grid-row: span 2; width: 3.2rem; height: 2.6rem; padding: .15rem; background: var(--paper-light); border: 1.5px solid var(--line); border-radius: .6rem; cursor: pointer; }
+.swatch small { grid-column: 2; color: var(--ink-soft); }
+.swatch button { grid-column: 3; grid-row: 1 / span 2; }
+.link { min-height: 32px; padding: .2rem .4rem; font: 500 .95rem var(--font-ui); color: var(--teal-ink); text-decoration: underline; background: none; border: 0; cursor: pointer; }
+
+.menu-row { display: grid; grid-template-columns: 1.4rem 1fr auto auto; align-items: center; gap: .6rem; padding: .3rem 0; }
+.menu-row input:not([type]) , .menu-row input[type="text"] { width: 100%; min-height: 38px; padding: .3rem .75rem; font: 500 1rem var(--font-ui); color: var(--ink); background: var(--paper-light); border: 1.5px solid var(--line); border-radius: .6rem; }
+.menu-row.is-hidden input[type="text"] { opacity: .5; }
+.menu-row > span:last-child { display: flex; }
+.menu-row label { display: inline-flex; align-items: center; gap: .35rem; color: var(--ink-soft); }
+
+.block { display: grid; gap: .6rem; padding: .8rem; background: var(--paper-light); border: 1.5px solid var(--line); border-radius: .8rem; }
+.block__head { display: flex; align-items: center; gap: .3rem; }
+.block__head strong { flex: 1; }
+.block details summary { cursor: pointer; color: var(--ink-soft); }
+.block details[open] { display: grid; gap: .6rem; }
+.icon-btn { display: grid; place-items: center; width: 32px; height: 32px; padding: 0; color: inherit; background: none; border: 0; border-radius: .4rem; cursor: pointer; }
+.icon-btn:hover:not(:disabled) { background: var(--paper-deep); }
+.icon-btn:disabled { opacity: .3; cursor: default; }
+.add-block { display: flex; flex-wrap: wrap; gap: .5rem; }
+.checks { display: flex; flex-wrap: wrap; gap: .4rem 1.2rem; }
+.checks label { display: inline-flex; align-items: center; gap: .4rem; }
+.field textarea.code { font: 400 .92rem/1.5 var(--font-code); white-space: pre; }

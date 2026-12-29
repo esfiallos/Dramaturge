@@ -31,6 +31,18 @@
 #text-box.narration-mode #char-text { font-size: 1.8rem; font-style: italic; }
 #text-box.narration-mode #advance-indicator { right: 50%; margin-right: -.5rem; }
 
+/* Texto a página completa: las líneas se acumulan */
+#text-page { display: none; }
+#text-box.page-mode { inset: 5.6rem 9% 2rem; padding: 2.8rem 4.6rem 3rem; }
+#text-box.page-mode :is(#char-name, #char-text) { display: none; }
+#text-box.page-mode #text-page { display: grid; align-content: start; gap: 1.1rem; height: 100%; overflow: hidden; font: 400 1.6rem/1.5 var(--font-body); }
+#text-page p { text-wrap: pretty; }
+#text-page p:not(:last-child) { opacity: .72; }
+#text-page strong { margin-right: .4rem; font: 700 1.5rem var(--font-display); color: var(--teal-ink); }
+
+/* Se está releyendo una línea antigua */
+#text-past { position: absolute; top: -1.1rem; right: 3rem; padding: .3rem 1.2rem; font: 600 1.05rem var(--font-ui); color: var(--paper-light); background: var(--teal-ink); border-radius: 2rem; }
+
 /* Barra de acciones */
 .screen--game .hud { position: absolute; inset: 1rem 1.2rem auto; z-index: 50; display: flex; justify-content: space-between; align-items: start; pointer-events: none; }
 .screen--game .hud__scene { padding: .45rem 1.1rem; font-weight: 500; color: var(--ink); background: var(--paper); border: 2px solid var(--wood); border-radius: 2rem; }
@@ -40,6 +52,7 @@
     display: grid; justify-items: center; gap: .1rem; min-width: 4.5rem; padding: .4rem .5rem .3rem;
     font: 500 .9rem var(--font-ui); color: var(--ink); background: none; border: 0; border-radius: .9rem; cursor: pointer;
 }
+.screen--game .hud__btn[hidden] { display: none; }
 .screen--game .hud__btn .icon { width: 1.5rem; height: 1.5rem; }
 .screen--game .hud__btn:hover { background: var(--paper-deep); }
 .screen--game .hud__btn[aria-pressed="true"] { color: var(--paper-light); background: var(--teal-ink); }

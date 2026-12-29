@@ -13,7 +13,7 @@ import type {
     Instruction,
     JumpInstruction,
     MatchedInstruction,
-    Mood,
+    Mood, Weather,
     ParallelChild,
     ParallelInstruction,
     Side,
@@ -269,6 +269,8 @@ const PARSE_RULES: ParseRule[] = [
         actor: g.actor, pose: g.pose, text: g.text, vo: g.vo,
     })),
     rule('NARRATE', KDN_GRAMMAR.NARRATE, g => ({ text: g.text })),
+    rule('TEXT_MODE', KDN_GRAMMAR.TEXT_MODE, g => ({ mode: g.mode as 'nvl' | 'adv' })),
+    rule('NVL_CLEAR', KDN_GRAMMAR.NVL_CLEAR, () => ({})),
 
     // ── Escena y audio ─────────────────────────────────────────────────────
     rule('BG_CHANGE', KDN_GRAMMAR.BG_COMMAND, g => ({
@@ -277,6 +279,10 @@ const PARSE_RULES: ParseRule[] = [
     rule('BG_MOTION', KDN_GRAMMAR.BG_MOTION, g => ({ motion: g.motion as 'drift' | 'sway' | 'off' })),
     rule('FRAME', KDN_GRAMMAR.FRAME, g => ({ style: g.style as FrameStyle | 'off', ...(g.time && { time: g.time }) })),
     rule('MOOD', KDN_GRAMMAR.MOOD, g => ({ mood: g.mood as Mood | 'off', ...(g.time && { time: g.time }) })),
+
+    rule('WEATHER', KDN_GRAMMAR.WEATHER, g => ({
+        kind: g.kind as Weather | 'off', ...(g.amount && { amount: g.amount }), ...(g.time && { time: g.time }),
+    })),
 
     // ── Presentaciones y fichas — `card place x` antes que `card x` ────────
     rule('CARD_PLACE', KDN_GRAMMAR.CARD_PLACE, g => ({ place: g.place, ...timing(g) })),
@@ -339,7 +345,7 @@ const PARSE_RULES: ParseRule[] = [
 const PARALLEL_CHILDREN: ReadonlySet<string> = new Set<ParallelChild['type']>([
     'SPRITE_SHOW', 'SPRITE_HIDE', 'SPRITE_MOVE', 'BG_CHANGE', 'BG_MOTION', 'AUDIO',
     'CAMERA_ZOOM', 'CAMERA_PAN', 'CAMERA_ROLL', 'CAMERA_SHAKE', 'CAMERA_RESET',
-    'FX_SHAKE', 'FX_FLASH', 'FX_VIGNETTE', 'FX_SPLAT', 'FRAME', 'MOOD', 'CARD', 'CARD_PLACE',
+    'FX_SHAKE', 'FX_FLASH', 'FX_VIGNETTE', 'FX_SPLAT', 'FRAME', 'MOOD', 'WEATHER', 'CARD', 'CARD_PLACE',
 ]);
 
 // ─── KParser ──────────────────────────────────────────────────────────────────

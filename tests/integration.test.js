@@ -68,6 +68,9 @@ function createMockRenderer() {
         fxVignette:        vi.fn(),
         fxSplat:           vi.fn(),
         setMood:           vi.fn(),
+        setWeather:        vi.fn(),
+        typeOnPage:        vi.fn(),
+        showLine:          vi.fn(),
         get isSkipLocked() { return false; },
     };
 }

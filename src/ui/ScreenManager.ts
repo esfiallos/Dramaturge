@@ -3,7 +3,7 @@
 // Garantiza que las pantallas no se interfieran: solo la de arriba de la pila
 // es visible e interactiva. Las demás quedan `inert` (sin clics, sin foco).
 
-export type ScreenName = 'title' | 'game' | 'puzzle' | 'verdict' | 'pause' | 'slots' | 'settings' | 'backlog' | 'gallery' | 'cast' | 'story';
+export type ScreenName = 'title' | 'game' | 'puzzle' | 'verdict' | 'pause' | 'slots' | 'settings' | 'backlog' | 'gallery' | 'cast' | 'story' | 'panel';
 
 /** Contrato de toda pantalla. */
 export interface Screen {

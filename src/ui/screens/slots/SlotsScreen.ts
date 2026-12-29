@@ -1,4 +1,5 @@
 import './slots.css';
+import { language, t } from '../../../core/i18n.ts';
 import { SLOT_CONFIG } from '../../../config/slots.js';
 import type { GameState, SaveSlotId } from '../../../core/State.ts';
 import { createSheet } from '../../components/sheet.ts';
@@ -17,7 +18,7 @@ export interface SlotsActions {
     onBack(): void;
 }
 
-const formatDate = (timestamp: number) => new Date(timestamp).toLocaleString('es', {
+const formatDate = (timestamp: number) => new Date(timestamp).toLocaleString(language(), {
     day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit',
 });
 
@@ -31,7 +32,7 @@ export class SlotsScreen implements Screen {
 
     constructor(actions: SlotsActions) {
         this.#actions = actions;
-        const sheet = createSheet('Partidas', this.#list, actions.onBack);
+        const sheet = createSheet(t('Partidas'), this.#list, actions.onBack);
         this.root = sheet.root;
         this.#heading = sheet.heading;
     }
@@ -42,14 +43,14 @@ export class SlotsScreen implements Screen {
 
     render(mode: SlotsMode, saves: SlotStates): void {
         this.#mode = mode;
-        this.#heading.textContent = mode === 'save' ? 'Guardar partida' : 'Cargar partida';
+        this.#heading.textContent = mode === 'save' ? t('Guardar partida') : t('Cargar partida');
         // El autoguardado lo escribe el juego: no se ofrece como destino manual.
         const ids = SLOT_CONFIG.IDS.filter((id) => mode === 'load' || id !== 'autosave');
         this.#list.replaceChildren(...ids.map((id) => this.#card(id, saves[id] ?? null)));
     }
 
     #card(id: SaveSlotId, save: GameState | null): HTMLElement {
-        const name = SLOT_CONFIG.DISPLAY_NAMES[id];
+        const name = t(SLOT_CONFIG.DISPLAY_NAMES[id]);
         const saving = this.#mode === 'save';
         const pick = h('button', {
             class: 'slots__pick',
@@ -58,15 +59,15 @@ export class SlotsScreen implements Screen {
             on: { click: () => (saving ? this.#actions.onSave(id) : this.#actions.onLoad(id)) },
         },
             h('strong', {}, name),
-            save?.act ? h('span', { class: 'slots__act' }, save.act) : null,
-            h('span', { class: 'slots__scene' }, save ? sceneLabel(save.currentFile) : 'Vacía'),
+            save?.act ? h('span', { class: 'slots__act' }, t(save.act)) : null,
+            h('span', { class: 'slots__scene' }, save ? sceneLabel(save.currentFile) : t('Vacía')),
             h('span', { class: 'slots__meta' }, save?.savedAt
                 ? `${formatDate(save.savedAt)} · ${playTimeLabel(save.playTime ?? 0)}`
-                : saving ? 'Guardar aquí' : 'Sin partida'));
+                : saving ? t('Guardar aquí') : t('Sin partida')));
 
         const remove = save && h('button', {
             class: 'slots__delete', type: 'button',
-            title: `Eliminar ${name}`, 'aria-label': `Eliminar ${name}`,
+            title: t('Eliminar {name}', { name }), 'aria-label': t('Eliminar {name}', { name }),
             html: icon('trash'),
             on: { click: () => this.#actions.onDelete(id) },
         });

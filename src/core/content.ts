@@ -4,6 +4,8 @@
 // que se edita en /dev/characters.html, y `public/places.json`, en /dev/places.html.
 // La tabla `characters` de la DB ya no se usa.
 
+import { t } from './i18n.ts';
+import { mapCharacter, mapPlace } from './texts.ts';
 import { db, type DramaturgeDB } from './database/db.ts';
 import type { EndingData } from './endings.ts';
 import type { CharacterData } from './models/Character.ts';
@@ -51,8 +53,8 @@ function table<T extends { id: string }>(load: () => Promise<T[]>) {
 
 export function createContent(): GameContent {
     return {
-        characters: table<CharacterData>(() => readFile('characters.json')),
-        places:     table<PlaceData>(() => readFile('places.json')),
+        characters: table<CharacterData>(async () => (await readFile('characters.json')).map((character: CharacterData) => mapCharacter(character, t))),
+        places:     table<PlaceData>(async () => (await readFile('places.json')).map((place: PlaceData) => mapPlace(place, t))),
         endings:    table<EndingData>(() => readFile('endings.json')),
         gallery:    db.gallery,
     };

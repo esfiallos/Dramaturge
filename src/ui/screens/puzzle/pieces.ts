@@ -1,5 +1,6 @@
 // Piezas del acertijo: cada tipo recibe sus datos y devuelve lo que se ve.
 
+import { t } from '../../../core/i18n.ts';
 import { ALPHABET, countLetters, encrypt, isLetter, plain, substitution } from '../../../modules/puzzle/ciphers.ts';
 import type { Piece, PieceOf, PieceType } from '../../../modules/puzzle/types.ts';
 import { h } from '../../dom.ts';
@@ -30,7 +31,7 @@ function disk(): HTMLElement {
         inner.style.transform = `rotate(${turn * 360 / ALPHABET.length}deg)`;
         // La A de dentro queda bajo la letra `turn` de fuera.
         const outer = ALPHABET[(turn % ALPHABET.length + ALPHABET.length) % ALPHABET.length];
-        reading.textContent = `${outer} se lee A`;
+        reading.textContent = t('{letra} se lee A', { letra: outer });
     };
     rotate(0);
 
@@ -53,8 +54,8 @@ function disk(): HTMLElement {
     const step = (steps: number, name: 'prev' | 'next', label: string) => h('button', {
         type: 'button', class: 'puzzle__round', 'aria-label': label, html: icon(name), on: { click: () => rotate(steps) } });
     return h('div', { class: 'puzzle__disk' },
-        step(-1, 'prev', 'Girar a la izquierda'), dial, step(1, 'next', 'Girar a la derecha'), reading,
-        h('p', { class: 'puzzle__caption' }, 'Fuera, la letra del mensaje. Dentro, la que significa.'));
+        step(-1, 'prev', t('Girar a la izquierda')), dial, step(1, 'next', t('Girar a la derecha')), reading,
+        h('p', { class: 'puzzle__caption' }, t('Fuera, la letra del mensaje. Dentro, la que significa.')));
 }
 
 /** Anotar una letra la escribe en todas sus apariciones. */
@@ -66,7 +67,7 @@ function notebook({ cipher }: PieceContext): HTMLElement | null {
             if (!isLetter(char)) return document.createTextNode(char);
             const input = h('input', {
                 type: 'text', 'data-letter': char, autocomplete: 'off', autocapitalize: 'characters', spellcheck: 'false',
-                'aria-label': cipher.method === 'symbols' ? 'Qué letra es este símbolo' : `Qué letra es ${char}`,
+                'aria-label': cipher.method === 'symbols' ? t('Qué letra es este símbolo') : t('Qué letra es {letra}', { letra: char }),
                 on: {
                     focus: () => input.select(),
                     input: () => {
@@ -79,7 +80,7 @@ function notebook({ cipher }: PieceContext): HTMLElement | null {
             inputs.push(input);
             return h('label', { class: 'puzzle__guess' }, letterNode(char, cipher.method), input);
         })));
-    return h('div', { class: 'puzzle__notebook' }, h('p', { class: 'puzzle__caption' }, 'Tu cuaderno: prueba qué letra es cada una.'), ...words);
+    return h('div', { class: 'puzzle__notebook' }, h('p', { class: 'puzzle__caption' }, t('Tu cuaderno: prueba qué letra es cada una.')), ...words);
 }
 
 const RENDERERS: { [T in PieceType]: PieceRenderer<T> } = {
@@ -88,7 +89,7 @@ const RENDERERS: { [T in PieceType]: PieceRenderer<T> } = {
     note: ({ title, text }) => h('blockquote', { class: 'puzzle__note' }, title ? h('strong', {}, title) : null, h('p', {}, text)),
 
     image: ({ src, alt = '' }, { zoom }) => h('button', {
-        type: 'button', class: 'puzzle__image', 'aria-label': `Ampliar imagen${alt && `: ${alt}`}`, on: { click: () => zoom(src, alt) },
+        type: 'button', class: 'puzzle__image', 'aria-label': `${t('Ampliar imagen')}${alt && `: ${alt}`}`, on: { click: () => zoom(src, alt) },
     }, h('img', { src: assetUrl(src), alt })),
 
     table: ({ rows, header }) => h('table', { class: 'puzzle__table' }, ...rows.map((row, i) =>
@@ -96,12 +97,12 @@ const RENDERERS: { [T in PieceType]: PieceRenderer<T> } = {
 
     cipher: (piece) => secretNode(encrypt(piece.message, piece), piece.method),
 
-    keytable: (piece) => h('ul', { class: 'puzzle__keys', 'aria-label': 'Tabla de claves' },
+    keytable: (piece) => h('ul', { class: 'puzzle__keys', 'aria-label': t('Tabla de claves') },
         ...(substitution(piece) ?? []).map((secret, i) => h('li', {}, h('b', {}, ALPHABET[i]), h('span', {}, letterNode(secret, piece.method))))),
 
     disk,
 
-    count: (_piece, { cipher }) => cipher ? h('ul', { class: 'puzzle__keys', 'aria-label': 'Cuántas veces sale cada letra' },
+    count: (_piece, { cipher }) => cipher ? h('ul', { class: 'puzzle__keys', 'aria-label': t('Cuántas veces sale cada letra') },
         ...countLetters(encrypt(cipher.message, cipher)).map(([letter, count]) =>
             h('li', {}, h('b', {}, letterNode(letter, cipher.method)), h('span', {}, String(count))))) : null,
 

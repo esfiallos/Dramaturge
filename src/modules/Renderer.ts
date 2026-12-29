@@ -11,12 +11,15 @@
 // (las imágenes ya están cargadas) y devuelven `{ finished }`. Quien quiera
 // esperar al final espera `finished`; quien no (`nowait`), sigue.
 
+import { t } from '../core/i18n.ts';
 import { Application, Assets, type Texture } from 'pixi.js';
 import { isScreenEffect } from '../core/parser/transitions.ts';
-import type { FrameStyle, Mood, SplatKind, Transition, TransitionEffect } from '../core/parser/Instruction.ts';
+import type { ShownLine } from '../core/EngineHooks.ts';
+import type { FrameStyle, Mood, SplatKind, Transition, TransitionEffect, Weather } from '../core/parser/Instruction.ts';
 import { parseDuration } from '../core/duration.ts';
 import { positionToX } from '../core/stagePosition.ts';
 import { createFormatResolver } from './imageFormats.ts';
+import { richText } from './richText.ts';
 import type { Motion } from './stage/ambient.ts';
 import type { CameraState } from './stage/camera.ts';
 import { Card, cardMs, noticeOpacity, type CardContent } from './stage/cards.ts';
@@ -27,6 +30,7 @@ import { MoodLayer } from './stage/moods.ts';
 import { NARRATION_SHADE, TIMING, type Ease } from './stage/presets.ts';
 import { Splat } from './stage/splats.ts';
 import { Stage, type Entrance, type Placement } from './stage/Stage.ts';
+import { WeatherLayer } from './stage/weather.ts';
 import { TEXT_SPEEDS, Typewriter, type TextSpeed } from './Typewriter.ts';
 
 /** Una animación en marcha. */
@@ -53,6 +57,9 @@ const loadTexture = createFormatResolver((url: string) => Assets.load<Texture>(u
 const isFade = (effect: TransitionEffect) => effect === 'black' || effect === 'white';
 
 /** Capa del DOM cuya opacidad anima el director. */
+/** Cómo se lee: en el cuadro de abajo, en el centro o a página completa. */
+type BoxShape = 'dialogue' | 'narration' | 'page';
+
 class Veil {
     opacity = 0;
     constructor(readonly element: HTMLElement) {}
@@ -69,7 +76,11 @@ export class Renderer {
 
     readonly #viewport   = document.getElementById('viewport')!;
     readonly #nameEl     = document.getElementById('char-name')!;
-    readonly #typewriter = new Typewriter(document.getElementById('char-text')!);
+    readonly #textEl     = document.getElementById('char-text')!;
+    readonly #typewriter = new Typewriter(this.#textEl);
+    /** Texto a página completa, y el rótulo de «se está releyendo». */
+    readonly #page       = document.createElement('div');
+    readonly #past       = document.createElement('span');
     readonly #textBox    = new Veil(document.getElementById('text-box')!);
     readonly #cover      = new Curtain(document.getElementById('scene-transition')!);
     readonly #flash      = new Veil(document.createElement('div'));
@@ -84,6 +95,7 @@ export class Renderer {
     #director!: Director;
     #stage!: Stage;
     #mood!: MoodLayer;
+    #weather!: WeatherLayer;
 
     /** Cambia al limpiar la escena: lo que estaba cargando ya no debe aparecer. */
     #epoch = 0;
@@ -104,14 +116,19 @@ export class Renderer {
         this.#director = new Director(this.app.ticker);
         this.#stage    = new Stage(this.app, this.#director);
         this.#mood     = new MoodLayer(this.app.canvas, this.#stage, this.#director);
+        this.#weather  = new WeatherLayer(this.#director);
 
         this.#indicator.id = 'advance-indicator';
         this.#indicator.textContent = '▼';
-        this.#textBox.element.append(this.#indicator);
+        this.#page.id = 'text-page';
+        this.#past.id = 'text-past';
+        this.#past.textContent = t('Releyendo');
+        this.#past.hidden = true;
+        this.#textBox.element.append(this.#page, this.#past, this.#indicator);
         this.#vignette.element.id = 'fx-vignette-overlay';
         this.#flash.element.id    = 'fx-flash-overlay';
         this.#notices.id = 'scene-notices';
-        this.#viewport.append(this.#mood.element, this.#vignette.element, this.#flash.element, this.#notices);
+        this.#viewport.append(this.#weather.element, this.#mood.element, this.#vignette.element, this.#flash.element, this.#notices);
         for (const veil of [this.#textBox, this.#cover, this.#flash, this.#vignette]) veil.apply();
     }
 
@@ -136,9 +153,10 @@ export class Renderer {
         this.#director.cancelAll();
         this.#stage.clear();
         this.#mood.clear();
+        this.#weather.clear();
         this.#typewriter.drag = 1;
-        this.#typewriter.clear();
-        this.#nameEl.textContent = '';
+        this.#clearText();
+        this.#past.hidden = true;
         this.#instantText = false;
         this.#setIndicator(false);
         for (const veil of [this.#textBox, this.#flash, this.#vignette]) veil.set(0);
@@ -284,6 +302,12 @@ export class Renderer {
         return STILL;
     }
 
+    /** El tiempo que hace delante de la escena; null despeja. */
+    async setWeather(weather: { kind: Weather; intensity: number } | null, ms?: number): Promise<Playing> {
+        this.#weather.set(weather?.kind ?? null, weather?.intensity, ms);
+        return STILL;
+    }
+
     // ── Marcos, tarjetas y avisos ──────────────────────────────────────────
 
     /** Rodea la escena con un marco; el anterior se va a la vez. null lo quita. */
@@ -360,7 +384,7 @@ export class Renderer {
             if (epoch !== this.#epoch) return;
         }
         if (isPicture(effect)) {
-            const layers = [this.#mood.element, this.#vignette.element, ...this.#overlays].map((element) => element.cloneNode(true) as HTMLElement);
+            const layers = [this.#weather.copy(), ...[this.#mood.element, this.#vignette.element, ...this.#overlays].map((element) => element.cloneNode(true) as HTMLElement)];
             cover.dress({ effect, side, at: this.#pointAt(at), picture: [this.#stage.snapshot(), ...layers] });
             cover.closed = 1;
             cover.apply();
@@ -417,30 +441,107 @@ export class Renderer {
      * @param actor su ID, para destacarlo entre los que están en escena
      */
     async typewriter(name: string | null, text: string, onDone: () => void, actor: string | null = null): Promise<void> {
-        const epoch     = this.#epoch;
-        const instant   = this.#instantText;
-        const narration = !name;
+        const instant = this.#instantText;
+        await this.#openBox(name ? 'dialogue' : 'narration', actor, () => {
+            this.#nameEl.textContent = name ?? '';
+            this.#typewriter.into(this.#textEl);
+            this.#type(text, instant, onDone);
+        });
+    }
+
+    /**
+     * Escribe la última línea de la página, con las demás ya escritas.
+     * @param onOverflow la página se llenó: se empieza otra con las últimas `kept` líneas
+     */
+    async typeOnPage(lines: ShownLine[], onDone: () => void, actor: string | null, onOverflow: (kept: number) => void): Promise<void> {
+        const instant = this.#instantText;
+        await this.#openBox('page', actor, () => {
+            const body = this.#writePage(lines);
+            body.replaceChildren();
+            this.#typewriter.into(body);
+            this.#type(lines.at(-1)!.text, instant, onDone);
+            // El texto ya está colocado, aunque aún no se vea: se sabe si cabe.
+            if (lines.length > 1 && this.#page.scrollHeight > this.#page.clientHeight + 1) {
+                this.#page.replaceChildren(this.#page.lastElementChild!);
+                onOverflow(1);
+            }
+        });
+    }
+
+    /**
+     * Enseña una línea entera, sin animación y sin tocar la escena. Null retira el cuadro.
+     * @param isPast es una línea antigua que se está releyendo
+     */
+    showLine(line: (ShownLine & { page?: ShownLine[] }) | null, isPast: boolean): void {
+        this.#past.hidden = !isPast;
+        this.#setIndicator(!isPast && line !== null);
+        this.#director.release(this.#textBox);
+        this.#textBox.set(line ? 1 : 0);
+        this.#clearText();
+        if (!line) return;
+        this.#shape(line.page ? 'page' : line.speaker ? 'dialogue' : 'narration');
+        if (line.page) {
+            this.#writePage(line.page);
+            return;
+        }
+        this.#nameEl.textContent = line.speaker ?? '';
+        this.#textEl.replaceChildren(...richText(line.text));
+    }
+
+    /** Pinta la página y devuelve dónde va el texto de su última línea. */
+    #writePage(lines: ShownLine[]): HTMLElement {
+        this.#page.replaceChildren(...lines.map(({ speaker, text }) => {
+            const line = document.createElement('p');
+            line.className = speaker ? 'page__speech' : 'page__narration';
+            if (speaker) {
+                const name = document.createElement('strong');
+                name.textContent = speaker;
+                line.append(name, ' ');
+            }
+            const body = document.createElement('span');
+            body.append(...richText(text));
+            line.append(body);
+            return line;
+        }));
+        return this.#page.lastElementChild!.lastElementChild as HTMLElement;
+    }
+
+    /** Prepara el cuadro con la forma que toca y llama a `write` cuando está listo. */
+    async #openBox(shape: BoxShape, actor: string | null, write: () => void): Promise<void> {
+        const epoch   = this.#epoch;
+        const instant = this.#instantText;
         this.#instantText = false;
         this.#skipLockedUntil = 0;
         this.#setIndicator(false);
         const ms = instant ? 0 : TIMING.textBox;
 
         await this.#reveal(instant ? 0 : undefined);
-        if (this.#isNarration !== narration) await this.#fade(this.#textBox, 0, ms, 'ease-in-out');
+        if (this.#currentShape !== shape) await this.#fade(this.#textBox, 0, ms, 'ease-in-out');
         if (epoch !== this.#epoch) return;
 
-        this.#typewriter.clear();
-        this.#nameEl.textContent = name ?? '';
-        this.applyNarrationMode(narration, instant ? 0 : TIMING.shade);
-        this.#stage.focus(actor, instant ? 0 : TIMING.shade);
+        // La página conserva lo escrito mientras se prepara; el cuadro se vacía.
+        if (shape !== 'page') this.#clearText();
+        this.#shape(shape);
+        const shade = instant ? 0 : TIMING.shade;
+        void this.#stage.shadeActors(shape === 'dialogue' ? 1 : NARRATION_SHADE, shade);
+        this.#stage.focus(actor, shade);
         await this.#fade(this.#textBox, 1, ms, 'ease-in-out');
-        if (epoch !== this.#epoch) return;
+        if (epoch === this.#epoch) write();
+    }
 
+    #type(text: string, instant: boolean, onDone: () => void): void {
         this.#typewriter.type(text, () => {
             this.#setIndicator(!instant);
             onDone();
         });
         if (instant) this.#typewriter.finish();
+    }
+
+    #clearText(): void {
+        this.#typewriter.clear();
+        this.#textEl.replaceChildren();
+        this.#nameEl.textContent = '';
+        this.#page.replaceChildren();
     }
 
     /** Completa el texto que se está escribiendo. */
@@ -459,7 +560,7 @@ export class Renderer {
             this.#fade(this.#textBox, 0, ms, 'ease-in-out'),
             this.#stage.shadeActors(1, ms),
         ]);
-        if (epoch === this.#epoch) this.#typewriter.clear();
+        if (epoch === this.#epoch) this.#clearText();
     }
 
     /** Pequeño destello del cuadro: el clic se recibió. */
@@ -472,12 +573,17 @@ export class Renderer {
 
     /** Forma del cuadro (página central o diálogo) y brillo de los personajes. */
     applyNarrationMode(active: boolean, ms = 0): void {
-        this.#textBox.element.classList.toggle('narration-mode', active);
+        this.#shape(active ? 'narration' : 'dialogue');
         void this.#stage.shadeActors(active ? NARRATION_SHADE : 1, ms);
     }
 
-    get #isNarration(): boolean {
-        return this.#textBox.element.classList.contains('narration-mode');
+    #currentShape: BoxShape = 'dialogue';
+
+    #shape(shape: BoxShape): void {
+        this.#currentShape = shape;
+        const { classList } = this.#textBox.element;
+        classList.toggle('narration-mode', shape === 'narration');
+        classList.toggle('page-mode', shape === 'page');
     }
 
     #setIndicator(visible: boolean): void {

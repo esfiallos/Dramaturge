@@ -5,31 +5,31 @@
 .frame { position: relative; isolation: isolate; }
 .frame::before {
     content: ''; position: absolute; inset: 0; z-index: -1; border: 2.4rem solid transparent;
-    border-image: url('./art/frame.svg') 40 fill / 2.4rem stretch; filter: drop-shadow(0 .4rem .5rem rgb(44 33 64 / .28));
+    border-image: var(--art-frame, url('./art/frame.svg')) var(--art-frame-slice, 40) fill / 2.4rem stretch; filter: drop-shadow(0 .4rem .5rem rgb(44 33 64 / .28));
 }
 .plaque {
     position: relative; isolation: isolate; padding: .8rem 3.6rem .9rem; text-align: center;
-    font: 700 2.2rem/1.1 var(--font-display); color: #fff3dc; text-shadow: 0 2px 0 var(--wood-dark);
+    font: 700 2.2rem/1.1 var(--font-display); color: var(--btn-ink); text-shadow: 0 2px 0 var(--wood-dark);
 }
 .plaque::before {
     content: ''; position: absolute; inset: 0; z-index: -1; border: solid transparent; border-width: 0 3rem;
-    border-image: url('./art/plaque.svg') 0 40 fill / 0 3rem stretch;
+    border-image: var(--art-plaque, url('./art/plaque.svg')) 0 var(--art-plaque-slice, 40) fill / 0 3rem stretch;
 }
 .stitched {
-    color: var(--ink); background: #3a2553 url("./art/stitch.svg") 0 0 / 4.5rem 4.5rem;
+    color: var(--ink); background: var(--backdrop) url("./art/stitch.svg") 0 0 / 4.5rem 4.5rem;
 }
 
 .btn {
     display: inline-flex; align-items: center; justify-content: center; gap: .7rem; min-height: 3.1rem; padding: .5rem 1.4rem;
-    font: 500 1.25rem/1.1 var(--font-ui); color: #fff3dc; cursor: pointer; text-decoration: none;
-    background: linear-gradient(#8d5a67, #6d4252); border: 2px solid var(--wood-dark); border-radius: 1rem;
-    box-shadow: inset 0 0 0 2px rgb(224 176 106 / .55), 0 .2rem 0 var(--wood-dark);
+    font: 500 1.25rem/1.1 var(--font-ui); color: var(--btn-ink); cursor: pointer; text-decoration: none;
+    background: linear-gradient(var(--btn-top), var(--btn-bottom)); border: 2px solid var(--wood-dark); border-radius: 1rem;
+    box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--trim) 55%, transparent), 0 .2rem 0 var(--wood-dark);
     transition: transform .1s, box-shadow .1s, filter .15s;
 }
 .btn:hover:not(:disabled) { filter: brightness(1.13); }
-.btn:active:not(:disabled) { transform: translateY(.15rem); box-shadow: inset 0 0 0 2px rgb(224 176 106 / .55), 0 .05rem 0 var(--wood-dark); }
+.btn:active:not(:disabled) { transform: translateY(.15rem); box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--trim) 55%, transparent), 0 .05rem 0 var(--wood-dark); }
 .btn:disabled { opacity: .45; cursor: default; }
-.btn--primary { color: var(--ink); font-weight: 700; background: linear-gradient(var(--amber-light), var(--amber)); }
+.btn--primary { color: var(--primary-ink); font-weight: 700; background: linear-gradient(var(--amber-light), var(--amber)); }
 .btn--quiet { color: var(--ink); background: none; border-color: transparent; box-shadow: none; text-decoration: underline; text-underline-offset: .25em; text-decoration-color: var(--line); }
 .btn--quiet:active:not(:disabled) { box-shadow: none; }
 .btn[hidden], .ticket[hidden] { display: none; }
@@ -41,8 +41,8 @@
     position: relative; isolation: isolate; min-height: 3.6rem; padding: .7rem 3.4rem; font: 700 1.4rem/1.1 var(--font-ui);
     color: var(--slate-deep); background: none; border: 0; cursor: pointer; transition: filter .15s, transform .1s;
 }
-.ticket::before { content: ''; position: absolute; inset: 0; z-index: -1; border: solid transparent; border-width: 0 2.6rem; border-image: url('./art/ticket.svg') 0 36 fill / 0 2.6rem stretch; }
-.ticket--gold::before { border-image-source: url('./art/ticket-gold.svg'); }
+.ticket::before { content: ''; position: absolute; inset: 0; z-index: -1; border: solid transparent; border-width: 0 2.6rem; border-image: var(--art-ticket, url('./art/ticket.svg')) 0 36 fill / 0 2.6rem stretch; }
+.ticket--gold::before { border-image-source: var(--art-ticket-gold, url('./art/ticket-gold.svg')); }
 .ticket:hover:not(:disabled) { filter: brightness(1.1); }
 .ticket:active:not(:disabled) { transform: scale(.98); }
 .ticket:disabled { opacity: .4; cursor: default; }

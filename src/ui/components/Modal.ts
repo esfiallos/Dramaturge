@@ -1,5 +1,6 @@
 // src/ui/components/Modal.ts — pregunta con dos respuestas. Devuelve una Promise.
 
+import { t } from '../../core/i18n.ts';
 import { h } from '../dom.ts';
 
 export interface ModalOptions {
@@ -34,7 +35,7 @@ export class Modal {
         return this.root.open;
     }
 
-    ask({ title, message, confirmLabel, cancelLabel = 'Cancelar' }: ModalOptions): Promise<boolean> {
+    ask({ title, message, confirmLabel, cancelLabel = t('Cancelar') }: ModalOptions): Promise<boolean> {
         this.#finish(false);
         this.#title.textContent   = title;
         this.#message.textContent = message;

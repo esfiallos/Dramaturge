@@ -111,6 +111,8 @@ Node.js 20.19+ o 22.12+ (requisito de Vite 7). Sin otras dependencias de sistema
 | `public/endings.json` | — | Finales y sus reglas · se editan en `/dev/endings.html` · elige `src/core/endings.ts` |
 | `public/scenes.json` | — | Nombre, orden y estado de las escenas en el taller · se editan en el panel «Escenas» del editor · el juego no lo lee |
 | `public/moved.json` | — | Escenas renombradas: de la ruta antigua a la de ahora · lo escribe el taller · las partidas guardadas lo siguen con `src/core/moved.ts` |
+| `public/languages.json` · `public/lang/` | — | Idiomas de la novela y sus traducciones · se editan en `/dev/languages.html` |
+| `public/interface.json` | — | Colores, menús y paneles propios · se editan en `/dev/interface.html` |
 | `public/title.json` | — | Portadas y cuándo sale cada una · se editan en `/dev/title.html` · elige `src/core/titles.ts` |
 | `src/modules/Renderer.ts` | `Renderer` | Lo que se ve en la escena: cuadro de texto, fundidos, efectos · letterbox 16:9 |
 | `src/modules/stage/` | `Director` · `Stage` | Reproducción de animaciones · fondo, personajes y cámara (PixiJS v8) · tiempos por defecto |
@@ -134,6 +136,8 @@ Node.js 20.19+ o 22.12+ (requisito de Vite 7). Sin otras dependencias de sistema
 | `story.html` / `story.ts` | `/dev/story.html` | Tapiz de la historia: momentos, cuándo se tejen y vista previa |
 | `endings.html` / `endings.ts` | `/dev/endings.html` | Finales: su escena, sus reglas y prueba de cuál saldría |
 | `title.html` / `title.ts` | `/dev/title.html` | Pantalla de título: portadas, su condición, su aspecto y vista previa |
+| `interface.html` / `interface.ts` | `/dev/interface.html` | Interfaz: colores, letras, marcos, menús, paneles propios y CSS |
+| `languages.html` / `languages.ts` | `/dev/languages.html` | Idiomas: traducir la novela y ver qué falta |
 | `canvas.html` / `canvas.js` | `/dev/canvas.html` | Vista previa de una escena; la usa el editor y se puede abrir aparte |
 | `debug.html` / `debug.js` | `/dev/debug.html` | Consola de estado del engine en tiempo real |
 
@@ -143,7 +147,7 @@ Node.js 20.19+ o 22.12+ (requisito de Vite 7). Sin otras dependencias de sistema
 |---|---|
 | `index.html` | Contenedor del juego (`#stage`) · meta PWA |
 | `public/manifest.json` | PWA · `orientation: landscape` · `display: standalone` |
-| `public/sw.js` | Service Worker cache-first |
+| `public/sw.js` | Service Worker: red primero para guiones y datos, caché por huella para lo demás |
 | `vite.config.js` | Config Vite MPA mode |
 | `package.json` | Dependencias: `pixi.js ^8`, `dexie ^4`, `howler ^2` · dev: `vite`, `vitest` |
 | `tests/integration.test.js` | Tests de integración Engine + Executor + Parser (Vitest) |

@@ -1,3 +1,5 @@
+import { t } from '../core/i18n.ts';
+
 /** 'cap01/scene_02.dan' → 'Capítulo 1 · Escena 2'. Otros nombres se embellecen. */
 export function sceneLabel(file: string | null | undefined): string {
     return (file ?? '')
@@ -6,11 +8,11 @@ export function sceneLabel(file: string | null | undefined): string {
         .filter(Boolean)
         .map((part) => {
             const chapter = part.match(/^cap_?0*(\d+)$/);
-            if (chapter) return `Capítulo ${chapter[1]}`;
+            if (chapter) return t('Capítulo {n}', { n: chapter[1] });
             const scene = part.match(/^scene_?0*(\d+)$/);
-            if (scene) return `Escena ${scene[1]}`;
+            if (scene) return t('Escena {n}', { n: scene[1] });
             const words = part.replace(/_/g, ' ');
-            return words.charAt(0).toUpperCase() + words.slice(1);
+            return t(words.charAt(0).toUpperCase() + words.slice(1));
         })
         .join(' · ');
 }

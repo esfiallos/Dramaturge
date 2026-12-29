@@ -77,6 +77,12 @@ export const KDN_GRAMMAR = {
     // narrate "Texto de narración sin personaje."
     NARRATE: /^narrate\s+"(?<text>(?:[^"\\]|\\.)+)"/,
 
+    // mode nvl  |  mode adv
+    TEXT_MODE: /^mode\s+(?<mode>nvl|adv)$/,
+
+    // nvl clear
+    NVL_CLEAR: /^nvl\s+clear$/,
+
     // ── Escena ────────────────────────────────────────────────────────────────
     // bg.set forest
     // bg.set mansion fade 2s
@@ -94,6 +100,9 @@ export const KDN_GRAMMAR = {
 
     // mood joy  |  mood sadness 3s  |  mood off
     MOOD: new RegExp(String.raw`^mood\s+(?<mood>joy|sadness|anxiety|off)(?:\s+(?<time>${TIME}))?$`),
+
+    // weather rain 0.6  |  weather snow 0.3 4s  |  weather off 2s
+    WEATHER: new RegExp(String.raw`^weather\s+(?<kind>rain|fog|snow|embers|off)(?:\s+(?<amount>${NUM}))?(?:\s+(?<time>${TIME}))?$`),
 
     // ── Presentaciones y fichas ───────────────────────────────────────────────
     // card valeria  |  card valeria 4s nowait

@@ -41,6 +41,10 @@ Motor propio de novela visual (misterio, aventura, mundo fantástico). **Dramatu
 | Estilos del texto (`{rojo}`, `{b}`): reglas / pintarlos / colores | `src/core/markup.ts` / `src/modules/richText.ts` / `tokens.css`, `rich.css` |
 | Elecciones: panel del juego / ficha del editor | `src/ui/screens/game/ChoicePanel.ts`, `choice.css` / `dev/editor/inspector.ts` |
 | Transiciones: cuáles hay y qué admiten / telón / las de estilo anime / galería del editor | `src/core/parser/transitions.ts` / `src/modules/stage/curtain.ts` / `cuts.ts` / `dev/editor/transitions.ts` |
+| Clima (`weather`) / texto a página completa (`mode nvl`) y releer hacia atrás | `src/modules/stage/weather.ts` / `Engine.lookBack`, `InstructionExecutor.#typeOnPage`, `Renderer.showLine` |
+| Idiomas: `t()` / qué campos se traducen / interfaz en inglés / página (`/dev/languages.html`) y sus reglas | `src/core/i18n.ts`, `src/ui/language.ts` / `src/core/texts.ts`, `src/modules/puzzle/texts.ts` / `src/ui/lang/en.ts` / `dev/languages.ts`, `dev/languages/rules.ts` |
+| Interfaz de la novela: datos y menús / tema / pantalla de paneles / página (`/dev/interface.html`) y sus reglas | `public/interface.json`, `src/core/interface.ts`, `src/ui/components/menu.ts` / `src/ui/theme.ts` / `src/ui/screens/panel/` / `dev/interface.ts`, `dev/interface/rules.ts` |
+| Jugar sin conexión / lista de archivos con su huella | `public/sw.js` / `dev/server/fileList.js` |
 | Esferas y barrido / fondo vivo y parallax | `src/modules/stage/veils.ts` / `ambient.ts` |
 | Personajes, fondo, cámara / cuadro de texto y fundidos | `src/modules/stage/` / `src/modules/Renderer.ts`, `Typewriter.ts` |
 | Herramientas de desarrollo | `dev/` (piezas comunes en `dev/shared/`) |
@@ -55,7 +59,8 @@ Motor propio de novela visual (misterio, aventura, mundo fantástico). **Dramatu
 6. **Animaciones de la escena:** siempre con `Director` (Pixi y DOM); el texto, con `Typewriter`. Sin transiciones CSS, `element.animate()` ni `setTimeout`: un clic no podría completarlas. Lo que no termina nunca (fondo vivo), con `Director.loop`.
 7. **La voz pertenece a su bloque:** la corta `Engine` al avanzar. `playVoice` recibe el nombre sin extensión.
 8. **Páginas de `dev/`:** su CSS va con `<link>` en el HTML, no con `import`; si no, se ven un instante sin estilos.
-9. Módulos nuevos en `.ts`. Sin dependencias nuevas ni cambios de sintaxis Koedan sin confirmarlo antes.
+9. **Textos de la interfaz:** siempre `t('…')`, con su inglés en `src/ui/lang/en.ts`. Al estado se guarda el original, sin traducir.
+10. Módulos nuevos en `.ts`. Sin dependencias nuevas ni cambios de sintaxis Koedan sin confirmarlo antes.
 
 ## Para gastar menos tokens
 

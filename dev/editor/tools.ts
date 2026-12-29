@@ -22,6 +22,7 @@ export interface Tool {
 const WORDS: Record<string, string> = {
     dialogue: 'hablar decir', narrate: 'narrador texto', show: 'aparece llega', hide: 'desaparece se va', move: 'caminar girar escala',
     background: 'lugar cambiar', motion: 'animado viento barco', wait: 'esperar silencio', flash: 'rayo relámpago', vignette: 'viñeta tensión',
+    weather: 'lluvia nieve niebla tormenta brasas partículas tiempo', 'text-mode': 'nvl novela libro pantalla completa', page: 'nvl limpiar',
     splat: 'salpicadura', mood: 'sentimiento ambiente', cg: 'galería imagen CG', zoom: 'acercar alejar primer plano', pan: 'mover paneo',
     roll: 'girar ladear', shake: 'terremoto golpe sacudida', music: 'canción banda sonora bgm', sound: 'efecto ruido se',
     puzzle: 'puzzle enigma', choice: 'decisión opciones ramas', flag: 'variable marca flag', 'if-flag': 'condición variable marca flag',

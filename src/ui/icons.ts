@@ -3,6 +3,7 @@
 const PATHS = {
     play:     '<path d="M8 5.5v13l10.5-6.5z"/>',
     plus:     '<path d="M12 5v14M5 12h14"/>',
+    lock:     '<rect x="5.5" y="11" width="13" height="8.5" rx="1.5"/><path d="M8.5 11V8a3.5 3.5 0 0 1 7 0v3M12 14.5v2"/>',
     folder:   '<path d="M3.5 18.5v-12h6l2 2.5h9v9.5z"/>',
     save:     '<path d="M12 4v10M8 10.5l4 4 4-4M4.5 16v3.5h15V16"/>',
     image:    '<rect x="3.5" y="5" width="17" height="14" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="M4 17l5-4 3.5 2.5L16 12l4.5 4"/>',
@@ -36,6 +37,8 @@ const PATHS = {
     key:      '<circle cx="8" cy="8" r="4"/><path d="M11 11l8.5 8.5M16 16l2.5-2.5M13.5 13.5l2-2"/>',
     bag:      '<path d="M5 9h14l1 10.5H4zM8.5 9V7.5a3.5 3.5 0 0 1 7 0V9"/>',
     star:     '<path d="M12 4.2l2.4 4.9 5.4.8-3.9 3.8.9 5.4-4.8-2.5-4.8 2.5.9-5.4-3.9-3.8 5.4-.8z"/>',
+    palette:  '<path d="M12 3.5a8.5 8.5 0 1 0 0 17c1.8 0 1.6-1.6 1-2.6-.7-1.3.2-2.4 1.6-2.4H17a3.5 3.5 0 0 0 3.5-3.5c0-4.7-3.8-8.5-8.5-8.5z"/><circle cx="8" cy="10.5" r=".9"/><circle cx="12" cy="7.8" r=".9"/><circle cx="16" cy="10.5" r=".9"/>',
+    globe:    '<circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c5 5 5 12 0 17M12 3.5c-5 5-5 12 0 17"/>',
     mic:      '<rect x="9" y="4" width="6" height="10" rx="3"/><path d="M6 11.5a6 6 0 0 0 12 0M12 17.5v3"/>',
 } as const;
 

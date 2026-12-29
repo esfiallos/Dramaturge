@@ -3,21 +3,27 @@
 // Los `id` de aquí son el contrato con Renderer y SceneManager,
 // que los buscan al construirse: esta pantalla debe estar en el DOM antes que ellos.
 
+import { t } from '../../../core/i18n.ts';
 import '../../styles/curtain.css';
 import './game.css';
 import './overlays.css';
 import { ChoicePanel } from './ChoicePanel.ts';
-import { iconButton } from '../../components/sheet.ts';
+import type { InterfaceData } from '../../../core/interface.ts';
+import { createMenu, type Menu } from '../../components/menu.ts';
 import { h } from '../../dom.ts';
 import type { Screen } from '../../ScreenManager.ts';
 
 export interface GameActions {
     onAdvance(): void;
+    /** Releer la línea anterior. */
+    onLookBack(): void;
+    onLookForward(): void;
     onBacklog(): void;
     onAuto(): void;
     onSkip(): void;
     onSave(): void;
     onPause(): void;
+    onPanel(id: string): void;
 }
 
 /** El escenario sin barra. Lo reutiliza la vista previa de /dev. */
@@ -35,25 +41,25 @@ export class GameScreen implements Screen {
     readonly name = 'game';
     readonly root: HTMLElement;
     readonly choices = new ChoicePanel();
-    readonly #auto: HTMLButtonElement;
-    readonly #skip: HTMLButtonElement;
+    readonly menu: Menu;
     readonly #scene = h('p', { class: 'hud__scene' });
 
-    constructor(actions: GameActions) {
-        this.#auto = iconButton('auto', 'Auto', actions.onAuto, 'hud__btn');
-        this.#skip = iconButton('skip', 'Saltar', actions.onSkip, 'hud__btn');
-        this.#auto.title = 'Avanza solo al terminar cada línea';
-        this.#skip.title = 'Salta el texto que ya leíste';
+    constructor(ui: InterfaceData, actions: GameActions) {
+        this.menu = createMenu('hud', ui, {
+            back: actions.onLookBack, backlog: actions.onBacklog, auto: actions.onAuto,
+            skip: actions.onSkip, save: actions.onSave, pause: actions.onPause,
+        }, actions.onPanel, 'hud__btn');
+        this.menu.button('auto').title = t('Avanza solo al terminar cada línea');
+        this.menu.button('skip').title = t('Salta el texto que ya leíste');
 
-        const bar = h('nav', { class: 'hud__bar', 'aria-label': 'Acciones de juego' },
-            iconButton('book', 'Historial', actions.onBacklog, 'hud__btn'),
-            this.#auto, this.#skip,
-            iconButton('save', 'Guardar', actions.onSave, 'hud__btn'),
-            iconButton('pause', 'Pausa', actions.onPause, 'hud__btn'));
+        const bar = h('nav', { class: 'hud__bar', 'aria-label': t('Acciones de juego') }, ...this.menu.buttons);
         // Con el ratón no se quedan el foco: Espacio debe seguir avanzando el texto.
         bar.addEventListener('mousedown', (event) => event.preventDefault());
 
         this.root = h('section', {}, createStageView(actions.onAdvance, this.choices), h('header', { class: 'hud' }, this.#scene, bar));
+        this.root.addEventListener('wheel', ({ deltaY }) => {
+            if (deltaY) (deltaY < 0 ? actions.onLookBack : actions.onLookForward)();
+        }, { passive: true });
     }
 
     setScene(label: string): void {
@@ -61,7 +67,7 @@ export class GameScreen implements Screen {
     }
 
     setReadingMode(mode: 'auto' | 'skip' | null): void {
-        this.#auto.setAttribute('aria-pressed', String(mode === 'auto'));
-        this.#skip.setAttribute('aria-pressed', String(mode === 'skip'));
+        this.menu.button('auto').setAttribute('aria-pressed', String(mode === 'auto'));
+        this.menu.button('skip').setAttribute('aria-pressed', String(mode === 'skip'));
     }
 }

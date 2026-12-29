@@ -1,6 +1,7 @@
 // Resolución del acertijo: el personaje piensa un momento y reacciona al resultado.
 
 import './verdict.css';
+import { t } from '../../../core/i18n.ts';
 import type { HostSprites, Verdict } from '../../../modules/PuzzleSystem.ts';
 import { h } from '../../dom.ts';
 import { setSprite } from '../../hostSprite.ts';
@@ -15,7 +16,7 @@ export class VerdictScreen implements Screen {
     readonly #heading = h('h1', { class: 'verdict__heading' });
     readonly #detail  = h('p', { class: 'verdict__detail' });
     readonly #explanation = h('p', { class: 'verdict__explanation' });
-    readonly #retry   = h('button', { class: 'ticket ticket--gold', type: 'button', on: { click: () => this.#finish(true) } }, 'Intentar de nuevo');
+    readonly #retry   = h('button', { class: 'ticket ticket--gold', type: 'button', on: { click: () => this.#finish(true) } }, t('Intentar de nuevo'));
     readonly #next    = h('button', { class: 'ticket', type: 'button', on: { click: () => this.#finish(false) } });
     #reveal: (() => void) | null = null;
     #timer = 0;
@@ -33,7 +34,7 @@ export class VerdictScreen implements Screen {
     play(verdict: Verdict, host: HostSprites): Promise<boolean> {
         this.stop();
         this.root.dataset.phase = 'thinking';
-        this.#heading.textContent = 'Veamos…';
+        this.#heading.textContent = t('Veamos…');
         this.#detail.textContent = this.#explanation.textContent = '';
         void setSprite(this.#host, host.thinking);
 
@@ -42,13 +43,13 @@ export class VerdictScreen implements Screen {
             const { passed, score, attemptsLeft } = verdict;
             this.root.dataset.phase = passed ? 'pass' : 'fail';
             void setSprite(this.#host, passed ? host.pass : host.fail);
-            this.#heading.textContent = passed ? '¡Resuelto!' : 'No era eso';
-            this.#detail.textContent = passed ? (score ? `Ganas ${score} puntos` : 'Todo encaja')
-                : attemptsLeft === 0 ? 'El misterio queda sin resolver'
-                : attemptsLeft === 1 ? 'Te queda un intento' : `Te quedan ${attemptsLeft} intentos`;
+            this.#heading.textContent = passed ? t('¡Resuelto!') : t('No era eso');
+            this.#detail.textContent = passed ? (score ? t('Ganas {n} puntos', { n: score }) : t('Todo encaja'))
+                : attemptsLeft === 0 ? t('El misterio queda sin resolver')
+                : attemptsLeft === 1 ? t('Te queda un intento') : t('Te quedan {n} intentos', { n: attemptsLeft });
             this.#explanation.textContent = verdict.explanation ?? '';
             this.#retry.hidden = attemptsLeft === 0;
-            this.#next.textContent = attemptsLeft === 0 ? 'Continuar' : 'Dejarlo así';
+            this.#next.textContent = attemptsLeft === 0 ? t('Continuar') : t('Dejarlo así');
             if (!this.root.inert) (attemptsLeft === 0 ? this.#next : this.#retry).focus({ preventScroll: true });
         };
         this.#timer = window.setTimeout(this.#reveal, SUSPENSE_MS);

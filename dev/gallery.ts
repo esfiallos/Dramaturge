@@ -112,7 +112,7 @@ function loose(): HTMLElement[] {
 
 function fields(cg: CgData): HTMLElement[] {
     const save = (changes: Partial<CgData>) => change((all) => editItem(all, cg.id, changes), 'Ilustración guardada');
-    const text = (key: 'title' | 'hint', label: string, placeholder = '') => {
+    const text = (key: 'title' | 'hint' | 'note', label: string, placeholder = '') => {
         const input = h('input', { value: cg[key] ?? '', placeholder, autocomplete: 'off', 'data-focus': key });
         input.addEventListener('change', () => {
             const value = input.value.trim();
@@ -124,6 +124,10 @@ function fields(cg: CgData): HTMLElement[] {
         });
         return h('label', { class: 'field' }, label, input);
     };
+
+    const about = h('textarea', { rows: 4, 'data-focus': 'text' });
+    about.value = cg.text ?? '';
+    about.addEventListener('change', () => save({ text: about.value.trim() }));
 
     const shown = imageOf(cg, project.images);
     const images = project.images.filter((image) => /^(cg|bg)\//.test(image));
@@ -140,7 +144,9 @@ function fields(cg: CgData): HTMLElement[] {
         picture(shown),
         ...(problems.length ? [h('ul', { class: 'cg__problems' }, ...problems.map((problem) => h('li', {}, problem)))] : []),
         text('title', 'Título'),
-        text('hint', 'Pista mientras no se consigue', 'Por descubrir'),
+        h('label', { class: 'field' }, 'Descripción, al verla', about),
+        text('note', 'Texto aparte', 'Una frase, una fecha, quién la dibujó…'),
+        text('hint', 'Lo que se lee en su caja cerrada', 'Por descubrir'),
         h('label', { class: 'field' }, 'Imagen', select),
         h('h3', {}, 'Dónde se consigue'),
         scenes.length ? h('ul', {}, ...scenes.map((scene) => h('li', {}, scene)))
