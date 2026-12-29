@@ -7,6 +7,7 @@ import type { ProjectContent } from '../src/core/lang/content.ts';
 import type { CharacterData } from '../src/core/models/Character.ts';
 import type { StoryMoment } from '../src/core/story.ts';
 import type { TitleVersion } from '../src/core/titles.ts';
+import { mergeScenes, type SceneInfo } from './scenes/rules.ts';
 
 const API = '/__taller';
 
@@ -14,6 +15,8 @@ export interface Project extends ProjectContent {
     /** Prefijo de los archivos de voz de cada personaje. */
     voicePrefixes: Record<string, string>;
     characters: CharacterData[];
+    /** Las escenas con su nombre y estado, en orden. */
+    sceneList: SceneInfo[];
     places: PlaceData[];
     /** Ilustraciones de la galería. */
     cgs: CgData[];
@@ -50,15 +53,19 @@ async function request<T>(path: string, options?: RequestInit): Promise<T> {
 }
 
 export async function loadProject(): Promise<Project> {
-    const [files, { characters }, { places }, { cgs }, { endings }] = await Promise.all([
-        request<Omit<Project, 'actors' | 'voicePrefixes' | 'characters' | 'places' | 'cgs' | 'endings'>>('/content'),
+    const [files, { characters }, { places }, { cgs }, { endings }, { scenes }] = await Promise.all([
+        request<Omit<Project, 'actors' | 'voicePrefixes' | 'characters' | 'places' | 'cgs' | 'endings' | 'sceneList'>>('/content'),
         openCharacters(),
         openPlaces(),
         openGallery(),
         openEndings(),
+        openSceneList(),
     ]);
+    const sceneList = mergeScenes(files.scenes, scenes);
     return {
         ...files,
+        sceneList,
+        scenes: sceneList.map(({ scene }) => scene),
         characters,
         places,
         cgs,
@@ -84,6 +91,15 @@ export const openScene = (path: string) => request<ProjectFile>(at('scene', path
 /** `version`: la que se abrió, o null si es nueva. Falla con 409 si el archivo cambió. */
 export const saveScene = (path: string, text: string, version: string | null) =>
     request<{ version: string }>(at('scene', path), json('PUT', { text, version }));
+
+export const deleteScene = (path: string, version: string) => request(at('scene', path), json('DELETE', { version }));
+/** `public/scenes.json`: puede faltar alguna escena, o nombrar una que ya no está. Ver `mergeScenes`. */
+export async function openSceneList(): Promise<{ scenes: SceneInfo[]; version: string | null }> {
+    const { text, version } = await request<{ text: string; version: string | null }>('/scenes');
+    return { scenes: JSON.parse(text), version };
+}
+export const saveSceneList = (scenes: SceneInfo[], version: string | null) =>
+    request<{ version: string }>('/scenes', json('PUT', { text: `${JSON.stringify(scenes, null, 4)}\n`, version }));
 
 export const openPuzzle = (id: string) => request<ProjectFile>(at('puzzle', id));
 export const savePuzzle = (id: string, text: string, version: string | null) =>

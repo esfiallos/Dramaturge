@@ -14,7 +14,7 @@
 </head>
 <body data-page="editor">
     <div class="toolbar">
-        <select id="project-scenes" aria-label="Escena abierta"></select>
+        <button type="button" class="btn scenes-toggle" data-icon="folder" id="btn-scenes" aria-controls="scenes" title="Mostrar u ocultar las escenas"><span id="scene-name"></span></button>
         <button type="button" class="btn" data-icon="plus" id="btn-new">Nueva</button>
         <button type="button" class="btn" data-icon="save" id="btn-save" title="Ctrl+S">Guardar</button>
         <span id="more"></span>
@@ -31,6 +31,7 @@
     </div>
     <div class="insert" id="insert-bar" role="toolbar" aria-label="Insertar en el guion"></div>
     <main class="editor">
+        <nav class="panel scenes" id="scenes" aria-label="Escenas" hidden></nav>
         <section class="panel code">
             <div id="cast-strip" class="strip"></div>
             <div id="script"></div>

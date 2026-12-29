@@ -17,7 +17,7 @@ import { isStyled, parseMarkup, sliceMarkup, type TextStyle } from '../../src/co
 import type { Diagnostic, Statement } from '../../src/core/parser/Parser.ts';
 import { richAttributes } from '../../src/modules/richText.ts';
 import { icon } from '../../src/ui/icons.ts';
-import { sceneLabel } from '../../src/ui/sceneLabel.ts';
+import { sceneName } from '../scenes/rules.ts';
 import type { Project } from '../project.ts';
 import { takeFor } from '../voices/lines.ts';
 import * as editing from './editing.ts';
@@ -600,7 +600,7 @@ export function createScriptEditor({ parent, text, mode, onChange, onSelect, car
             names = {
                 actor:  (id) => label(next.actors, id, 'name'),
                 puzzle: (id) => label(next.puzzles, id, 'title'),
-                scene:  sceneLabel,
+                scene:  (path) => sceneName(next.sceneList, path),
                 place:  (id) => label(next.places ?? [], id, 'name'),
                 fact:   (actor, id) => next.actors.find((item) => item.id === actor)?.facts?.find((fact) => fact.id === id)?.label || id,
                 cg:     (id) => label(next.cgs ?? [], id, 'title'),

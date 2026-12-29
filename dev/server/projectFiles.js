@@ -1,7 +1,7 @@
 // @ts-nocheck — corre en Node; el proyecto no incluye sus tipos.
 // dev/server/projectFiles.js — plugin de Vite, solo en `npm run dev`:
 // el editor lista, abre y guarda escenas en public/scripts/, acertijos en public/puzzles/
-// guarda los personajes, los lugares, las portadas, la galería, el tapiz y los finales en public/characters.json, places.json, title.json, gallery.json, story.json y endings.json, y sube imágenes y voces a public/assets/.
+// guarda los personajes, los lugares, las portadas, la galería, el tapiz y los finales en public/characters.json, places.json, title.json, gallery.json, story.json y endings.json, los datos de las escenas en scenes.json, y sube imágenes y voces a public/assets/.
 
 import { createHash } from 'node:crypto';
 import { mkdir, readdir, readFile, realpath, unlink, writeFile } from 'node:fs/promises';
@@ -135,6 +135,7 @@ export function createHandler(publicDir) {
     const gallery    = resolve(publicDir, 'gallery.json');
     const story      = resolve(publicDir, 'story.json');
     const endings    = resolve(publicDir, 'endings.json');
+    const sceneInfo  = resolve(publicDir, 'scenes.json');
 
     /** Ruta del archivo, o error si un enlace simbólico lo saca de su carpeta. */
     async function inside(root, name) {
@@ -204,6 +205,14 @@ export function createHandler(publicDir) {
         if (!valid) throw new RequestError(400, `La lista de ${what} no es válida.`);
         if (new Set(list.map(({ id }) => id)).size < list.length) throw new RequestError(400, `Hay dos ${what} con el mismo ID.`);
     };
+    /** Nombre, orden y estado de las escenas: el ID es su ruta. */
+    const assertScenes = (text) => {
+        let scenes;
+        try { scenes = JSON.parse(text); } catch { /* se avisa abajo */ }
+        const valid = Array.isArray(scenes) && scenes.every((info) => SCENE_PATH.test(info?.scene ?? '')
+            && ['string', 'undefined'].includes(typeof info.title) && [undefined, 'draft', 'review', 'ready'].includes(info.status));
+        if (!valid || new Set(scenes.map(({ scene }) => scene)).size < scenes.length) throw new RequestError(400, 'La lista de escenas no es válida.');
+    };
     const openList = async (file) => {
         const text = await read(file);
         return { text: text ?? '[]', version: text === null ? null : versionOf(text) };
@@ -269,6 +278,15 @@ export function createHandler(publicDir) {
 
         'GET /scene': async (path) => open(await sceneFile(path), `${path}.dan`),
         'PUT /scene': async (path, request) => save(await sceneFile(path), request),
+        /** Solo el guion. Quién la usaba lo comprueba el taller antes de pedirlo. */
+        'DELETE /scene': async (path, request) => {
+            const file = await sceneFile(path);
+            if (await assertUnchanged(file, (await readBody(request)).version) === null) throw new RequestError(404, `No existe ${path}.dan`);
+            await unlink(file);
+            return {};
+        },
+        'GET /scenes': () => openList(sceneInfo),
+        'PUT /scenes': async (_path, request) => save(sceneInfo, request, assertScenes),
 
         'GET /puzzle': async (id) => open(await puzzleFile(id), `el acertijo ${id}`),
         'PUT /puzzle': async (id, request) => save(await puzzleFile(id), request, assertJson),

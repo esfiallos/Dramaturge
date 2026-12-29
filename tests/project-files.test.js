@@ -235,3 +235,19 @@ it('guarda la galería, sube ilustraciones y dice qué escena desbloquea cada un
     expect(images).toContain('cg/final.png');
     expect(unlocks).toEqual([{ scene: 'cap01/cg', cg: 'final' }]);
 });
+
+it('borra una escena solo si nadie la cambió', async () => {
+    const { version } = await (await save('cap08/fuera', { text: 'wait 1s', version: null })).json();
+    const drop = (path, known) => at('scene', path, { method: 'DELETE', body: JSON.stringify({ version: known }) });
+    expect((await drop('cap08/fuera', 'otra')).status).toBe(409);
+    expect((await drop('../secreto', null)).status).toBe(400);
+    expect((await drop('cap08/fuera', version)).status).toBe(200);
+    expect((await drop('cap08/fuera', null)).status).toBe(404);
+});
+
+it('guarda el nombre, el orden y el estado de las escenas', async () => {
+    const put = (list, version = null) => fetch(`${base}/scenes`, { method: 'PUT', body: JSON.stringify({ text: JSON.stringify(list), version }) });
+    expect(await (await fetch(`${base}/scenes`)).json()).toEqual({ text: '[]', version: null });
+    for (const bad of [{}, [{ scene: '../a' }], [{ scene: 'a', status: 'x' }], [{ scene: 'a', title: 1 }], [{ scene: 'a' }, { scene: 'a' }]]) expect((await put(bad)).status).toBe(400);
+    expect((await put([{ scene: 'cap01/a', title: 'El bosque', status: 'ready' }])).status).toBe(200);
+});
