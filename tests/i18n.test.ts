@@ -20,7 +20,7 @@ const SOURCES = Object.values(import.meta.glob('../src/**/*.{ts,js}', { query: '
 
 describe('Textos de la interfaz', () => {
     /** Los que no van como `t('…')`: salen de una tabla. */
-    const FROM_TABLES = ['Música', 'Efectos', 'Voces', 'Lenta', 'Normal', 'Rápida', 'Al instante', 'Grande', 'Muy grande'];
+    const FROM_TABLES = ['Música', 'Efectos', 'Voces', 'Lenta', 'Normal', 'Rápida', 'Al instante', 'Grande', 'Muy grande', 'El doble', 'Sin límite'];
 
     it('el inglés del motor los tiene todos, y ninguno de más', () => {
         const used = new Set([...FROM_TABLES, ...Object.values(MENUS).flatMap((buttons) => buttons.map(({ label }) => label))]);

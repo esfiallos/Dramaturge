@@ -23,6 +23,7 @@ import { conditionHolds } from './conditions.ts';
 import { asText, valuesIn, withValues } from './values.ts';
 import { pickEnding } from './endings.ts';
 import { parseDuration } from './duration.ts';
+import { TIMING } from '../modules/stage/presets.ts';
 import { t } from './i18n.ts';
 import { lookUp } from './items.ts';
 import { splitArgs, storyCommand } from './storyCommands.ts';
@@ -31,7 +32,9 @@ import { positionToX } from './stagePosition.ts';
 import type { GameContent } from './content.ts';
 import type { CameraSnapshot, PageLine, SpriteSlotState } from './State.ts';
 import { CAMERA_HOME } from '../modules/stage/camera.ts';
+import type { DuelLineView } from '../modules/Duel.ts';
 import type {
+    DuelLine,
     Instruction,
     InstructionHandlers,
     InstructionOf,
@@ -241,8 +244,12 @@ export class InstructionExecutor {
 
         TEXT_MODE: async ({ mode }) => {
             const { visualState } = this.#hooks.getState();
-            if ((mode === 'nvl') === Boolean(visualState.page)) return 'next';
-            return this.#turnPage(mode === 'nvl' ? [] : undefined);
+            const now = !visualState.page ? 'adv' : visualState.overlay ? 'screen' : 'nvl';
+            if (mode === now) return 'next';
+            const result = await this.#turnPage(mode === 'adv' ? undefined : []);
+            if (mode === 'screen') visualState.overlay = true;
+            else delete visualState.overlay;
+            return result;
         },
         NVL_CLEAR: async () => (this.#hooks.getState().visualState.page ? this.#turnPage([]) : 'next'),
 
@@ -250,6 +257,7 @@ export class InstructionExecutor {
 
         PUZZLE: (instruction) => this.#openAndResolvePuzzle(instruction),
         CHOICE: (instruction) => this.#offerChoice(instruction),
+        DUEL:   (instruction) => this.#fight(instruction),
         GOTO:   (instruction) => this.#navigateToScene(instruction),
         ENDING: (instruction) => this.#goToEnding(instruction),
 
@@ -745,13 +753,13 @@ export class InstructionExecutor {
         if (epoch !== this.#epoch) return 'wait';
 
         const text = withValues(t(line.text), line.values);
-        const entry: BacklogEntry = { speaker, text, page: [...before, { speaker, text }] };
+        const entry: BacklogEntry = { speaker, text, page: [...before, { speaker, text }], ...(visualState.overlay && { overlay: true }) };
         this.#remember(entry);
         visualState.page = [...page, line];
         await this.#renderer.typeOnPage(entry.page!, onDone, line.actor, (kept) => {
             entry.page = entry.page!.slice(-kept);
             visualState.page = visualState.page!.slice(-kept);
-        });
+        }, visualState.overlay);
         return 'wait';
     }
 
@@ -818,6 +826,72 @@ export class InstructionExecutor {
         const picked = options[index] ?? options[0];
         this.#remember({ speaker: null, text: this.#read(picked.text).text, chosen: true });
         return { jump: picked.targetIndex };
+    }
+
+    /** Un duelo no cambia la partida: al cargar en medio, empieza de nuevo. */
+    async #fight(duel: InstructionOf<'DUEL'>): Promise<DispatchResult> {
+        // Una ronda sin respuesta buena encerraría al jugador.
+        const rounds = duel.rounds.filter(({ options }) => options.some(({ ok }) => ok));
+        if (rounds.length < duel.rounds.length || !rounds.length) console.warn(`[Executor] duel (línea ${duel.line + 1}): hay rondas que no se pueden ganar, o no hay ninguna. Se saltan.`);
+        const resolver = this.#hooks.getDuelResolver();
+        if (!resolver) console.warn('[Executor] duel: duelResolver no inyectado. Saltando.');
+        if (!rounds.length || !resolver) return 'next';
+
+        const epoch = this.#epoch;
+        this.#hooks.stopSkip();
+        const [left, right] = await Promise.all([this.#getOrLoadCharacter(duel.left), this.#getOrLoadCharacter(duel.right)]);
+        await this.#clearCenter();
+        if (epoch !== this.#epoch) return 'wait';
+
+        const { sprites } = this.#hooks.getState().visualState;
+        const sideOf = (actor: string) => (actor === duel.right ? 'right' : actor === duel.left ? 'left' : null);
+        const cast = { left, right };
+        /** Con la pose que se pide o, si no, la que tenga en escena. */
+        const spriteOf = (character: Character | null, pose?: string) => (!character ? null
+            : (!pose && Object.values(sprites).find(({ actorId }) => actorId === character.id)?.path) || character.findSprite(pose));
+        const start = { left: spriteOf(left, duel.leftPose), right: spriteOf(right, duel.rightPose) };
+        const reactions = (side: 'left' | 'right') => {
+            const { ok, fail } = duel.poses?.[duel[side]] ?? {};
+            return { ok: ok ? spriteOf(cast[side], ok) : null, fail: fail ? spriteOf(cast[side], fail) : null };
+        };
+        await Promise.all([duel.before, ...rounds.flatMap(({ hit, miss, after }) => [hit, miss, after])].flat()
+            .map((line) => (line?.type === 'DIALOGUE' ? this.#getOrLoadCharacter(line.actor) : null)));
+        if (epoch !== this.#epoch) return 'wait';
+        const lines = (list?: DuelLine[]) => list?.map((line) => this.#duelLine(line, (actor, pose) => {
+            const side = sideOf(actor);
+            return side && { side, sprite: spriteOf(cast[side], pose) };
+        }));
+        await resolver({
+            left: left?.name ?? duel.left, right: right?.name ?? duel.right,
+            sprites: start, reactions: { left: reactions('left'), right: reactions('right') },
+            before: lines(duel.before),
+            rounds: rounds.map(({ actor, pose, text, time, options, hit, miss, after }) => {
+                const attacker = actor === duel.left && duel.left !== duel.right ? 'left' : 'right';
+                return {
+                    attacker, text: this.#read(text).text, ms: time ?? duel.time ? parseDuration((time ?? duel.time)!) : TIMING.duel,
+                    sprites: { ...start, ...(pose && { [attacker]: spriteOf(attacker === 'left' ? left : right, pose) }) },
+                    options: options.map((option) => ({ text: this.#read(option.text).text, ok: Boolean(option.ok) })),
+                    hit: lines(hit), miss: lines(miss), after: lines(after),
+                };
+            }),
+        });
+        return epoch === this.#epoch ? 'next' : 'wait';
+    }
+
+    /** Una línea dentro de un duelo: la enseña su pantalla, no el cuadro de siempre. */
+    #duelLine(line: DuelLine, lookOf: (actor: string, pose: string) => DuelLineView['look'] | null): DuelLineView {
+        const { text } = this.#read(line.text);
+        if (line.type === 'NARRATE') return { speaker: null, text, onShow: () => this.#remember({ speaker: null, text }) };
+        const character = this.#loadedCharacters.get(line.actor);
+        const speaker = character?.name ?? line.actor;
+        const look = lookOf(line.actor, line.pose);
+        return {
+            speaker, text, ...(look && { look }),
+            onShow: () => {
+                this.#remember({ speaker, text });
+                if (line.vo && character) void this.#audio.playVoice(`${character.voicePrefix}${line.vo}`);
+            },
+        };
     }
 
     /** La narración y la página ocupan el centro, donde se responde: se retiran y se leen con la pregunta. */

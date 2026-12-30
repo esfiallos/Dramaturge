@@ -4,7 +4,7 @@
 
 import { commandFor, COMMANDS, newCommandText, type Command } from '../../src/core/lang/commands.ts';
 import type { ProjectContent } from '../../src/core/lang/content.ts';
-import { EMPTY_TITLE, escapeText, formatInstruction, INDENT, titleSpan, valuesOf, type Values } from '../../src/core/lang/format.ts';
+import { EMPTY_TITLE, escapeText, formatInstruction, INDENT, titleSpan, valuesOf, type Values, type WritableType } from '../../src/core/lang/format.ts';
 import { storyCommands } from '../../src/core/storyCommands.ts';
 import { stageBefore } from '../../src/core/lang/stage.ts';
 import { isMark, parseMarkup, plainText as readable, replaceMarkup, sliceMarkup, toggleStyle, type TextStyle } from '../../src/core/markup.ts';
@@ -70,7 +70,7 @@ export function noteSpan(source: string, { from, to }: Statement): { from: numbe
 function depthAfter(statement: Statement | undefined): number {
     if (!statement) return 0;
     const { type } = statement.instruction;
-    return statement.depth + (type.startsWith('IF_') || ['ELSE', 'ELIF', 'PARALLEL', 'CHOICE', 'OPTION'].includes(type) ? 1 : 0);
+    return statement.depth + (type.startsWith('IF_') || ['ELSE', 'ELIF', 'PARALLEL', 'CHOICE', 'OPTION', 'DUEL', 'ROUND', 'HIT', 'MISS'].includes(type) ? 1 : 0);
 }
 
 /** Sangría que corresponde a la posición, según el bloque en que está. */
@@ -374,6 +374,53 @@ export function addOption(source: string, statements: Statement[], statement: St
     return { from, to: from, insert, cursor: from + insert.indexOf('"\n') + 1 };
 }
 
+/** Lo que se puede añadir a un duelo desde sus fichas. `NARRATE`: al acabar la ronda, salga como salga. */
+export type DuelPart = 'ROUND' | 'DUEL_OPTION' | 'POSES' | 'HIT' | 'MISS' | 'NARRATE';
+
+/** Las líneas de dentro de un duelo, de una ronda, de `hit` o de `miss`. */
+const insideOf = (statements: Statement[], statement: Statement): Statement[] => {
+    const rest = statements.slice(indexIn(statements, statement) + 1);
+    const end = rest.findIndex(({ depth }) => depth <= statement.depth);
+    return end === -1 ? rest : rest.slice(0, end);
+};
+
+/** Lo que aún se puede añadir aquí. */
+export function duelPartsFor(statements: Statement[], statement: Statement): DuelPart[] {
+    const has = (type: DuelPart) => insideOf(statements, statement).filter(({ instruction }) => instruction.type === type).length;
+    switch (statement.instruction.type) {
+        case 'DUEL':        return has('POSES') < (statement.instruction.left === statement.instruction.right ? 1 : 2) ? ['ROUND', 'POSES'] : ['ROUND'];
+        case 'ROUND':       return ['DUEL_OPTION', ...(['HIT', 'MISS'] as const).filter((type) => !has(type)), 'NARRATE', 'ROUND'];
+        case 'DUEL_OPTION': return ['DUEL_OPTION'];
+        default:            return [];
+    }
+}
+
+/** Añade una parte a un duelo, en el sitio que le toca según lo que está elegido. */
+export function addToDuel(source: string, statements: Statement[], statement: Statement, type: DuelPart): Edit {
+    const rest = statements.slice(indexIn(statements, statement) + 1);
+    const { instruction, depth: own } = statement;
+    const isRound = instruction.type === 'ROUND';
+    const next = instruction.type === 'DUEL_OPTION' || type === 'POSES' ? rest[0]
+        : type === 'DUEL_OPTION' || type === 'HIT' ? rest.find((s) => s.instruction.type !== 'DUEL_OPTION')
+            : isRound && type !== 'MISS' ? rest.find((s) => s.depth < own || s.instruction.type === 'ROUND')
+                : rest.find(({ depth }) => depth <= own);
+    const depth = own + (instruction.type === type || type === 'NARRATE' ? 0 : 1);
+    const line = (extra: number, kind: WritableType, values: Values = {}) => INDENT.repeat(depth + extra) + formatInstruction(kind, values);
+    const { initial } = COMMANDS.find((command) => command.type === type)!;
+    const lines = type === 'ROUND' ? [line(0, type, initial), line(1, 'DUEL_OPTION', { text: 'Primera respuesta', ok: 'ok' }), line(1, 'DUEL_OPTION', { text: 'Segunda respuesta' })]
+        : type === 'HIT' ? [line(0, type), line(1, 'NARRATE', { text: 'Lo que pasa si acierta.' })]
+            : type === 'MISS' ? [line(0, type), line(1, 'NARRATE', { text: 'Lo que pasa si falla.' })]
+                : type === 'NARRATE' ? [line(0, type, { text: 'Lo que pasa antes de la ronda siguiente.' })]
+                    : type === 'POSES' && instruction.type === 'DUEL'
+                        ? [...new Set([instruction.left, instruction.right])].filter((actor) => !insideOf(statements, statement)
+                            .some(({ instruction: i }) => i.type === 'POSES' && i.actor === actor)).map((actor) => line(0, type, { actor }))
+                        : [line(0, type, initial)];
+    const block = lines.join('\n');
+    const from = next ? lineStart(source, next.from) : source.length;
+    const before = next || source.endsWith('\n') ? '' : '\n';
+    return { from, to: from, insert: `${before}${block}${next ? '\n' : ''}`, cursor: from + before.length + (lines[0]?.length ?? 0) };
+}
+
 /** Añade otro caso (`elif`) a una condición, justo antes del siguiente. Null si el bloque no se cierra. */
 export function addCase(source: string, statements: Statement[], statement: Statement): Edit | null {
     const next = statements.slice(indexIn(statements, statement) + 1)
@@ -404,6 +451,11 @@ export function remove(source: string, statements: Statement[], statement: State
     if (type === 'OPTION') {
         // Sin su opción, lo de dentro pasaría a la anterior.
         doomed.push(...statements.slice(index + 1, optionEnd(statements, index)));
+    } else if (type === 'DUEL' || type === 'ROUND' || type === 'HIT' || type === 'MISS') {
+        // Lo de dentro no vale nada fuera.
+        const rest = statements.slice(index + 1);
+        const end = rest.findIndex((s) => s.depth <= statement.depth);
+        doomed.push(...rest.slice(0, end === -1 ? rest.length : end + (type === 'DUEL' && rest[end].instruction.type === 'ENDDUEL' ? 1 : 0)));
     } else if (type === 'CHOICE') {
         const rest = statements.slice(index + 1);
         const end = rest.findIndex((s) => s.depth === statement.depth && s.instruction.type === 'ENDCHOICE');
@@ -461,11 +513,13 @@ export function initialValues(command: Command, before: Statement[], content: Pr
             // Entra quien no está; se mueve o sale quien está; para lo demás, el último que actuó.
             const present = onStage.size ? onStage : new Set(content.carried);
             const mustBeThere = command.id === 'move' || command.id === 'hide';
-            const last = used.findLast((instruction) => 'actor' in instruction
+            const last = used.findLast((instruction) => 'actor' in instruction && instruction.actor
                 && (!mustBeThere || present.size === 0 || present.has(instruction.actor))) as { actor: string } | undefined;
             const fresh = command.id === 'show' ? content.actors.find(({ id }) => !onStage.has(id))?.id
                 : mustBeThere && !last ? [...present][0] : undefined;
-            values[key] = fresh ?? last?.actor ?? pick(content.actors.map(({ id }) => id));
+            // En un duelo, dos distintos: primero, quienes están en escena.
+            const rivals = command.id === 'duel' && [...new Set([...present, ...content.actors.map(({ id }) => id)])];
+            values[key] = rivals ? rivals[key === 'right' ? 1 : 0] ?? pick(rivals) : fresh ?? last?.actor ?? pick(content.actors.map(({ id }) => id));
         } else if (kind === 'pose') {
             const last = used.findLast((i) => 'pose' in i && i.actor === values.actor) as { pose: string } | undefined;
             values[key] = last?.pose ?? pick(content.actors.find(({ id }) => id === values.actor)?.poses ?? []);
@@ -528,7 +582,8 @@ export function addEntrance(source: string, statements: Statement[], statement: 
 
 /** Quien habla o entra: tiene que estar en el reparto. */
 export const actorsIn = (statements: Statement[]): Set<string> => new Set(statements.flatMap(({ instruction }) =>
-    (instruction.type === 'DIALOGUE' || instruction.type === 'SPRITE_SHOW' ? [instruction.actor] : [])));
+    (instruction.type === 'DIALOGUE' || instruction.type === 'SPRITE_SHOW' ? [instruction.actor]
+        : instruction.type === 'DUEL' ? [instruction.left, instruction.right] : [])));
 export const castOf = (statements: Statement[]): string[] => [...new Set(statements.flatMap(({ instruction }) =>
     (instruction.type === 'PAWN_LOAD' ? instruction.names : [])))];
 

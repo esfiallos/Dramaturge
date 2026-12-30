@@ -19,7 +19,7 @@ export const GROUPS: { id: Group; label: string; icon: IconName }[] = [
 ];
 export const groupIcon = (group: Group) => GROUPS.find(({ id }) => id === group)!.icon;
 
-export const commandIcon = ({ id, group }: Command): IconName => (id === 'title' ? 'title' : id === 'choice' ? 'choice' : id === 'option' ? 'next' : groupIcon(group));
+export const commandIcon = ({ id, group }: Command): IconName => (id === 'title' ? 'title' : id === 'choice' ? 'choice' : id === 'duel' ? 'skip' : id === 'option' || id === 'round' || id === 'duel-option' ? 'next' : groupIcon(group));
 
 interface MenuItem { label: string | Node; help?: string; run: () => void }
 

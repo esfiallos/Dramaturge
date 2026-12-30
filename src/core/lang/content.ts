@@ -56,10 +56,10 @@ export function checkContent(source: string, statements: Statement[], content: P
             });
         };
         const actorIds = content.actors.map(({ id }) => id);
-        const checkActor = (field: string, id: string, pose?: string) => {
+        const checkActor = (field: string, id: string, pose?: string, poseField = 'pose') => {
             check(field, id, actorIds, 'El personaje');
             const actor = content.actors.find((candidate) => candidate.id === id);
-            if (actor && pose) check('pose', pose, actor.poses, `${actor.name} no tiene esa pose:`);
+            if (actor && pose) check(poseField, pose, actor.poses, `${actor.name} no tiene esa pose:`);
         };
 
         const checkItem = (id: string) => check('item', id, (content.items ?? []).map((item) => item.id), 'En «Objetos», el objeto');
@@ -68,6 +68,15 @@ export function checkContent(source: string, statements: Statement[], content: P
             case 'DIALOGUE':
             case 'SPRITE_SHOW':
                 checkActor('actor', instruction.actor, instruction.pose);
+                break;
+            case 'DUEL':
+                for (const side of ['left', 'right'] as const) checkActor(side, instruction[side], instruction[`${side}Pose`], `${side}Pose`);
+                break;
+            case 'POSES':
+                for (const field of ['ok', 'fail'] as const) checkActor('actor', instruction.actor, instruction[field], field);
+                break;
+            case 'ROUND':
+                if (instruction.actor) checkActor('actor', instruction.actor, instruction.pose);
                 break;
             case 'SPRITE_HIDE':
             case 'SPRITE_MOVE':

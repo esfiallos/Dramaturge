@@ -89,8 +89,8 @@ export const KDN_GRAMMAR = {
     // narrate "Texto de narración sin personaje."
     NARRATE: /^narrate\s+"(?<text>(?:[^"\\]|\\.)+)"/,
 
-    // mode nvl  |  mode adv
-    TEXT_MODE: /^mode\s+(?<mode>nvl|adv)$/,
+    // mode nvl  |  mode screen  |  mode adv
+    TEXT_MODE: /^mode\s+(?<mode>nvl|screen|adv)$/,
 
     // nvl clear
     NVL_CLEAR: /^nvl\s+clear$/,
@@ -237,6 +237,19 @@ export const KDN_GRAMMAR = {
         + String.raw`flag\.(?<key>\w+)\s*(?<op>${OPERATOR})\s*(?<value>${VALUE})${LAST}`
         + String.raw`|score\s*(?<scoreOp>${OPERATOR})\s*(?<score>-?\d+(?:\.\d+)?)${LAST}`
         + String.raw`|inventory\.has\s+(?<item>\w+)${LAST}|${WHEN}))?${LAST}`),
+
+    // ── Duelos ────────────────────────────────────────────────────────────────
+    // duel valeria vs detective:idea 4s
+    DUEL: new RegExp(String.raw`^duel\s+(?<left>[a-zA-Z_]\w*)(?::(?<leftPose>\w+))?\s+vs\s+(?<right>[a-zA-Z_]\w*)(?::(?<rightPose>\w+))?(?:\s+(?<time>${TIME})\b)?`),
+    // round "¡Va a por tu izquierda!"  |  round detective:idea "¡Por arriba!" 2.5s
+    ROUND: new RegExp(String.raw`^round\s+(?:(?<actor>[a-zA-Z_]\w*)(?::(?<pose>\w+))?\s+)?"(?<text>(?:[^"\\]|\\.)+)"(?:\s+(?<time>${TIME})\b)?`),
+    // Dentro de una ronda: option "Esquivar" ok
+    DUEL_OPTION: /^option\s+"(?<text>(?:[^"\\]|\\.)+)"(?:\s+(?<ok>ok)\b)?/,
+    ENDDUEL: /^endduel$/,
+    HIT:  /^hit$/,
+    MISS: /^miss$/,
+    // poses valeria ok:sorpresa fail:triste
+    POSES: /^poses\s+(?<actor>[a-zA-Z_]\w*)(?:\s+ok:(?<ok>\w+))?(?:\s+fail:(?<fail>\w+))?/,
 
     ELSE:  /^else$/,
     ENDIF: /^endif$/,

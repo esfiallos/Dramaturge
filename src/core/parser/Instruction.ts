@@ -158,9 +158,9 @@ export interface CustomInstruction extends Base<'CUSTOM'> {
     args?: string;
 }
 
-/** `mode nvl`: el texto se acumula en una página, hasta `mode adv`. */
+/** `mode nvl`: el texto se acumula en una página, hasta `mode adv`. `mode screen`: igual, pero directo sobre la escena. */
 export interface TextModeInstruction extends Base<'TEXT_MODE'> {
-    mode: 'nvl' | 'adv';
+    mode: 'nvl' | 'screen' | 'adv';
 }
 
 /** `nvl clear`: empieza una página en blanco. */
@@ -411,6 +411,58 @@ export interface OptionMarker extends Base<'OPTION'> {
 
 export type EndchoiceMarker = Base<'ENDCHOICE'>;
 
+export type DuelSide = 'left' | 'right';
+
+/** Una opción de una ronda. `ok`: es una de las buenas. */
+export interface DuelOption {
+    text: string;
+    ok?: true;
+}
+
+/** `round detective:idea "¡Por arriba!" 2.5s`: quién ataca y con qué pose, qué se lee y cuánto hay para responder. */
+export interface DuelRound {
+    actor?: string;
+    pose?: string;
+    text: string;
+    time?: string;
+    options: DuelOption[];
+    /** Lo que se cuenta después: si acierta, si falla y en cualquier caso. */
+    hit?: DuelLine[];
+    miss?: DuelLine[];
+    after?: DuelLine[];
+}
+
+export type DuelLine = DialogueInstruction | NarrateInstruction;
+
+/** `duel valeria vs detective 4s … endduel`: se gana con más de la mitad de las rondas. Al perder se repite entero. */
+export interface DuelInstruction extends Base<'DUEL'> {
+    left: string;
+    leftPose?: string;
+    right: string;
+    rightPose?: string;
+    /** Para responder a cada ronda que no diga otra cosa. */
+    time?: string;
+    /** Con qué gesto recibe cada personaje lo bueno y lo malo. */
+    poses?: Record<string, { ok?: string; fail?: string }>;
+    /** Lo que se lee antes de la primera ronda. */
+    before?: DuelLine[];
+    rounds: DuelRound[];
+}
+
+export interface RoundMarker extends Base<'ROUND'>, Pick<DuelRound, 'actor' | 'pose' | 'text' | 'time'> {}
+export interface DuelOptionMarker extends Base<'DUEL_OPTION'>, DuelOption {}
+export type EndduelMarker = Base<'ENDDUEL'>;
+/** `hit` y `miss`: lo que sigue solo se cuenta si se acierta, o si se falla. */
+export type HitMarker = Base<'HIT'>;
+export type MissMarker = Base<'MISS'>;
+
+/** `poses valeria ok:sorpresa fail:triste` */
+export interface PosesMarker extends Base<'POSES'> {
+    actor: string;
+    ok?: string;
+    fail?: string;
+}
+
 /** `elif score >= 10` */
 export interface ElifMarker extends Base<'ELIF'>, Pick<IfTestCondition, 'when' | 'test'> {}
 export type ElseMarker  = Base<'ELSE'>;
@@ -480,6 +532,7 @@ export type ExecutableInstruction =
     | WaitInstruction
     | PuzzleInstruction
     | ChoiceInstruction
+    | DuelInstruction
     | GotoInstruction
     | ActInstruction
     | EndingInstruction
@@ -502,6 +555,12 @@ export type MatchedInstruction =
     | EndMarker
     | OptionMarker
     | EndchoiceMarker
+    | RoundMarker
+    | DuelOptionMarker
+    | EndduelMarker
+    | HitMarker
+    | MissMarker
+    | PosesMarker
     | UnknownInstruction;
 
 /** Instrucción final que produce `KParser.parse()` y ejecuta el motor. */

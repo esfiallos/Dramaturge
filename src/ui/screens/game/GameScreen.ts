@@ -8,6 +8,7 @@ import '../../styles/curtain.css';
 import './game.css';
 import './overlays.css';
 import { ChoicePanel } from './ChoicePanel.ts';
+import { DuelPanel } from './DuelPanel.ts';
 import type { InterfaceData } from '../../../core/interface.ts';
 import { createMenu, type Menu } from '../../components/menu.ts';
 import { h } from '../../dom.ts';
@@ -29,13 +30,14 @@ export interface GameActions {
 }
 
 /** El escenario sin barra. Lo reutiliza la vista previa de /dev. */
-export function createStageView(onAdvance: () => void, choices: ChoicePanel): HTMLElement {
+export function createStageView(onAdvance: () => void, choices: ChoicePanel, duel: DuelPanel): HTMLElement {
     return h('div', { id: 'viewport' },
         h('div', { id: 'click-zone', on: { click: onAdvance } },
             h('div', { id: 'text-box', class: 'frame' },
                 h('div', { id: 'char-name', class: 'plaque' }),
                 h('p', { id: 'char-text' }))),
         choices.root,
+        duel.root,
         h('div', { id: 'scene-transition' }));
 }
 
@@ -43,6 +45,7 @@ export class GameScreen implements Screen {
     readonly name = 'game';
     readonly root: HTMLElement;
     readonly choices = new ChoicePanel();
+    readonly duel = new DuelPanel();
     readonly menu: Menu;
     readonly #scene = h('p', { class: 'hud__scene' });
 
@@ -59,7 +62,7 @@ export class GameScreen implements Screen {
         // Con el ratón no se quedan el foco: Espacio debe seguir avanzando el texto.
         bar.addEventListener('mousedown', (event) => event.preventDefault());
 
-        const stage = createStageView(actions.onAdvance, this.choices);
+        const stage = createStageView(actions.onAdvance, this.choices, this.duel);
         onSwipe(stage.querySelector('#click-zone')!, (swipe) => {
             if (swipe === 'right') actions.onLookBack();
             else if (swipe === 'left') actions.onLookForward();

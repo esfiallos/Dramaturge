@@ -5,6 +5,8 @@
 
 /** Duraciones por defecto, en milisegundos. */
 export const TIMING = Object.freeze({
+    /** Para responder a una ronda de un duelo. */
+    duel: 4000,
     enter:      600,
     exit:       450,
     /** Las que cuentan algo por sí mismas necesitan más tiempo. */

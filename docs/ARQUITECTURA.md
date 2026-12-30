@@ -499,6 +499,23 @@ Devuelve la posición **entre las ofrecidas**, no la del guion.
 Al guardar en una elección se apunta la frase anterior, si era justo la pregunta:
 así se repite al cargar.
 
+## Duelos
+
+El parser pliega `duel … endduel` en una sola instrucción `DUEL` con sus rondas
+(`#groupDuels`). Dentro, `option` es otra cosa: `DUEL_OPTION`.
+Es el único bloque donde cuenta la sangría: separa lo de `hit` y `miss` de lo que se lee siempre.
+
+- `src/modules/Duel.ts`: rondas, tiempo, reacción, lo que se cuenta y recuento. Puro; recibe
+  el tiempo con `tick` y cada línea leída con `nextLine`.
+- Cada fase es un `data-phase` en `.duel`; cómo ha salido la ronda, `data-outcome`. La puesta
+  en escena está entera en `duel.css`: `--push` es el terreno que gana quien juega.
+- `src/ui/screens/game/DuelPanel.ts`: lo dibuja y le cuenta los fotogramas. No descuenta
+  tiempo si su pantalla está `inert` (hay otra encima).
+- El executor espera a `engine.duelResolver`. Una ronda sin respuesta buena se salta:
+  encerraría al jugador.
+
+El duelo no toca la partida, así que al cargar en medio se repite desde el principio.
+
 ## Estilos del texto
 
 `src/core/markup.ts` separa `{rojo}no{/rojo}` en tramos con estilo, sin tocar el DOM.
@@ -540,6 +557,7 @@ Dentro de la pantalla de juego. Las demás pantallas no compiten por z-index:
 | 32 | `.choice` | Opciones de una elección |
 | 35 | `#scene-transition` | Fundido entre escenas |
 | 36 | `.scene-video` | Vídeo a pantalla completa |
+| 40 | `.duel` | Duelo |
 | 50 | `.hud` | Botones en juego |
 
 Por encima de todas las pantallas: carga (90), avisos (100) y el `<dialog>` de

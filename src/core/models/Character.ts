@@ -79,6 +79,12 @@ export class Character {
 
     // ── API pública ────────────────────────────────────────────────────────
 
+    /** El sprite de esa pose o, si no existe, el de la primera. Null si no tiene ninguno. */
+    findSprite(poseAlias?: string): string | null {
+        const { file } = this.#poses.find((pose) => pose.file && pose.alias === poseAlias) ?? this.#poses.find((pose) => pose.file) ?? {};
+        return file ? `${this.basePath}${file}` : null;
+    }
+
     /**
      * Devuelve la ruta del sprite para el alias de pose dado.
      * La ruta no incluye extensión — el Renderer prueba webp → png → jpg.

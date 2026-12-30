@@ -3,6 +3,7 @@
 // Contratos entre Engine, InstructionExecutor y el mundo exterior (DRM-014).
 
 import type { Transition } from './parser/Instruction.ts';
+import type { DuelQuestion } from '../modules/Duel.ts';
 import type { GameState } from './State.ts';
 import type { Renderer } from '../modules/Renderer.ts';
 import type { AudioManager } from '../modules/Audio.ts';
@@ -86,6 +87,9 @@ export interface ChoiceQuestion {
 /** Muestra las opciones y devuelve la posición de la elegida. */
 export type ChoiceResolver = (question: ChoiceQuestion) => Promise<number>;
 
+/** Presenta un duelo y espera a que se gane. */
+export type DuelResolver = (duel: DuelQuestion) => Promise<void>;
+
 /** Lo que se le pide escribir al jugador. */
 export interface TextQuestion {
     prompt: string;
@@ -109,6 +113,8 @@ export interface ShownLine {
 export interface BacklogEntry extends ShownLine {
     /** Con el texto a página completa: todo lo que había en la página, con esta línea la última. */
     page?: ShownLine[];
+    /** Esa página se leía directa sobre la escena. */
+    overlay?: boolean;
     /** Es una opción que eligió el jugador. */
     chosen?: boolean;
 }
@@ -140,6 +146,7 @@ export interface EngineHooks {
     getPuzzleResolver(): PuzzleResolver | null;
     getChoiceResolver(): ChoiceResolver | null;
     getTextResolver(): TextResolver | null;
+    getDuelResolver(): DuelResolver | null;
     /** Una elección siempre detiene el salto de texto. */
     stopSkip(): void;
     getSceneLoader(): SceneLoader | null;

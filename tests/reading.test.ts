@@ -162,6 +162,19 @@ describe('Texto a página completa', () => {
         expect(screen).toBe('Uno. / VALERIA: Dos.');
     });
 
+    it('directo sobre la escena: se guarda, se relee igual y se cambia de un modo a otro', async () => {
+        const { engine } = await play('mode screen\nnarrate "Uno."\nnarrate "Dos."\nmode nvl\nnarrate "Tres."\nmode adv\nnarrate "Cuatro."');
+        await engine.next();
+        expect(screen).toBe('Uno. / Dos.');
+        expect(GameState.fromJSON(engine.state.toJSON()).visualState).toMatchObject({ overlay: true, page: [{ text: 'Uno.' }, { text: 'Dos.' }] });
+        await engine.next();
+        expect(screen).toBe('Tres.');
+        expect(engine.state.visualState.overlay).toBeUndefined();
+        expect(engine.backlog.map(({ overlay }) => Boolean(overlay))).toEqual([true, true, false]);
+        await engine.next();
+        expect([screen, engine.state.visualState.page]).toEqual(['Cuatro.', undefined]);
+    });
+
     it('cambiar de escena con telón vuelve al cuadro', async () => {
         const { engine } = await play(SCRIPT);
         engine.clearStage();

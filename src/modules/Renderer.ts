@@ -67,8 +67,8 @@ const loadTexture = createFormatResolver((url: string) => Assets.load<Texture>(u
 const isFade = (effect: TransitionEffect) => effect === 'black' || effect === 'white';
 
 /** Capa del DOM cuya opacidad anima el director. */
-/** Cómo se lee: en el cuadro de abajo, en el centro o a página completa. */
-type BoxShape = 'dialogue' | 'narration' | 'page';
+/** Cómo se lee: en el cuadro de abajo, en el centro o a página completa, en papel o directo sobre la escena. */
+type BoxShape = 'dialogue' | 'narration' | 'page' | 'screen';
 
 class Veil {
     opacity = 0;
@@ -578,9 +578,9 @@ export class Renderer {
      * Escribe la última línea de la página, con las demás ya escritas.
      * @param onOverflow la página se llenó: se empieza otra con las últimas `kept` líneas
      */
-    async typeOnPage(lines: ShownLine[], onDone: () => void, actor: string | null, onOverflow: (kept: number) => void): Promise<void> {
+    async typeOnPage(lines: ShownLine[], onDone: () => void, actor: string | null, onOverflow: (kept: number) => void, overlay = false): Promise<void> {
         const instant = this.#instantText;
-        await this.#openBox('page', actor, () => {
+        await this.#openBox(overlay ? 'screen' : 'page', actor, () => {
             const body = this.#writePage(lines);
             body.replaceChildren();
             this.#typewriter.into(body);
@@ -597,14 +597,14 @@ export class Renderer {
      * Enseña una línea entera, sin animación y sin tocar la escena. Null retira el cuadro.
      * @param isPast es una línea antigua que se está releyendo
      */
-    showLine(line: (ShownLine & { page?: ShownLine[] }) | null, isPast: boolean): void {
+    showLine(line: (ShownLine & { page?: ShownLine[]; overlay?: boolean }) | null, isPast: boolean): void {
         this.#past.hidden = !isPast;
         this.#setIndicator(!isPast && line !== null);
         this.#director.release(this.#textBox);
         this.#textBox.set(line ? 1 : 0);
         this.#clearText();
         if (!line) return;
-        this.#shape(line.page ? 'page' : line.speaker ? 'dialogue' : 'narration');
+        this.#shape(line.page ? (line.overlay ? 'screen' : 'page') : line.speaker ? 'dialogue' : 'narration');
         if (line.page) {
             this.#writePage(line.page);
             this.#fitPage();
@@ -653,10 +653,10 @@ export class Renderer {
         if (epoch !== this.#epoch) return;
 
         // La página conserva lo escrito mientras se prepara; el cuadro se vacía.
-        if (shape !== 'page') this.#clearText();
+        if (shape !== 'page' && shape !== 'screen') this.#clearText();
         this.#shape(shape);
         const shade = instant ? 0 : TIMING.shade;
-        void this.#stage.shadeActors(shape === 'dialogue' ? 1 : NARRATION_SHADE, shade);
+        void this.#stage.shadeActors(shape === 'dialogue' || shape === 'screen' ? 1 : NARRATION_SHADE, shade);
         this.#stage.focus(actor, shade);
         await this.#fade(this.#textBox, 1, ms, 'ease-in-out');
         if (epoch === this.#epoch) write();
@@ -716,7 +716,8 @@ export class Renderer {
         this.#currentShape = shape;
         const { classList } = this.#textBox.element;
         classList.toggle('narration-mode', shape === 'narration');
-        classList.toggle('page-mode', shape === 'page');
+        classList.toggle('page-mode', shape === 'page' || shape === 'screen');
+        classList.toggle('screen-mode', shape === 'screen');
     }
 
     #setIndicator(visible: boolean): void {

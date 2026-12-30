@@ -583,6 +583,9 @@ export function createScriptEditor({ parent, text, mode, onChange, onSelect, car
         addOption(statement: Statement) {
             applyEdit(view, editing.addOption(...context(view.state), statement));
         },
+        addToDuel(statement: Statement, type: editing.DuelPart) {
+            applyEdit(view, editing.addToDuel(...context(view.state), statement, type));
+        },
         addCase(statement: Statement) {
             const edit = editing.addCase(...context(view.state), statement);
             if (edit) applyEdit(view, edit);

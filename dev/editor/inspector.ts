@@ -13,7 +13,8 @@ import { groupBackgrounds } from '../places/rules.ts';
 import { pickedLabel, pickScene } from '../scenes/picker.ts';
 import { toName } from '../shared/drop.ts';
 import { escapeHtml } from '../shared/shell.ts';
-import { optionsOf } from './editing.ts';
+import { duelAround } from '../../src/core/lang/startAt.ts';
+import { duelPartsFor, optionsOf, type DuelPart } from './editing.ts';
 import { commandIcon } from './toolbar.ts';
 import { pickTransition } from './transitions.ts';
 
@@ -33,6 +34,7 @@ interface Callbacks {
     options: {
         add(statement: Statement): void;
         addCase(statement: Statement): void;
+        addToDuel(statement: Statement, type: DuelPart): void;
         change(option: Statement, values: Values): void;
         move(choice: Statement, position: number, step: -1 | 1): void;
         remove(option: Statement): void;
@@ -41,6 +43,10 @@ interface Callbacks {
 }
 
 const CUSTOM = '*';
+const DUEL_PARTS: Record<DuelPart, string> = {
+    ROUND: 'Añadir ronda', DUEL_OPTION: 'Añadir respuesta', POSES: 'Poses de éxito y fracaso',
+    HIT: 'Contar si acierta', MISS: 'Contar si falla', NARRATE: 'Contar al acabar la ronda',
+};
 const ITEM_COMMANDS = ['item-add', 'item-remove', 'if-item'];
 const PLACES: Option[] = [
     { value: 'left', label: 'Izquierda' }, { value: 'center', label: 'Centro' }, { value: 'right', label: 'Derecha' },
@@ -71,8 +77,8 @@ export function createInspector(container: HTMLElement, { onChange, onRemove, vo
             case 'actor':      return actors;
             case 'pose': {
                 // Por estilos, si el personaje tiene alguno.
-                const files = new Map(project.characters.find(({ id }) => id === values.actor)?.poses.map((pose) => [pose?.alias, pose?.file ?? '']));
-                const options = plain(project.actors.find(({ id }) => id === values.actor)?.poses ?? []).map((option) => ({ ...option, group: styleOf(files.get(option.value) ?? '') }));
+                const files = new Map(project.characters.find(({ id }) => id === values[field.of ?? 'actor'])?.poses.map((pose) => [pose?.alias, pose?.file ?? '']));
+                const options = plain(project.actors.find(({ id }) => id === values[field.of ?? 'actor'])?.poses ?? []).map((option) => ({ ...option, group: styleOf(files.get(option.value) ?? '') }));
                 return options.some(({ group }) => group) ? options.map((option) => ({ ...option, group: option.group || 'Base' })) : plain(options.map(({ value }) => value));
             }
             // Por lugares, si alguno tiene fondos.
@@ -179,7 +185,8 @@ export function createInspector(container: HTMLElement, { onChange, onRemove, vo
         const { instruction } = statement;
         const actor = instruction.type === 'DIALOGUE' ? instruction.actor : needsOnStage(statement, project.actors.map(({ id }) => id));
         const name = project.actors.find(({ id }) => id === actor)?.name;
-        if (!actor || !name || stage.has(actor)) return null;
+        // En un duelo están los dos, hayan entrado o no.
+        if (!actor || !name || stage.has(actor) || duelAround(statements(), statements().indexOf(statement)) !== -1) return null;
         const text = instruction.type === 'DIALOGUE' ? `${name} habla sin estar a la vista. Si es lo que quieres, déjalo así.`
             : instruction.type === 'CAMERA_ZOOM' ? `${name} no está en escena: la cámara mirará al centro.`
                 : `${name} no está en escena: esto no hará nada.`;
@@ -244,7 +251,8 @@ export function createInspector(container: HTMLElement, { onChange, onRemove, vo
         const fields = visibleFields(statement!, values);
         const custom = fields.map((field) => isFraction(values[field.key]));
         const inside = command.id === 'choice' ? optionsOf(statements(), statement!).length : 0;
-        const nextShape = [command.id, statement!.line, inside, values.if, values.actor, values.puzzleId, values.names, ...fields.map(({ key }) => key), ...custom, ...stage].join('/');
+        const duelParts = duelPartsFor(statements(), statement!);
+        const nextShape = [command.id, ...duelParts, statement!.line, inside, values.if, values.actor, values.left, values.right, values.puzzleId, values.names, ...fields.map(({ key }) => key), ...custom, ...stage].join('/');
         const { key: focused, option: focusedOption } = container.contains(document.activeElement) ? (document.activeElement as HTMLElement).dataset : {} as DOMStringMap;
         if (nextShape === shape && (focused || focusedOption) && !force) return;
         shape = nextShape;
@@ -265,12 +273,16 @@ export function createInspector(container: HTMLElement, { onChange, onRemove, vo
                     </div>`).join('')}
                 ${command.id === 'choice' ? choiceMenu(statement!) : ''}
                 ${command.id === 'option' ? `<div class="links"><button type="button" class="btn" data-option-add>${icon('plus')}Añadir otra opción</button></div>` : ''}
+                ${duelParts.length ? `<div class="links">${duelParts.map((part) => `<button type="button" class="btn" data-duel-add="${part}">${icon('plus')}${DUEL_PARTS[part]}</button>`).join('')}</div>` : ''}
                 ${hasCases ? `<div class="links"><button type="button" class="btn" data-case-add>${icon('plus')}Añadir otro caso</button></div>` : ''}
                 ${dossierLink(command.id, values)}
                 ${command.id === 'puzzle' ? puzzleLinks(values.puzzleId) : ''}
             </div>`;
         showVoice();
         if (command.id === 'choice' || command.id === 'option') wireChoice(statement!);
+        for (const button of container.querySelectorAll<HTMLElement>('[data-duel-add]')) {
+            button.addEventListener('click', () => current && optionActions.addToDuel(current, button.dataset.duelAdd as DuelPart));
+        }
         container.querySelector('[data-case-add]')?.addEventListener('click', () => current && optionActions.addCase(current));
         container.querySelector('[data-cast]')?.addEventListener('click', onCast);
         /** Botón que abre una galería o un buscador y se comporta como un campo. */
@@ -332,6 +344,11 @@ export function createInspector(container: HTMLElement, { onChange, onRemove, vo
             if ('pose' in values && !poses.includes(values.pose!)) values.pose = poses[0] ?? values.pose;
             const facts = (project.actors.find(({ id }) => id === value)?.facts ?? []).map(({ id }) => id);
             if ('fact' in values && !facts.includes(values.fact!)) values.fact = facts[0] ?? values.fact;
+        }
+        // La pose de otro personaje no vale.
+        for (const { key, of } of commandFor(current.instruction)!.fields) {
+            if (of !== field.key || !values[key]) continue;
+            if (!project.actors.find(({ id }) => id === value)?.poses.includes(values[key]!)) values[key] = '';
         }
         onChange(current, values);
         if (field.kind === 'voice') showVoice();

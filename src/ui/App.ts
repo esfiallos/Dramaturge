@@ -39,7 +39,8 @@ import { GameScreen } from './screens/game/GameScreen.ts';
 import { InventoryScreen } from './screens/inventory/InventoryScreen.ts';
 import { PanelScreen } from './screens/panel/PanelScreen.ts';
 import { PauseScreen } from './screens/pause/PauseScreen.ts';
-import { TEXT_SIZES, loadTextSize, loadTextSpeed, saveTextSize, saveTextSpeed } from './preferences.ts';
+import type { DuelQuestion } from '../modules/Duel.ts';
+import { TEXT_SIZES, loadDuelTime, loadTextSize, loadTextSpeed, saveDuelTime, saveTextSize, saveTextSpeed } from './preferences.ts';
 import { type AudioChannel, SettingsScreen } from './screens/settings/SettingsScreen.ts';
 import { type SlotsMode, SlotsScreen, type SlotStates } from './screens/slots/SlotsScreen.ts';
 import { StoryScreen } from './screens/story/StoryScreen.ts';
@@ -178,6 +179,7 @@ export class App {
                 saveTextSize(size);
                 this.#services.engine.renderer.setTextScale(TEXT_SIZES[size]);
             },
+            onDuelTime: saveDuelTime,
             onLanguage: (id) => this.#changeLanguage(id),
             onBack,
         }, shared.languages);
@@ -249,6 +251,11 @@ export class App {
         return this.#game.choices.ask(question);
     }
 
+    /** Un duelo del guion: se resuelve al ganarlo. */
+    fight(duel: DuelQuestion): Promise<void> {
+        return this.#game.duel.play(duel);
+    }
+
     /** Un texto que pide el guion. */
     write(question: TextQuestion): Promise<string> {
         return this.#game.choices.askText(question);
@@ -270,7 +277,7 @@ export class App {
 
     /** El juego está a la vista, sin nada encima, y ha pasado un momento desde lo último. */
     #takesInput(): boolean {
-        if (this.#screens.current !== 'game' || this.#busy || this.#modal.isOpen || this.#game.choices.active) return false;
+        if (this.#screens.current !== 'game' || this.#busy || this.#modal.isOpen || this.#game.choices.active || this.#game.duel.active) return false;
         const now = Date.now();
         if (now - this.#lastInput < INPUT_COOLDOWN_MS) return false;
         this.#lastInput = now;
@@ -283,7 +290,7 @@ export class App {
         const typing = target.matches?.('input, textarea');
         const { current } = this.#screens;
 
-        if (current === 'game' && this.#game.choices.onKey(event)) return;
+        if (current === 'game' && (this.#game.choices.onKey(event) || this.#game.duel.onKey(event))) return;
         if (event.key === 'Escape') {
             if (current === 'gallery' && this.#gallery.closeViewer()) return;
             if (current === 'story' && this.#story.closeViewer()) return;
@@ -401,7 +408,7 @@ export class App {
     }
 
     #openSettings(): void {
-        this.#settings.render(this.#services.engine.state.audioSettings, loadTextSpeed(), loadTextSize());
+        this.#settings.render(this.#services.engine.state.audioSettings, loadTextSpeed(), loadTextSize(), loadDuelTime());
         this.#screens.open('settings');
     }
 
@@ -544,6 +551,7 @@ export class App {
     #clearGame(): void {
         this.#services.puzzleSystem.cancel();
         this.#game.choices.cancel();
+        this.#game.duel.cancel();
         this.#services.engine.reset();
     }
 

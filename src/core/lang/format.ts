@@ -57,6 +57,9 @@ const screen = ({ effect, side, at }: Values) => {
 /** Un tinte sin color no dice nada: al elegirlo en el editor empieza por este, de noche. */
 const TINT = '#304080';
 
+/** `valeria:triste`, o solo `valeria`. */
+const pose = (actor = '', alias?: string) => (alias ? `${actor}:${alias}` : actor);
+
 type Writer = (values: Values) => string;
 
 const shake: Writer = (v) => words(`camera shake ${canonicalDuration(v.time)}`, v.intensity, v.nowait && 'nowait');
@@ -148,6 +151,13 @@ const WRITERS: Record<Exclude<MatchedInstruction['type'], 'UNKNOWN'> | 'COMMENT'
     CHOICE:       () => 'choice',
     OPTION:       (v) => words(`option ${quote(v.text)}`, v.if && `if ${OPTION_IF[v.if as OptionIf]({ ...OPTION_DEFAULTS[v.if as OptionIf], ...v })}`),
     ENDCHOICE:    () => 'endchoice',
+    DUEL:         (v) => words(`duel ${pose(v.left, v.leftPose)} vs ${pose(v.right, v.rightPose)}`, v.time && canonicalDuration(v.time)),
+    ROUND:        (v) => words('round', v.actor && pose(v.actor, v.pose), quote(v.text), v.time && canonicalDuration(v.time)),
+    DUEL_OPTION:  (v) => words(`option ${quote(v.text)}`, v.ok && 'ok'),
+    ENDDUEL:      () => 'endduel',
+    HIT:          () => 'hit',
+    MISS:         () => 'miss',
+    POSES:        (v) => words('poses', v.actor, v.ok && `ok:${v.ok}`, v.fail && `fail:${v.fail}`),
     ELSE:         () => 'else',
     ENDIF:        () => 'endif',
 };
@@ -163,7 +173,7 @@ export function formatInstruction(type: WritableType, values: Values): string {
 export function valuesOf(instruction: Statement['instruction']): Values {
     const values: Values = {};
     for (const [key, value] of Object.entries(instruction)) {
-        if (key === 'type' || key === 'line' || key === 'children' || key === 'test' || value === undefined || value === false) continue;
+        if (key === 'type' || key === 'line' || key === 'children' || key === 'rounds' || key === 'poses' || key === 'before' || key === 'test' || value === undefined || value === false) continue;
         values[key] = Array.isArray(value) ? value.join(', ') : String(value);
     }
     if (instruction.type === 'CHOICE') return {};

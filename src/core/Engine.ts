@@ -26,6 +26,7 @@ import type { FilterLayer, Instruction } from './parser/Instruction.ts';
 import type {
     BacklogEntry,
     ChoiceResolver,
+    DuelResolver,
     TextResolver,
     EngineAudio,
     EngineHooks,
@@ -39,7 +40,7 @@ export type { PuzzleResolver, SceneLoader };
 // ─── Constantes ───────────────────────────────────────────────────────────────
 
 /** Si se guarda durante una de estas, al cargar se empieza por ella. */
-const REPEATED_ON_LOAD: ReadonlySet<Instruction['type']> = new Set(['DIALOGUE', 'NARRATE', 'PUZZLE', 'CHOICE', 'INPUT', 'GOTO', 'ENDING']);
+const REPEATED_ON_LOAD: ReadonlySet<Instruction['type']> = new Set(['DIALOGUE', 'NARRATE', 'PUZZLE', 'CHOICE', 'DUEL', 'INPUT', 'GOTO', 'ENDING']);
 
 const AUTOSAVE_DEBOUNCE_MS     = 2500;
 const SKIP_ADVANCE_INTERVAL_MS = 30;
@@ -87,6 +88,7 @@ export class Dramaturge {
     puzzleResolver: PuzzleResolver | null = null;
     choiceResolver: ChoiceResolver | null = null;
     textResolver: TextResolver | null = null;
+    duelResolver: DuelResolver | null = null;
     sceneLoader: SceneLoader | null = null;
     /** Avisa de cada línea leída. */
     onLineRead: (() => void) | null = null;
@@ -522,6 +524,7 @@ export class Dramaturge {
             getSkipMode:       () => this.skipMode,
             getPuzzleResolver: () => this.puzzleResolver,
             getChoiceResolver: () => this.choiceResolver,
+            getDuelResolver: () => this.duelResolver,
             getTextResolver:   () => this.textResolver,
             stopSkip:          () => { if (this.skipMode) this.#cancelSkipMode(); },
             getSceneLoader:    () => this.sceneLoader,

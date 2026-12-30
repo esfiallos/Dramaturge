@@ -48,6 +48,8 @@ export function sceneTexts(script: string, names: Record<string, string>, items:
             case 'DIALOGUE': return [{ text: instruction.text, note: names[instruction.actor] ?? instruction.actor }];
             case 'NARRATE':  return [{ text: instruction.text, note: 'Narración' }];
             case 'OPTION':   return [{ text: instruction.text, note: 'Opción' }];
+            case 'ROUND':    return [{ text: instruction.text, note: 'Duelo' }];
+            case 'DUEL_OPTION': return [{ text: instruction.text, note: 'Respuesta en un duelo' }];
             case 'INPUT':    return [{ text: instruction.text, note: 'Pregunta' }, ...(instruction.fallback ? [{ text: instruction.fallback, note: 'Respuesta por defecto' }] : [])];
             case 'PUZZLE':   return [{ text: instruction.passText, note: 'Acertijo resuelto' }, { text: instruction.failText, note: 'Acertijo sin resolver' }];
             case 'ACT':      return [{ text: instruction.title, note: 'Título del acto' }];
