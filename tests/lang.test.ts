@@ -68,7 +68,7 @@ describe('catálogo', () => {
     const names = { actor: (id: string) => id, puzzle: (id: string) => id, scene: (id: string) => id, place: (id: string) => id, fact: (_: string, id: string) => id, cg: (id: string) => id, ending: (id: string) => id };
 
     it.each(COMMANDS.map((command) => ({ id: command.id, command })))('$id se inserta como Koedan válido', ({ command }) => {
-        if (!command.closing && ['ELSE', 'ENDIF', 'END', 'OPTION', 'ENDCHOICE'].includes(command.type)) return;
+        if (!command.closing && ['ELSE', 'ELIF', 'ENDIF', 'END', 'OPTION', 'ENDCHOICE'].includes(command.type)) return;
         const source = newCommandText(command, filled(command.initial));
         expect(parser.analyze(source).diagnostics).toEqual([]);
         const [first] = parser.outline(source);

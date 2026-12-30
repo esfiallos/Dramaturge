@@ -58,16 +58,22 @@ type Writer = (values: Values) => string;
 
 const shake: Writer = (v) => words(`camera shake ${canonicalDuration(v.time)}`, v.intensity, v.nowait && 'nowait');
 
-/** Cuándo se ofrece una opción: con un dato, un objeto o unos puntos. */
-export type OptionIf = 'flag' | 'item' | 'score';
+/** Valor de un dato: con comillas solo si las necesita. */
+const flagValue = (value = '') => (/^(?:-?\d+(?:\.\d+)?|(?!(?:and|or|not)$)\w+)$/.test(value.trim()) ? value.trim() : quote(value));
+
+/** Cuándo se ofrece una opción: con un dato, un objeto, unos puntos o varias cosas. */
+export type OptionIf = 'flag' | 'item' | 'score' | 'test';
 const OPTION_IF: Record<OptionIf, Writer> = {
-    flag:  (v) => `flag.${v.key} ${v.op} ${v.value}`,
+    flag:  (v) => `flag.${v.key} ${v.op} ${flagValue(v.value)}`,
     item:  (v) => `inventory.has ${v.item}`,
     score: (v) => `score ${v.op} ${v.value}`,
+    test:  (v) => v.when!,
 };
+export const TEST_EXAMPLE = 'flag.uno and flag.dos';
 /** Para que sea válida desde que se elige la condición. */
 const OPTION_DEFAULTS: Record<OptionIf, Values> = {
     flag: { key: 'nombre', op: '==', value: 'true' }, item: { item: 'objeto' }, score: { op: '>=', value: '50' },
+    test: { when: TEST_EXAMPLE },
 };
 
 const WRITERS: Record<Exclude<MatchedInstruction['type'], 'UNKNOWN'> | 'COMMENT', Writer> = {
@@ -118,15 +124,19 @@ const WRITERS: Record<Exclude<MatchedInstruction['type'], 'UNKNOWN'> | 'COMMENT'
     ACT:    (v) => `act ${quote(v.title)}`,
     ENDING: (v) => words('ending', v.id),
 
-    SET_FLAG:         (v) => `set flag.${v.key} = ${v.value}`,
+    SET_FLAG:         (v) => `set flag.${v.key} = ${flagValue(v.value)}`,
+    ADD_VALUE:        (v) => `set ${v.key ? `flag.${v.key}` : v.counter} ${v.op} ${v.amount}`,
+    INPUT:            (v) => words(`input flag.${v.key} ${quote(v.text)}`, v.fallback && `default:${quote(v.fallback)}`),
     INVENTORY_ADD:    (v) => `set inventory.add ${v.item}`,
     INVENTORY_REMOVE: (v) => `set inventory.remove ${v.item}`,
     COINS:            (v) => `coins +${v.amount}`,
     UNLOCK:           (v) => words(`unlock ${v.cgId}`, v.title && `title:${quote(v.title)}`),
 
-    IF_FLAG:      (v) => `if flag.${v.key} ${v.op} ${v.value}`,
+    IF_FLAG:      (v) => `if flag.${v.key} ${v.op} ${flagValue(v.value)}`,
     IF_SCORE:     (v) => `if score ${v.op} ${v.value}`,
     IF_INVENTORY: (v) => `if inventory.has ${v.item}`,
+    IF_TEST:      (v) => `if ${v.when}`,
+    ELIF:         (v) => `elif ${v.when}`,
     CHOICE:       () => 'choice',
     OPTION:       (v) => words(`option ${quote(v.text)}`, v.if && `if ${OPTION_IF[v.if as OptionIf]({ ...OPTION_DEFAULTS[v.if as OptionIf], ...v })}`),
     ENDCHOICE:    () => 'endchoice',
@@ -145,13 +155,14 @@ export function formatInstruction(type: WritableType, values: Values): string {
 export function valuesOf(instruction: Statement['instruction']): Values {
     const values: Values = {};
     for (const [key, value] of Object.entries(instruction)) {
-        if (key === 'type' || key === 'line' || key === 'children' || value === undefined || value === false) continue;
+        if (key === 'type' || key === 'line' || key === 'children' || key === 'test' || value === undefined || value === false) continue;
         values[key] = Array.isArray(value) ? value.join(', ') : String(value);
     }
     if (instruction.type === 'CHOICE') return {};
     if (instruction.type === 'OPTION') {
         const { text, condition } = instruction;
         if (!condition) return { text };
+        if (condition.type === 'IF_TEST') return { text, if: 'test', when: condition.when };
         const { type, line: _line, ...data } = condition;
         return { text, if: ({ IF_FLAG: 'flag', IF_INVENTORY: 'item', IF_SCORE: 'score' } as const)[type], ...data };
     }

@@ -24,6 +24,7 @@ Motor propio de novela visual (misterio, aventura, mundo fantástico). **Dramatu
 | Partidas que aguantan cambios del guion / escenas renombradas | `src/core/anchor.ts` / `src/core/moved.ts`, `public/moved.json` |
 | Lo leído entre partidas y hasta dónde llega «Saltar» | `src/core/ReadProgress.ts`, `Engine.canSkip` |
 | Lenguaje `.dan` (Koedan) | `src/core/parser/` |
+| Condiciones con `and`/`or`/`not`: leerlas / evaluarlas y decirlas · valores en el texto (`{flag.x}`) | `src/core/parser/conditionParser.ts` / `src/core/conditions.ts` · `src/core/values.ts` |
 | Comandos que ofrece el editor (nombre, campos, ayuda) y cómo se escriben | `src/core/lang/commands.ts` / `format.ts` |
 | Editor: dibujo / qué hace cada tecla y cambio / ficha / guardar | `dev/editor/document.ts` / `editing.ts` (puro, con tests) / `inspector.ts` / `files.ts` y `dev/server/` |
 | Organizador de escenas: datos (nombre, orden, estado) / panel, elegir escena y reglas / buscador común | `public/scenes.json` / `dev/scenes/panel.ts`, `picker.ts`, `rules.ts` (puro, con tests) / `dev/shared/finder.ts` |

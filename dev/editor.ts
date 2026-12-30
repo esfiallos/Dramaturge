@@ -62,7 +62,7 @@ const inspector = createInspector(byId('inspector'), {
     onCast: openCast,
     statements: editor.statements,
     options: {
-        add: editor.addOption, change: editor.setOption, move: editor.moveOption, remove: editor.removeOption,
+        add: editor.addOption, addCase: editor.addCase, change: editor.setOption, move: editor.moveOption, remove: editor.removeOption,
         open: (option) => editor.goTo(option.line + 1),
     },
     voiceControls(statement) {

@@ -46,6 +46,8 @@ function styleOf(tag: string): { name: string; style: TextStyle } | null {
     const free = FREE_COLOR.exec(tag);
     return free && { name: 'color', style: { color: free[1].toLowerCase() } };
 }
+/** Se cambia por su valor al leerse: `{flag.nombre}`, `{score}`, `{coins}`. */
+export const isValueTag = (tag: string) => /^(?:flag\.\w+|score|coins)$/.test(tag);
 const CLOSING = new Set<string>([...TEXT_COLORS, 'color', 'b', 'i']);
 
 const sameStyle = (a: TextStyle, b: TextStyle) =>
@@ -91,7 +93,7 @@ export function parseMarkup(source: string): Markup {
                 open.push({ ...style, tag });
                 tags.push({ from, to });
             } else {
-                problems.push({ tag, kind: 'unknown' });
+                if (slash || !isValueTag(name)) problems.push({ tag, kind: 'unknown' });
                 write(tag, from, to);
             }
         }

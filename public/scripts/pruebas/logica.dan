@@ -1,0 +1,30 @@
+# Prueba de cuentas, condiciones y datos en el texto. Escena de ensayo: no es parte de la historia.
+pawn valeria
+
+bg.set forest fade 1s
+show valeria:neutral at center fade
+
+input flag.nombre "¿Cómo te llamas?" default:"Val"
+valeria:neutral "Encantada, {b}{flag.nombre}{/b}."
+set flag.confianza = 0
+set coins += 3
+
+choice
+    option "Contarle la verdad"
+        set flag.confianza += 2
+    option "Callar"
+        set flag.confianza -= 1
+    option "Pagarle 2 monedas (tienes {coins})" if coins >= 2 and not flag.pagado
+        set coins -= 2
+        set flag.pagado = true
+        set flag.confianza += 1
+endchoice
+
+if flag.confianza >= 2 and not flag.pagado
+    valeria:neutral "Gracias por ser sincero, {flag.nombre}. Confianza: {flag.confianza}."
+elif flag.pagado or flag.confianza > 0
+    valeria:sorpresa "¿Dinero? Te quedan {coins}."
+else
+    valeria:triste "Ya veo. No confías en mí."
+endif
+narrate "Fin de la prueba."

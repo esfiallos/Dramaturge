@@ -19,7 +19,8 @@
 
 import { Character } from './models/Character.ts';
 import { baseName, NORMAL_VOLUME } from './audio.ts';
-import { ruleHolds } from './conditions.ts';
+import { conditionHolds } from './conditions.ts';
+import { asText, valuesIn, withValues } from './values.ts';
 import { pickEnding } from './endings.ts';
 import { parseDuration } from './duration.ts';
 import { t } from './i18n.ts';
@@ -245,7 +246,7 @@ export class InstructionExecutor {
         ENDING: (instruction) => this.#goToEnding(instruction),
 
         COND_JUMP: async (instruction) =>
-            ruleHolds(instruction.condition, this.#hooks.getState()) ? 'next' : { jump: instruction.targetIndex },
+            conditionHolds(instruction.condition, this.#hooks.getState()) ? 'next' : { jump: instruction.targetIndex },
         JUMP: async (instruction) => ({ jump: instruction.targetIndex }),
 
         // ── Estado del juego ───────────────────────────────────────────────
@@ -260,6 +261,16 @@ export class InstructionExecutor {
             return 'next';
         },
 
+        ADD_VALUE: async ({ key, counter, op, amount }) => {
+            const state = this.#hooks.getState();
+            const change = op === '+=' ? Number(amount) : -Number(amount);
+            if (key) state.addToFlag(key, change);
+            else if (counter === 'coins' && change > 0) this.#giveCoins(change);
+            else if (counter) state[counter] = Math.max(0, state[counter] + change);
+            return 'next';
+        },
+        INPUT: (instruction) => this.#askText(instruction),
+
         INVENTORY_ADD: async (instruction) => {
             this.#hooks.getState().addItem(instruction.item);
             return 'next';
@@ -271,8 +282,7 @@ export class InstructionExecutor {
         },
 
         COINS: async ({ amount }) => {
-            this.#hooks.getState().coins += Number(amount);
-            if (!this.#hooks.getSkipMode()) this.#renderer.showNotice(t('Consigues {monedas}', { monedas: this.#hooks.coinsText(Number(amount)) }));
+            this.#giveCoins(Number(amount));
             return 'next';
         },
 
@@ -300,6 +310,11 @@ export class InstructionExecutor {
             return 'next';
         },
     };
+
+    #giveCoins(count: number): void {
+        this.#hooks.getState().coins += count;
+        if (!this.#hooks.getSkipMode()) this.#renderer.showNotice(t('Consigues {monedas}', { monedas: this.#hooks.coinsText(count) }));
+    }
 
     /** Ejecuta una instrucción Koedan con su handler. */
     async dispatch(instruction: Instruction): Promise<DispatchResult> {
@@ -604,16 +619,23 @@ export class InstructionExecutor {
         return 'next';
     }
 
+    /** Lo que lee el jugador: en su idioma y con los valores de ahora. */
+    #read(source: string): { text: string; values?: Record<string, string> } {
+        const text = t(source);
+        const values = valuesIn(text, this.#hooks.getState());
+        return { text: withValues(text, values), values };
+    }
+
     /** Escribe una línea y queda a la espera del jugador. `source`: como está en el guion, sin traducir. */
     async #typeLine(mode: 'dialogue' | 'narrate', speaker: string | null, source: string, actor: string | null = null): Promise<DispatchResult> {
         this.#hooks.getState().visualState.mode = mode;
-        const text = t(source);
+        const { text, values } = this.#read(source);
         this.#line = text;
         const onDone = () => {
             this.#hooks.setBlocked(false);
             this.#hooks.onTextComplete(plainText(text)); // el ritmo de Auto no cuenta las etiquetas
         };
-        if (this.#hooks.getState().visualState.page) return this.#typeOnPage({ actor, text: source }, speaker, onDone);
+        if (this.#hooks.getState().visualState.page) return this.#typeOnPage({ actor, text: source, ...(values && { values }) }, speaker, onDone);
 
         this.#remember({ speaker, text });
         this.#hooks.setBlocked(true);
@@ -632,11 +654,12 @@ export class InstructionExecutor {
         this.#isPageRestored = false;
 
         this.#hooks.setBlocked(true);
-        const before = await Promise.all(page.map(async ({ actor, text }) =>
-            ({ speaker: actor && ((await this.#getOrLoadCharacter(actor))?.name ?? actor), text: t(text) })));
+        const before = await Promise.all(page.map(async ({ actor, text, values }) =>
+            ({ speaker: actor && ((await this.#getOrLoadCharacter(actor))?.name ?? actor), text: withValues(t(text), values) })));
         if (epoch !== this.#epoch) return 'wait';
 
-        const entry: BacklogEntry = { speaker, text: t(line.text), page: [...before, { speaker, text: t(line.text) }] };
+        const text = withValues(t(line.text), line.values);
+        const entry: BacklogEntry = { speaker, text, page: [...before, { speaker, text }] };
         this.#remember(entry);
         visualState.page = [...page, line];
         await this.#renderer.typeOnPage(entry.page!, onDone, line.actor, (kept) => {
@@ -690,7 +713,7 @@ export class InstructionExecutor {
 
     /** Ofrece las opciones cuya condición se cumple y sigue por la elegida. */
     async #offerChoice(instruction: InstructionOf<'CHOICE'>): Promise<DispatchResult> {
-        const options = instruction.options.filter(({ condition }) => !condition || ruleHolds(condition, this.#hooks.getState()));
+        const options = instruction.options.filter(({ condition }) => !condition || conditionHolds(condition, this.#hooks.getState()));
         if (!options.length) {
             console.warn(`[Executor] La elección de la línea ${instruction.line + 1} no tiene opciones que ofrecer. Saltando.`);
             return { jump: instruction.targetIndex };
@@ -698,23 +721,46 @@ export class InstructionExecutor {
         const epoch = this.#epoch;
         this.#hooks.stopSkip();
 
-        // La narración y la página ocupan el centro, donde van las opciones: se lee con ellas.
+        const prompt = await this.#clearCenter();
+        if (epoch !== this.#epoch) return 'wait';
+
+        const choiceResolver = this.#hooks.getChoiceResolver();
+        if (!choiceResolver) console.warn('[Executor] choice: choiceResolver no inyectado. Se toma la primera opción.');
+        const index = await choiceResolver?.({ prompt, options: options.map(({ text }) => this.#read(text).text) }) ?? 0;
+        if (epoch !== this.#epoch) return 'wait';
+
+        const picked = options[index] ?? options[0];
+        this.#remember({ speaker: null, text: this.#read(picked.text).text, chosen: true });
+        return { jump: picked.targetIndex };
+    }
+
+    /** La narración y la página ocupan el centro, donde se responde: se retiran y se leen con la pregunta. */
+    async #clearCenter(): Promise<string | null> {
         const { mode, page } = this.#hooks.getState().visualState;
         const prompt = mode === 'narrate' || page ? this.#line : null;
         if (prompt !== null) {
             this.#line = null;
             await this.#renderer.hideTextBox();
-            if (epoch !== this.#epoch) return 'wait';
         }
+        return prompt;
+    }
 
-        const choiceResolver = this.#hooks.getChoiceResolver();
-        if (!choiceResolver) console.warn('[Executor] choice: choiceResolver no inyectado. Se toma la primera opción.');
-        const index = await choiceResolver?.({ prompt, options: options.map(({ text }) => t(text)) }) ?? 0;
+    /** El jugador escribe un dato. Se guarda tal cual: `007` no es un 7. */
+    async #askText({ key, text, fallback, line }: InstructionOf<'INPUT'>): Promise<DispatchResult> {
+        const epoch = this.#epoch;
+        this.#hooks.stopSkip();
+        await this.#clearCenter();
         if (epoch !== this.#epoch) return 'wait';
 
-        const picked = options[index] ?? options[0];
-        this.#remember({ speaker: null, text: t(picked.text), chosen: true });
-        return { jump: picked.targetIndex };
+        const initial = fallback === undefined ? '' : t(fallback);
+        const resolver = this.#hooks.getTextResolver();
+        if (!resolver) console.warn(`[Executor] input (línea ${line + 1}): textResolver no inyectado. Se toma el valor por defecto.`);
+        const answer = await resolver?.({ prompt: this.#read(text).text, fallback: initial }) || initial;
+        if (epoch !== this.#epoch) return 'wait';
+
+        this.#hooks.getState().flags[key] = answer;
+        this.#remember({ speaker: null, text: asText(answer), chosen: true });
+        return 'next';
     }
 
     async #navigateToScene(instruction: InstructionOf<'GOTO'>): Promise<DispatchResult> {

@@ -33,6 +33,7 @@ const TEXTS: Dictionary = {
     'Desde aquí todo es nuevo: no hay texto leído que saltar': 'Everything from here on is new: there is no read text to skip',
     'Guardar': 'Save',
     'Elige una opción': 'Choose an option',
+    'Aceptar': 'OK',
     'Nuevo dato de {name}: {fact}': 'New fact about {name}: {fact}',
     'Capítulo {n}': 'Chapter {n}',
     'Escena {n}': 'Scene {n}',

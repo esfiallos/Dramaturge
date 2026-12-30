@@ -50,6 +50,8 @@ export interface PageLine {
     /** null en la narración. */
     actor: string | null;
     text: string;
+    /** Lo que valían sus datos al leerla: `{flag.nombre}`. */
+    values?: Record<string, string>;
 }
 
 export type TextboxMode = 'dialogue' | 'narrate';
@@ -191,7 +193,7 @@ export class GameState {
     /** Acertijo ya contestado cuyo texto de resultado se está leyendo: al cargar no se repite. */
     answeredPuzzle: string | null;
 
-    /** Monedas para abrir pistas: las da `coins +1`. */
+    /** Monedas para abrir pistas: las dan `coins +1` y `set coins += 1`. */
     coins: number;
 
     /** Pistas abiertas de cada acertijo: volver a entrar no las devuelve gratis. */
@@ -317,8 +319,14 @@ export class GameState {
     setFlag(key: string, rawValue: string): void {
         if (rawValue === 'true')       this.flags[key] = true;
         else if (rawValue === 'false') this.flags[key] = false;
-        else if (!Number.isNaN(Number(rawValue))) this.flags[key] = Number(rawValue);
+        else if (rawValue.trim() !== '' && !Number.isNaN(Number(rawValue))) this.flags[key] = Number(rawValue);
         else                           this.flags[key] = rawValue;
+    }
+
+    /** Suma a un dato, o resta. Si no era un número, cuenta desde 0. */
+    addToFlag(key: string, amount: number): void {
+        // Sin los restos de sumar decimales: 0.1 + 0.2.
+        this.flags[key] = Number(((Number(this.getFlag(key, 0)) || 0) + amount).toFixed(6));
     }
 
     getFlag(key: string): FlagValue | null;

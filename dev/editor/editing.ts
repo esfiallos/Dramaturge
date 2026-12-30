@@ -69,7 +69,7 @@ export function noteSpan(source: string, { from, to }: Statement): { from: numbe
 function depthAfter(statement: Statement | undefined): number {
     if (!statement) return 0;
     const { type } = statement.instruction;
-    return statement.depth + (type.startsWith('IF_') || ['ELSE', 'PARALLEL', 'CHOICE', 'OPTION'].includes(type) ? 1 : 0);
+    return statement.depth + (type.startsWith('IF_') || ['ELSE', 'ELIF', 'PARALLEL', 'CHOICE', 'OPTION'].includes(type) ? 1 : 0);
 }
 
 /** Sangría que corresponde a la posición, según el bloque en que está. */
@@ -362,6 +362,17 @@ export function addOption(source: string, statements: Statement[], statement: St
     return { from, to: from, insert, cursor: from + insert.indexOf('"\n') + 1 };
 }
 
+/** Añade otro caso (`elif`) a una condición, justo antes del siguiente. Null si el bloque no se cierra. */
+export function addCase(source: string, statements: Statement[], statement: Statement): Edit | null {
+    const next = statements.slice(indexIn(statements, statement) + 1)
+        .find(({ depth, instruction }) => depth === statement.depth && ['ELIF', 'ELSE', 'ENDIF'].includes(instruction.type));
+    if (!next) return null;
+    const indent = INDENT.repeat(statement.depth);
+    const line = indent + formatInstruction('ELIF', COMMANDS.find(({ id }) => id === 'elif')!.initial);
+    const from = lineStart(source, next.from);
+    return { from, to: from, insert: `${line}\n${indent}${INDENT}\n`, cursor: from + line.length };
+}
+
 /** Cambia de sitio una opción con todo lo que lleva dentro. Null si no hay otra en ese lado. */
 export function moveOption(source: string, statements: Statement[], choice: Statement, position: number, step: -1 | 1): Edit | null {
     const options = optionsOf(statements, choice);
@@ -390,8 +401,7 @@ export function remove(source: string, statements: Statement[], statement: State
         const end  = rest.findIndex((s) => s.depth === statement.depth && ['ENDIF', 'END'].includes(s.instruction.type));
         if (end !== -1) {
             doomed.push(rest[end]);
-            const middle = rest.slice(0, end).find((s) => s.depth === statement.depth && s.instruction.type === 'ELSE');
-            if (middle) doomed.push(middle);
+            doomed.push(...rest.slice(0, end).filter((s) => s.depth === statement.depth && ['ELSE', 'ELIF'].includes(s.instruction.type)));
         }
     }
     const lines = new Set(doomed.flatMap(({ line, endLine }) =>

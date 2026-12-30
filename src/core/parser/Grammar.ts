@@ -16,6 +16,12 @@ import { TRANSITIONS } from './transitions.ts';
 const TIME = String.raw`\d+(?:\.\d+)?(?:ms|s)`;
 const NUM  = String.raw`\d*\.?\d+`;
 const OPERATOR = '==|!=|>=|<=|>|<';
+/** Valor de un dato: `true`, `3`, `aldric` o `"Aldric Voss"`. */
+const VALUE = String.raw`-?\d+(?:\.\d+)?|\w+|"(?:[^"\\]|\\.)*"`;
+/** Nada más en la línea, salvo una nota. */
+const LAST = String.raw`(?=\s*(?:#|$))`;
+/** Una condición entera, hasta la nota si la hay. */
+const WHEN = String.raw`(?<when>(?:[^\s#"]|"(?:[^"\\]|\\.)*")(?:(?:[^#"]|"(?:[^"\\]|\\.)*")*(?:[^\s#"]|"(?:[^"\\]|\\.)*"))?)`;
 
 /** Final común de las acciones de escena: `[duración] [curva] [nowait]`. */
 const TIMING = String.raw`(?:\s+(?<time>${TIME})\b)?(?:\s+(?<ease>ease-in-out|ease-in|ease-out|linear)\b)?(?:\s+(?<nowait>nowait)\b)?`;
@@ -161,7 +167,15 @@ export const KDN_GRAMMAR = {
     // ── Estado del juego ──────────────────────────────────────────────────────
     // set flag.cap01_completo = true
     // set flag.intentos = 3
-    SET_FLAG: /^set\s+flag\.(?<key>\w+)\s*=\s*(?<value>true|false|\d+(?:\.\d+)?|\w+)/,
+    // set flag.nombre = "Aldric Voss"
+    SET_FLAG: new RegExp(String.raw`^set\s+flag\.(?<key>\w+)\s*=\s*(?<value>${VALUE})`),
+
+    // set flag.intentos += 1  |  set score += 10  |  set coins -= 1
+    ADD_VALUE: new RegExp(String.raw`^set\s+(?:flag\.(?<key>\w+)|(?<counter>score|coins))\s*(?<op>\+=|-=)\s*(?<amount>\d+(?:\.\d+)?)${LAST}`),
+
+    // input flag.nombre "¿Cómo te llamas?"
+    // input flag.nombre "¿Cómo te llamas?" default:"Val"
+    INPUT: /^input\s+flag\.(?<key>\w+)\s+"(?<text>(?:[^"\\]|\\.)+)"(?:\s+default:"(?<fallback>(?:[^"\\]|\\.)+)")?/,
 
     // set inventory.add llave_maestra
     INVENTORY_ADD: /^set\s+inventory\.add\s+(?<item>\w+)/,
@@ -181,13 +195,18 @@ export const KDN_GRAMMAR = {
     // Operadores soportados: == != > < >= <=
     // if flag.miki_confio == true
     // if flag.intentos > 3
-    IF_FLAG: /^if\s+flag\.(?<key>\w+)\s*(?<op>==|!=|>=|<=|>|<)\s*(?<value>true|false|\d+(?:\.\d+)?|\w+)/,
+    IF_FLAG: new RegExp(String.raw`^if\s+flag\.(?<key>\w+)\s*(?<op>${OPERATOR})\s*(?<value>${VALUE})${LAST}`),
 
     // if score >= 100
     IF_SCORE: /^if\s+score\s*(?<op>==|!=|>=|<=|>|<)\s*(?<value>-?\d+(?:\.\d+)?)\s*$/,
 
     // if inventory.has llave_maestra
-    IF_INVENTORY: /^if\s+inventory\.has\s+(?<item>\w+)/,
+    IF_INVENTORY: new RegExp(String.raw`^if\s+inventory\.has\s+(?<item>\w+)${LAST}`),
+
+    // if flag.miki_confio and not (score >= 100 or coins > 3)
+    // Va la última: recoge lo que no es ninguna de las anteriores.
+    IF_TEST: new RegExp(String.raw`^if\s+${WHEN}`),
+    ELIF:    new RegExp(String.raw`^elif\s+${WHEN}`),
 
     // ── Elecciones ────────────────────────────────────────────────────────────
     CHOICE:    /^choice$/,
@@ -196,9 +215,9 @@ export const KDN_GRAMMAR = {
     // option "Confiar en Miki"
     // option "Abrir la puerta" if inventory.has llave
     OPTION: new RegExp(String.raw`^option\s+"(?<text>(?:[^"\\]|\\.)+)"(?:\s+if\s+(?:`
-        + String.raw`flag\.(?<key>\w+)\s*(?<op>${OPERATOR})\s*(?<value>\d+(?:\.\d+)?|\w+)`
-        + String.raw`|score\s*(?<scoreOp>${OPERATOR})\s*(?<score>-?\d+(?:\.\d+)?)`
-        + String.raw`|inventory\.has\s+(?<item>\w+)))?(?=\s*(?:#|$))`),
+        + String.raw`flag\.(?<key>\w+)\s*(?<op>${OPERATOR})\s*(?<value>${VALUE})${LAST}`
+        + String.raw`|score\s*(?<scoreOp>${OPERATOR})\s*(?<score>-?\d+(?:\.\d+)?)${LAST}`
+        + String.raw`|inventory\.has\s+(?<item>\w+)${LAST}|${WHEN}))?${LAST}`),
 
     ELSE:  /^else$/,
     ENDIF: /^endif$/,

@@ -149,6 +149,14 @@ narrate "La carta decía {color #7a3fa0}{i}vuelve{/i}{/color}."
 
 Pueden ir unas dentro de otras. Los tonos de los colores con nombre están en `src/ui/styles/tokens.css`. Para escribir una llave, `\{`.
 
+### Valores en el texto
+
+```
+valeria:neutral "Encantada, {flag.nombre}. Te quedan {coins} monedas."
+```
+
+`{flag.nombre}`, `{score}` y `{coins}` se cambian por lo que valgan al leerse. Funcionan donde los estilos y en la pregunta de `input`. Un dato que aún no existe no muestra nada.
+
 Una etiqueta que no existe se ve tal cual, y el editor avisa. Si falta el cierre, el estilo llega al final del texto.
 
 ### Texto en varias líneas
@@ -394,7 +402,7 @@ narrate "Aquí se llega con cualquiera, salvo por el goto."
 
 Muestra las opciones y espera. Solo ocurre lo que hay bajo la elegida, hasta la siguiente `option` o `endchoice`; después la escena sigue. Dentro cabe cualquier instrucción, también otra elección.
 
-- **Condición:** `if` tras el texto, con lo mismo que en los condicionales: `flag.x == valor`, `score >= 50` o `inventory.has objeto`. Si no se cumple, la opción no aparece. Si no queda ninguna, la escena sigue tras `endchoice`.
+- **Condición:** `if` tras el texto, con lo mismo que en los condicionales: `flag.x == valor`, `score >= 50`, `inventory.has objeto` o varias unidas con `and`, `or` y `not`. Si no se cumple, la opción no aparece. Si no queda ninguna, la escena sigue tras `endchoice`.
 - **Pregunta:** es la frase anterior. Un diálogo sigue en su cuadro; una narración se lee encima de las opciones.
 - **Saltar texto** se detiene siempre en una elección. En el historial queda «Elegiste…».
 - **Al cargar** una partida guardada en una elección, se vuelve a la frase que hace la pregunta.
@@ -424,9 +432,30 @@ Tipos, piezas, pistas y acompañante: [`ACERTIJOS.md`](ACERTIJOS.md).
 set flag.bosque_visitado = true
 set flag.capitulo = 2
 set flag.nombre_npc = aldric
+set flag.nombre_completo = "Aldric Voss"
 ```
 
-Los valores `true`/`false` se guardan como booleanos. Los números como números. Cualquier otra cosa como string. Los flags persisten en el save.
+Los valores `true`/`false` se guardan como booleanos. Los números como números. Cualquier otra cosa como string. Los flags persisten en el save. Un texto con espacios o acentos va entre comillas.
+
+### Cuentas
+
+```
+set flag.confianza += 1
+set flag.confianza -= 2
+set score += 10
+set coins -= 1
+```
+
+Suman o restan un número. Un flag que no existe empieza en 0. `score` y `coins` nunca bajan de 0.
+
+### Preguntar al jugador
+
+```
+input flag.nombre "¿Cómo te llamas?"
+input flag.nombre "¿Cómo te llamas?" default:"Val"
+```
+
+El jugador escribe hasta 40 caracteres y se guardan en ese flag. Con `default`, puede dejarlo vacío y vale esa respuesta; sin él, tiene que escribir algo. Lo que escribe siempre es texto: si pone `{b}`, se ve `{b}`.
 
 ### Inventario
 
@@ -444,7 +473,7 @@ coins +1
 coins +3
 ```
 
-Da monedas al jugador, que ve un aviso breve. Se gastan solas al abrir pistas en los acertijos que las piden (ver [`ACERTIJOS.md`](ACERTIJOS.md)). Se guardan en la partida. Su nombre se elige en `/dev/interface.html` → «Puntos y monedas».
+Da monedas al jugador, que ve un aviso breve. `set coins += 1` hace lo mismo, y `set coins -= 1` las gasta sin aviso. Se gastan solas al abrir pistas en los acertijos que las piden (ver [`ACERTIJOS.md`](ACERTIJOS.md)). Se guardan en la partida. Su nombre se elige en `/dev/interface.html` → «Puntos y monedas».
 
 ---
 
@@ -549,6 +578,34 @@ else
     narrate "La puerta no cede. Te falta algo."
 endif
 ```
+
+### Varios casos
+
+```
+if flag.confianza >= 5
+    miki:neutral "Te lo cuento todo."
+elif flag.confianza >= 2
+    miki:neutral "Te cuento una parte."
+else
+    miki:neutral "No hay nada que contar."
+endif
+```
+
+Ocurre solo el primer caso que se cumple. Puede haber varios `elif`, siempre antes del `else`.
+
+### Combinar condiciones
+
+```
+if flag.miki_confio and not inventory.has llave_maestra
+if (score >= 100 or coins > 3) and flag.nombre != "Aldric Voss"
+```
+
+- `not` va antes que `and`, y `and` antes que `or`. Los paréntesis cambian el orden.
+- `flag.x` a secas se cumple si existe y no es `false`, `0` ni vacío.
+- `coins` se compara como `score`, siempre con un número.
+- Vale igual en `if`, `elif` y `option`.
+
+Una condición mal escrita no se cumple nunca, y el editor señala dónde falla.
 
 El `else` es opcional. Siempre cerrar con `endif`. Los bloques pueden anidarse. El motor evalúa `true`/`false` como booleanos, números como números, el resto como strings.
 

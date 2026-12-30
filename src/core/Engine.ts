@@ -26,6 +26,7 @@ import type { Instruction } from './parser/Instruction.ts';
 import type {
     BacklogEntry,
     ChoiceResolver,
+    TextResolver,
     EngineAudio,
     EngineHooks,
     EngineRenderer,
@@ -38,7 +39,7 @@ export type { PuzzleResolver, SceneLoader };
 // ─── Constantes ───────────────────────────────────────────────────────────────
 
 /** Si se guarda durante una de estas, al cargar se empieza por ella. */
-const REPEATED_ON_LOAD: ReadonlySet<Instruction['type']> = new Set(['DIALOGUE', 'NARRATE', 'PUZZLE', 'CHOICE', 'GOTO', 'ENDING']);
+const REPEATED_ON_LOAD: ReadonlySet<Instruction['type']> = new Set(['DIALOGUE', 'NARRATE', 'PUZZLE', 'CHOICE', 'INPUT', 'GOTO', 'ENDING']);
 
 const AUTOSAVE_DEBOUNCE_MS     = 2500;
 const SKIP_ADVANCE_INTERVAL_MS = 30;
@@ -61,6 +62,7 @@ const AFTER_VOICE_MS = 600;
  * Dependencias externas inyectadas tras instanciar:
  * - `puzzleResolver` — abre puzzles y devuelve el resultado
  * - `choiceResolver` — muestra una elección y devuelve la opción elegida
+ * - `textResolver` — pide un texto al jugador y lo devuelve
  * - `sceneLoader`    — carga y ejecuta otra escena .dan
  *
  * @example
@@ -84,6 +86,7 @@ export class Dramaturge {
 
     puzzleResolver: PuzzleResolver | null = null;
     choiceResolver: ChoiceResolver | null = null;
+    textResolver: TextResolver | null = null;
     sceneLoader: SceneLoader | null = null;
     /** Avisa de cada línea leída. */
     onLineRead: (() => void) | null = null;
@@ -488,7 +491,7 @@ export class Dramaturge {
                 const instruction = this.instructions[this.currentIndex];
                 this.#resumeIndex = REPEATED_ON_LOAD.has(instruction.type) ? this.currentIndex : this.currentIndex + 1;
                 // La frase a la que responde una elección se vuelve a leer con ella.
-                if (instruction.type === 'CHOICE' && this.#lineIndex === this.currentIndex - 1) this.#resumeIndex = Math.max(this.#lineIndex, 0);
+                if ((instruction.type === 'CHOICE' || instruction.type === 'INPUT') && this.#lineIndex === this.currentIndex - 1) this.#resumeIndex = Math.max(this.#lineIndex, 0);
                 if (instruction.type === 'DIALOGUE' || instruction.type === 'NARRATE') this.#lineIndex = this.currentIndex;
                 this.currentIndex++;
                 this.#skipOrStop(instruction);
@@ -533,6 +536,7 @@ export class Dramaturge {
             getSkipMode:       () => this.skipMode,
             getPuzzleResolver: () => this.puzzleResolver,
             getChoiceResolver: () => this.choiceResolver,
+            getTextResolver:   () => this.textResolver,
             stopSkip:          () => { if (this.skipMode) this.#cancelSkipMode(); },
             getSceneLoader:    () => this.sceneLoader,
             coinsText:         (count) => coinsText(count, this.coinNames),

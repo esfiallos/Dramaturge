@@ -78,6 +78,14 @@ export interface ChoiceQuestion {
 /** Muestra las opciones y devuelve la posición de la elegida. */
 export type ChoiceResolver = (question: ChoiceQuestion) => Promise<number>;
 
+/** Lo que se le pide escribir al jugador. */
+export interface TextQuestion {
+    prompt: string;
+    /** Lo que vale si no escribe nada. Vacío: tiene que escribir algo. */
+    fallback: string;
+}
+export type TextResolver = (question: TextQuestion) => Promise<string>;
+
 /** Carga otra escena `.dan`. False si no se pudo: la historia se queda donde estaba. */
 export type SceneLoader = (target: string, transition: Transition | null) => Promise<boolean | void>;
 
@@ -123,6 +131,7 @@ export interface EngineHooks {
     getSkipMode(): boolean;
     getPuzzleResolver(): PuzzleResolver | null;
     getChoiceResolver(): ChoiceResolver | null;
+    getTextResolver(): TextResolver | null;
     /** Una elección siempre detiene el salto de texto. */
     stopSkip(): void;
     getSceneLoader(): SceneLoader | null;

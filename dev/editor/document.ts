@@ -356,7 +356,7 @@ const writing: Extension = [
 
 const FIELD_CLASS: Record<string, string> = {
     actor: 'actor', fact: 'pose', place: 'pose', names: 'actor', pose: 'pose', text: 'string', passText: 'string', failText: 'string', title: 'string',
-    time: 'time', duration: 'time', vo: 'time', key: 'flag', item: 'flag', value: 'bool',
+    time: 'time', duration: 'time', vo: 'time', key: 'flag', item: 'flag', value: 'bool', when: 'flag', counter: 'flag', amount: 'bool', fallback: 'string',
 };
 
 const highlight = StateField.define<DecorationSet>({
@@ -555,6 +555,10 @@ export function createScriptEditor({ parent, text, mode, onChange, onSelect, car
         },
         addOption(statement: Statement) {
             applyEdit(view, editing.addOption(...context(view.state), statement));
+        },
+        addCase(statement: Statement) {
+            const edit = editing.addCase(...context(view.state), statement);
+            if (edit) applyEdit(view, edit);
         },
         /** Sube o baja una opción sin salir de su elección. */
         moveOption(choice: Statement, position: number, step: -1 | 1) {
