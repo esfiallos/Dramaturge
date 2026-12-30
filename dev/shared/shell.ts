@@ -10,6 +10,7 @@ const PAGES: { id: string; label: string; icon: IconName; href: string }[] = [
     { id: 'puzzles',    label: 'Acertijos',  icon: 'puzzle', href: '/dev/puzzles.html' },
     { id: 'characters', label: 'Personajes', icon: 'people', href: '/dev/characters.html' },
     { id: 'places',     label: 'Lugares',    icon: 'image',  href: '/dev/places.html' },
+    { id: 'items',      label: 'Objetos',    icon: 'bag',    href: '/dev/items.html' },
     { id: 'gallery',    label: 'Galería',    icon: 'frame',  href: '/dev/gallery.html' },
     { id: 'title',      label: 'Título',     icon: 'title',  href: '/dev/title.html' },
     { id: 'story',      label: 'Historia',   icon: 'tapestry', href: '/dev/story.html' },

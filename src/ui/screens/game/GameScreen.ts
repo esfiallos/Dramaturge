@@ -20,6 +20,7 @@ export interface GameActions {
     onLookBack(): void;
     onLookForward(): void;
     onBacklog(): void;
+    onInventory(): void;
     onAuto(): void;
     onSkip(): void;
     onSave(): void;
@@ -47,9 +48,10 @@ export class GameScreen implements Screen {
 
     constructor(ui: InterfaceData, actions: GameActions) {
         this.menu = createMenu('hud', ui, {
-            back: actions.onLookBack, backlog: actions.onBacklog, auto: actions.onAuto,
+            back: actions.onLookBack, backlog: actions.onBacklog, inventory: actions.onInventory, auto: actions.onAuto,
             skip: actions.onSkip, save: actions.onSave, pause: actions.onPause,
         }, actions.onPanel, 'hud__btn');
+        this.setHasItems(false);
         this.menu.button('auto').title = t('Avanza solo al terminar cada línea');
         this.menu.button('skip').title = t('Salta el texto que ya leíste');
 
@@ -72,6 +74,11 @@ export class GameScreen implements Screen {
 
     setScene(label: string): void {
         this.#scene.textContent = label;
+    }
+
+    /** El botón de los objetos espera a que haya alguno. */
+    setHasItems(hasItems: boolean): void {
+        this.menu.button('inventory').hidden = !hasItems;
     }
 
     setReadingMode(mode: 'auto' | 'skip' | null): void {

@@ -24,6 +24,7 @@ function setup(puzzle: PuzzleData, answers: PuzzleAnswer[]) {
     };
     const db = {
         characters: { get: async (id: string) => (id === 'ana' ? ANA : undefined) },
+        items: { get: async (id: string) => (id === 'llave' ? { id, name: 'La llave', text: 'Pesa.' } : undefined) },
     } as unknown as GameContent;
     const state = new GameState();
     const load = async (id: string) => { if (id !== puzzle.id) throw new Error('no existe'); return puzzle; };
@@ -122,6 +123,28 @@ describe('PuzzleSystem', () => {
         const { system, state } = setup({ ...CHOICE, failCost: 5 }, [null]);
         await system.open('P1');
         expect(state.puzzleFails).toEqual({});
+    });
+    it('de historia: no hay límite de intentos ni forma de dejarlo, aunque el premio baje', async () => {
+        const { system, view } = setup({ ...CHOICE, required: true, attempts: 1, failCost: 6 }, [WRONG, WRONG, RIGHT]);
+        expect(await system.open('P1')).toEqual({ passed: true, score: 0 });
+        expect(view.ask.mock.calls[0][1].mustSolve).toBe(true);
+        expect(view.showVerdict.mock.calls.map(([{ mustRetry }]) => mustRetry)).toEqual([true, true, undefined]);
+    });
+    it('presentar un objeto: los enseña con su nombre y responde a cada equivocado', async () => {
+        const puzzle: PuzzleData = { ...CHOICE, required: true, answer: { type: 'item', item: 'llave', replies: [{ item: 'piedra', text: 'Es una piedra.' }] } };
+        const { system, view, state } = setup(puzzle, ['piedra', 'vela', 'llave']);
+        state.inventory.push('piedra', 'vela', 'llave');
+        expect((await system.open('P1')).passed).toBe(true);
+        expect(view.ask.mock.calls[0][1].items).toEqual([{ id: 'piedra', name: 'Piedra' }, { id: 'vela', name: 'Vela' }, { id: 'llave', name: 'La llave', text: 'Pesa.' }]);
+        expect(view.showVerdict.mock.calls.map(([{ explanation }]) => explanation)).toEqual(['Es una piedra.', undefined, undefined]);
+    });
+    it('de historia, pero sin llevar lo que pide: se puede dejar', async () => {
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+        const { system, view } = setup({ ...CHOICE, required: true, answer: { type: 'item', item: 'llave' } }, [null]);
+        expect((await system.open('P1')).passed).toBe(false);
+        expect(view.ask.mock.calls[0][1].mustSolve).toBe(false);
+        expect(warn).toHaveBeenCalled();
+        warn.mockRestore();
     });
     it('un acertijo que no se puede cargar no detiene la historia', async () => {
         const error = vi.spyOn(console, 'error').mockImplementation(() => {});

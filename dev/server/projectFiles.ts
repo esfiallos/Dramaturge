@@ -1,7 +1,7 @@
 // @ts-nocheck — corre en Node; el proyecto no incluye sus tipos.
 // dev/server/projectFiles.ts — plugin de Vite, solo en `npm run dev`:
 // el editor lista, abre y guarda escenas en public/scripts/, acertijos en public/puzzles/
-// guarda los personajes, los lugares, las portadas, la galería, el tapiz y los finales en public/characters.json, places.json, title.json, gallery.json, story.json y endings.json, los datos de las escenas en scenes.json y sus nombres antiguos en moved.json, y sube imágenes y voces a public/assets/.
+// guarda los personajes, los lugares, los objetos, las portadas, la galería, el tapiz y los finales en public/characters.json, places.json, items.json, title.json, gallery.json, story.json y endings.json, los datos de las escenas en scenes.json y sus nombres antiguos en moved.json, y sube imágenes y voces a public/assets/.
 
 import { createHash } from 'node:crypto';
 import { mkdir, readdir, readFile, realpath, unlink, writeFile } from 'node:fs/promises';
@@ -134,6 +134,8 @@ export function createHandler(publicDir) {
     const voices  = resolve(publicDir, 'assets/audio/voice');
     const characters = resolve(publicDir, 'characters.json');
     const places     = resolve(publicDir, 'places.json');
+    const items      = resolve(publicDir, 'items.json');
+    const itemImages = resolve(publicDir, 'assets/items');
     const titles     = resolve(publicDir, 'title.json');
     const gallery    = resolve(publicDir, 'gallery.json');
     const story      = resolve(publicDir, 'story.json');
@@ -338,7 +340,7 @@ export function createHandler(publicDir) {
             sounds:      await list(join(publicDir, 'assets/audio/se'), AUDIO),
             videos:      await list(join(publicDir, 'assets/video'), VIDEO),
             // Las que puede mostrar un acertijo o la interfaz, desde public/assets/.
-            images:      (await Promise.all(['puzzles', 'bg', 'cg', 'ui'].map(async (folder) =>
+            images:      (await Promise.all(['puzzles', 'items', 'bg', 'cg', 'ui'].map(async (folder) =>
                 (await list(join(publicDir, 'assets', folder), IMAGES, true)).map((name) => `${folder}/${name}`)))).flat(),
             sprites:     await list(sprites, IMAGES),
             spriteFolders: await listFolders(sprites),
@@ -352,8 +354,10 @@ export function createHandler(publicDir) {
             moved:       await readMoved(),
             flags:       flagsIn((await sceneTexts()).map(({ text }) => text)),
             puzzles:     await Promise.all((await list(puzzles, ['.json'])).filter((id) => PUZZLE_ID.test(id)).map(async (id) => {
-                try { return { id, title: String(JSON.parse(await read(join(puzzles, `${id}.json`))).title ?? '') }; }
-                catch { return { id, title: '' }; }
+                try {
+                    const { title, required } = JSON.parse(await read(join(puzzles, `${id}.json`)));
+                    return { id, title: String(title ?? ''), ...(required === true && { required }) };
+                } catch { return { id, title: '' }; }
             })),
         }),
 
@@ -412,6 +416,25 @@ export function createHandler(publicDir) {
         'GET /places': () => openList(places),
         'PUT /places': async (_path, request) => save(places, request, assertList('lugares', ({ name, backgrounds = [] }) =>
             typeof name === 'string' && name !== '' && Array.isArray(backgrounds) && backgrounds.every((background) => typeof background === 'string'))),
+        'GET /items': () => openList(items),
+        'PUT /items': async (_path, request) => save(items, request, assertList('objetos', ({ name }) => typeof name === 'string' && name !== '')),
+        /** Escenas y acertijos que nombran el objeto. */
+        'GET /item-uses': async (id) => {
+            if (!PUZZLE_ID.test(id ?? '')) throw new RequestError(400, 'ID no válido.');
+            const used = new RegExp(`\\binventory\\.(?:add|remove|has)\\s+${id}(?!\\w)`);
+            const named = [];
+            for (const puzzle of await list(puzzles, ['.json'])) {
+                try {
+                    const { answer } = JSON.parse(await read(join(puzzles, `${puzzle}.json`)));
+                    if (answer?.type === 'item' && [answer, ...(answer.replies ?? [])].some(({ item }) => item === id)) named.push(puzzle);
+                } catch { /* roto: lo avisa su editor */ }
+            }
+            return { scenes: (await sceneTexts()).filter(({ text }) => used.test(text.replace(/^\s*#.*$/gm, ''))).map(({ scene }) => scene), puzzles: named };
+        },
+        'PUT /item-image': async (name, request) => {
+            await addImage(itemImages, name, IMAGE_NAME, request);
+            return { src: `items/${name}` };
+        },
         'GET /titles': () => openList(titles),
         'PUT /titles': async (_path, request) => save(titles, request, assertList('portadas', ({ name }) => typeof name === 'string' && name !== '')),
         'GET /gallery': () => openList(gallery),

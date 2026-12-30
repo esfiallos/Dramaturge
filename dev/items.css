@@ -1,0 +1,17 @@
+#item-list { flex: 1; overflow-y: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(24rem, 1fr)); gap: 1rem; align-content: start; padding: .3rem 1.25rem 2rem; }
+#item-list > .blank { grid-column: 1 / -1; }
+.item { display: grid; grid-template-columns: 8.5rem 1fr; gap: 1rem; align-items: start; padding: 1rem; overflow: visible; }
+.item__picture { position: relative; display: grid; place-items: center; height: 8.5rem; padding: .3rem; text-align: center; color: var(--ink-soft); background: var(--paper-light); border: 2px dashed var(--line); border-radius: .8rem; cursor: pointer; }
+.item__picture:hover, .item__picture.is-over, .item__picture:focus-within { border-color: var(--teal); background: var(--teal-wash); }
+.item__picture img { max-width: 100%; max-height: 7.6rem; object-fit: contain; }
+.item__picture input { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer; }
+.item__side { display: grid; gap: .5rem; }
+.item__side select { width: 100%; }
+.item__fields { display: grid; gap: .6rem; min-width: 0; }
+.item__fields label { display: grid; gap: .2rem; color: var(--ink-soft); }
+.item :is(input:not([type="file"]), textarea, select) { width: 100%; min-width: 0; min-height: 38px; padding: .3rem .7rem; font: 400 1rem/1.4 var(--font-ui); color: var(--ink); background: var(--paper-light); border: 1.5px solid var(--line); border-radius: .6rem; }
+.item .item__name { font: 700 1.2rem var(--font-display); }
+.item textarea { resize: vertical; }
+.item__foot { grid-column: 1 / -1; display: flex; align-items: center; gap: .8rem; padding-top: .7rem; border-top: 1.5px solid var(--line); }
+.item__foot code { flex: 1; font: .85rem var(--font-code); color: var(--ink-soft); overflow-wrap: anywhere; }
+@media (max-width: 760px) { #item-list { grid-template-columns: 1fr; } }

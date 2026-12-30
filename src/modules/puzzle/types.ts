@@ -26,6 +26,8 @@ export type Piece =
     | { type: 'count' }
     | { type: 'notebook' };
 
+export interface ItemReply { item: string; text: string }
+
 export type AnswerSpec =
     | { type: 'choice'; options: string[]; correct: number[] }
     | { type: 'text';   accept: string[] }
@@ -39,7 +41,8 @@ export type AnswerSpec =
     /** Una casilla que empieza por `?` la rellena el jugador: `?7`. */
     | { type: 'grid';   cells: string[][] }
     | { type: 'point';  src: string; zones: Zone[] }
-    | { type: 'item';   item: string };
+    /** `replies`: qué se lee al presentar otra cosa. */
+    | { type: 'item';   item: string; replies?: ItemReply[] };
 
 export type PieceType = Piece['type'];
 export type AnswerType = AnswerSpec['type'];
@@ -57,6 +60,8 @@ export interface PuzzleFile {
     title: string;
     /** Enunciado. */
     text: string;
+    /** De historia: hay que resolverlo para seguir. Sin él es de paso, y se puede dejar. */
+    required?: boolean;
     pieces: Piece[];
     answer: AnswerSpec;
     /** De la más vaga a la más clara. */
@@ -71,7 +76,7 @@ export interface PuzzleFile {
     hintCost?: number;
     /** Monedas que cuesta abrir cada pista. */
     hintCoins?: number;
-    /** Intentos antes de darlo por fallado. Sin él, los que hagan falta. */
+    /** Intentos antes de darlo por fallado. Sin él, los que hagan falta. Uno de historia no lo usa. */
     attempts?: number;
     /** Por qué era esa la respuesta; se muestra al acertar. */
     explanation?: string;

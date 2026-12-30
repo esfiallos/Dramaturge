@@ -5,7 +5,7 @@ Motor propio de novela visual (misterio, aventura, mundo fantástico). **Dramatu
 ## Comandos
 
 - `npm run dev` (editor en `/dev/editor.html`, juego en `/`) · `npm test` · `npm run typecheck` · `npm run build` (tarda más de 1 min)
-- Un solo test: `npx vitest run tests/parser.test.js`
+- Un solo test: `npx vitest run tests/parser.test.ts`
 
 ## Dónde está cada cosa
 
@@ -37,6 +37,7 @@ Motor propio de novela visual (misterio, aventura, mundo fantástico). **Dramatu
 | Manchas / emociones / pasar la página | `src/modules/stage/splats.ts` / `moods.ts` / `paper.ts` (CSS en `overlays.css`) |
 | Fichas: pantalla / datos | `src/ui/screens/cast/` / `public/characters.json` |
 | Lugares y sus fondos: datos / página (`/dev/places.html`) y sus reglas | `public/places.json` / `dev/places.ts`, `dev/places/rules.ts` |
+| Objetos del jugador: datos / buscarlos / pantalla / página (`/dev/items.html`) | `public/items.json` / `src/core/items.ts` / `src/ui/screens/inventory/`, `src/ui/itemPicture.ts` / `dev/items.ts` |
 | Portadas y cuándo sale cada una: datos / página (`/dev/title.html`) y sus reglas / cuál toca | `public/title.json` / `dev/title.ts`, `dev/title/rules.ts` / `src/core/titles.ts` |
 | Mapa de ramas y avisos (`/dev/branches.html`): análisis de los guiones / página | `dev/branches/map.ts` (puro, con tests) / `dev/branches.ts` |
 | Finales: datos / página (`/dev/endings.html`) y sus reglas / cuál toca / evaluador de condiciones (también `if`) | `public/endings.json` / `dev/endings.ts`, `dev/endings/rules.ts` / `src/core/endings.ts` / `src/core/conditions.ts` |
@@ -73,4 +74,4 @@ Motor propio de novela visual (misterio, aventura, mundo fantástico). **Dramatu
 
 - No leer `dist/`, `node_modules/`, `package-lock.json`, `public/assets/` ni `docs/SINTAXIS.md` (obsoleto).
 - Los docs son largos: buscar la sección con grep y leer solo esa. `ARQUITECTURA.md` (motor), `KOEDAN.md` (lenguaje), `ACERTIJOS.md` (crear acertijos y añadir tipos), `BACKLOG.md` (historias `DRM-xxx`), `PRD.md` (producto), `rfc/KOEDAN-2.0.md`.
-- `InstructionExecutor.ts`, `Engine.ts` y `tests/integration.test.js` son grandes: leer por rangos.
+- `InstructionExecutor.ts`, `Engine.ts` y `tests/integration.test.ts` son grandes: leer por rangos.

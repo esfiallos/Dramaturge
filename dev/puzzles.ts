@@ -79,9 +79,9 @@ function showStatus() {
 function showList() {
     const puzzles = [...project.puzzles];
     if (open?.version === null) puzzles.push({ id: open.id, title: open.puzzle.title || 'Nuevo' });
-    byId('puzzle-list').replaceChildren(...puzzles.map(({ id, title }) => h('li', {},
+    byId('puzzle-list').replaceChildren(...puzzles.map(({ id, title, required }) => h('li', {},
         h('button', { type: 'button', 'aria-current': id === open?.id && 'true', on: { click: () => id !== open?.id && load(id) } },
-            h('strong', {}, id), h('span', {}, title || 'Sin título')))));
+            h('strong', {}, id), h('span', {}, title || 'Sin título'), required ? h('small', { class: 'story-tag' }, 'De historia') : null))));
     if (!puzzles.length) byId('puzzle-list').replaceChildren(h('li', { class: 'blank' }, 'Todavía no hay ninguno.'));
 }
 

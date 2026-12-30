@@ -28,6 +28,7 @@ function mapAnswer(answer: AnswerSpec, map: TextMap): AnswerSpec {
             ...(answer.extra && { extra: answer.extra.map(map) }),
         };
         case 'grid':    return { ...answer, cells: answer.cells.map((row) => row.map(map)) };
+        case 'item':    return { ...answer, ...(answer.replies && { replies: answer.replies.map((reply) => ({ ...reply, text: map(reply.text) })) }) };
         default:        return customAnswers.get(answer.type)?.texts?.(answer, map) ?? answer;
     }
 }

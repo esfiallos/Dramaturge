@@ -54,6 +54,8 @@ export function validatePuzzle(data: unknown): Problem[] {
     if (isBadNumber(puzzle.hintCoins)) report('error', 'hintCoins', 'Las monedas de la pista deben ser un número entero, 0 o más.');
     if (isBadNumber(puzzle.hintCost)) report('error', 'hintCost', 'El coste de la pista debe ser un número entero, 0 o más.');
     if (puzzle.attempts !== undefined && (isBadNumber(puzzle.attempts) || puzzle.attempts < 1)) report('error', 'attempts', 'Hace falta al menos un intento.');
+    if (puzzle.required && puzzle.attempts !== undefined) report('warning', 'attempts', 'Es de historia: se puede fallar sin límite, y el de intentos no se usa.');
+    if (puzzle.required && !puzzle.hints?.length) report('warning', 'hints', 'Es de historia y no tiene pistas: quien se atasque no podrá seguir.');
     const { host } = puzzle;
     if (host !== undefined && !(isText(host?.character) && host.poses && (['thinking', 'pass', 'fail'] as const).every((pose) => isText(host.poses[pose])))) {
         report('error', 'host', 'Falta el personaje que acompaña o alguna de sus poses.');
@@ -168,6 +170,10 @@ function checkAnswer(spec: AnswerSpec, report: (message: string, severity?: Prob
         case 'item':
             if (!isText(spec.item) || !spec.item.trim()) report('Falta el objeto.');
             else if (!/^[\p{L}\d_]+$/u.test(spec.item)) report('El objeto se escribe sin espacios: llave_maestra.');
+            for (const { item, text } of spec.replies ?? []) {
+                if (!item || !isText(text) || !text.trim()) report('Hay una respuesta a otro objeto sin terminar.', 'warning');
+                else if (item === spec.item) report('Hay una respuesta para el objeto correcto: no se leerá.', 'warning');
+            }
             break;
         default:
             customAnswers.get((spec as AnswerSpec).type)?.check?.(spec, report);

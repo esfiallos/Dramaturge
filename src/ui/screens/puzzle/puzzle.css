@@ -101,7 +101,8 @@
 .screen--puzzle .puzzle__actions .ticket { min-width: 20rem; }
 .screen--puzzle .puzzle__link { padding: .3rem .8rem; font: 400 1.15rem var(--font-ui); color: var(--gold); background: none; border: 0; text-decoration: underline; text-underline-offset: .25em; cursor: pointer; }
 .screen--puzzle .puzzle__link:hover { filter: brightness(1.15); }
-.screen--puzzle .puzzle__link[hidden] { display: none; }
+.screen--puzzle .puzzle__must { align-self: center; font: italic 1.15rem var(--font-body); color: var(--gold); }
+.screen--puzzle .puzzle__link[hidden], .screen--puzzle .puzzle__must[hidden] { display: none; }
 
 .screen--puzzle .puzzle__choices { display: grid; gap: 1rem; }
 .screen--puzzle .puzzle__choices__option, .screen--puzzle .puzzle__items__option {
@@ -118,9 +119,13 @@
 .screen--puzzle .puzzle__input:focus { background: rgb(255 255 255 / .06); }
 .screen--puzzle .puzzle__input::placeholder { font-size: 1.6rem; font-style: italic; color: rgb(227 213 165 / .65); }
 
-.screen--puzzle .puzzle__items { display: flex; flex-wrap: wrap; justify-content: center; gap: 1rem; }
-.screen--puzzle .puzzle__items__option { display: grid; justify-items: center; align-content: center; gap: .7rem; width: 11.4rem; min-height: 9.5rem; padding: 1rem .6rem; font-size: 1.2rem; }
-.screen--puzzle .puzzle__item-icon .icon { width: 3.6rem; height: 3.6rem; stroke-width: 1.4; }
+.screen--puzzle .puzzle__items { display: flex; flex-wrap: wrap; justify-content: center; gap: .8rem; }
+.screen--puzzle .puzzle__items__option { display: grid; justify-items: center; align-content: center; gap: .7rem; width: 9.2rem; min-height: 9rem; padding: .8rem .4rem; font-size: 1.15rem; overflow-wrap: anywhere; }
+.screen--puzzle .puzzle__present { display: grid; gap: 1.2rem; }
+.screen--puzzle .puzzle__about { min-height: 3em; text-align: center; white-space: pre-line; }
+.screen--puzzle .item-picture { display: grid; place-items: center; height: 5rem; }
+.screen--puzzle .item-picture img { max-width: 100%; max-height: 5rem; object-fit: contain; }
+.screen--puzzle .item-picture .icon { width: 3.6rem; height: 3.6rem; stroke-width: 1.4; }
 .screen--puzzle .puzzle__empty { text-align: center; font: italic 1.5rem/1.5 var(--font-body); color: var(--gold); }
 
 /* ── Respuestas ── */

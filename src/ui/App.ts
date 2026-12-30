@@ -11,6 +11,7 @@ import type { TextQuestion, ChoiceQuestion } from '../core/EngineHooks.ts';
 import type { InterfaceData } from '../core/interface.ts';
 import { FlagHistory } from '../core/FlagHistory.ts';
 import { endingItems, loadReached, saveReached } from '../core/endings.ts';
+import { lookUp } from '../core/items.ts';
 import { galleryItems, type CgData } from '../core/gallery.ts';
 import { mapEnding } from '../core/texts.ts';
 import { Character } from '../core/models/Character.ts';
@@ -35,6 +36,7 @@ import { BacklogScreen } from './screens/backlog/BacklogScreen.ts';
 import { CastScreen } from './screens/cast/CastScreen.ts';
 import { GalleryScreen } from './screens/gallery/GalleryScreen.ts';
 import { GameScreen } from './screens/game/GameScreen.ts';
+import { InventoryScreen } from './screens/inventory/InventoryScreen.ts';
 import { PanelScreen } from './screens/panel/PanelScreen.ts';
 import { PauseScreen } from './screens/pause/PauseScreen.ts';
 import { TEXT_SIZES, loadTextSize, loadTextSpeed, saveTextSize, saveTextSpeed } from './preferences.ts';
@@ -98,6 +100,7 @@ export class App {
     readonly #settings: SettingsScreen;
     readonly #backlog: BacklogScreen;
     readonly #gallery: GalleryScreen;
+    readonly #inventory: InventoryScreen;
     readonly #cast: CastScreen;
     readonly #story: StoryScreen;
     readonly #panel: PanelScreen;
@@ -138,6 +141,7 @@ export class App {
             onLookBack: () => this.#lookBack(),
             onLookForward: () => { if (this.#services.engine.isLookingBack) this.#advance(); },
             onBacklog: () => this.#openBacklog(),
+            onInventory: () => this.#openInventory(),
             onAuto:    () => this.#toggleAuto(),
             onSkip:    () => this.#toggleSkip(),
             onSave:    () => this.#openSlots('save'),
@@ -148,6 +152,7 @@ export class App {
             onResume:   onBack,
             onSave:     () => this.#openSlots('save'),
             onLoad:     () => this.#openSlots('load'),
+            onInventory: () => this.#openInventory(),
             onCast:     () => this.#openCast(),
             onStory:    () => this.#openStory(),
             onBacklog:  () => this.#openBacklog(),
@@ -178,12 +183,13 @@ export class App {
         }, shared.languages);
         this.#backlog = new BacklogScreen({ onBack });
         this.#gallery = new GalleryScreen({ onBack });
+        this.#inventory = new InventoryScreen({ onBack });
         this.#cast = new CastScreen({ onBack });
         this.#story = new StoryScreen({ onBack });
         this.#panel = new PanelScreen(shared.ui.panels ?? [], { onBack });
 
         this.#screens.register(this.#title, this.#game, this.#pause, this.#slots,
-            this.#settings, this.#backlog, this.#gallery, this.#cast, this.#story, this.#panel);
+            this.#settings, this.#backlog, this.#gallery, this.#inventory, this.#cast, this.#story, this.#panel);
         this.puzzles = new PuzzleFlow(this.#screens, {
             points: shared.ui.points,
             coins: shared.ui.coins,
@@ -292,6 +298,9 @@ export class App {
         } else if (event.key.toLowerCase() === 'l' && !typing) {
             if (current === 'backlog') this.#back();
             else if (current === 'game') this.#openBacklog();
+        } else if (event.key.toLowerCase() === 'i' && !typing) {
+            if (current === 'inventory') this.#back();
+            else if (current === 'game') void this.#openInventory();
         } else if ((event.code === 'Space' || event.code === 'Enter') && current === 'game'
             && !typing && !target.closest?.('button, a')) {
             event.preventDefault();
@@ -379,6 +388,7 @@ export class App {
         else if (part.startsWith('panel:')) this.#openPanel(part.slice('panel:'.length));
         else if (part === 'game') {
             this.#screens.replace('game');
+            this.#game.setHasItems(true);
             this.#game.setScene('Capítulo 1');
             this.#services.engine.renderer.showLine({ speaker: 'Nombre', text: 'Así se lee un diálogo, con {rojo}rojo{/rojo}, {azul}azul{/azul} y {dorado}dorado{/dorado}.' }, false);
         }
@@ -400,6 +410,13 @@ export class App {
         this.#backlog.render(this.#services.engine.backlog);
         this.#screens.open('backlog');
         this.#backlog.scrollToEnd();
+    }
+
+    async #openInventory(): Promise<void> {
+        this.#stopReading();
+        const { content, engine } = this.#services;
+        this.#inventory.render(await lookUp(engine.state.inventory, content.items));
+        this.#screens.open('inventory');
     }
 
     async #openCast(): Promise<void> {
@@ -433,6 +450,7 @@ export class App {
     #updateSceneLabel(): void {
         if (this.#revealAll) return;
         this.#updatePanels();
+        this.#game.setHasItems(this.#services.engine.state.inventory.length > 0);
         this.#game.setScene(sceneLabel(this.#services.engine.state.currentFile));
     }
 

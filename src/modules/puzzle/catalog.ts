@@ -4,7 +4,9 @@
 import type { AnswerOf, AnswerType, CipherMethod, PieceOf, PieceType, PuzzleFile } from './types.ts';
 
 export type FieldKind =
-    | 'text' | 'textarea' | 'number' | 'toggle' | 'image' | 'item'
+    | 'text' | 'textarea' | 'number' | 'toggle' | 'image'
+    /** Un objeto del catálogo, y qué se lee al presentar otro. */
+    | 'item' | 'replies'
     /** Lista de textos. */
     | 'list'
     /** Método y clave juntos. */
@@ -139,8 +141,11 @@ export const ANSWERS: { [T in AnswerType]: Entry<AnswerOf<T>> } = {
         create: () => ({ type: 'point', src: '', zones: [] }),
     },
     item: {
-        label: 'Usar un objeto', help: 'Se elige algo del inventario.',
-        fields: [{ key: 'item', label: 'Objeto', kind: 'item', help: 'Como en el guion: `set inventory.add llave_maestra`.' }],
+        label: 'Presentar un objeto', help: 'Se elige algo de lo que se lleva.',
+        fields: [
+            { key: 'item', label: 'Objeto correcto', kind: 'item', help: 'El jugador debe llevarlo: dáselo antes en el guion con «Dar objeto».' },
+            { key: 'replies', label: 'Si presenta otra cosa', kind: 'replies', optional: true, help: 'Lo que se lee con cada objeto equivocado. Con los demás, solo «No era eso».' },
+        ],
         create: () => ({ type: 'item', item: '' }),
     },
 };
@@ -158,7 +163,7 @@ export const TEMPLATES: PuzzleTemplate[] = [
     { id: 'order',   label: 'Ordenar',         help: 'Reconstruir una secuencia.',                 pieces: [], answer: 'order' },
     { id: 'grid',    label: 'Cuadrícula',      help: 'Completar los números que faltan.',          pieces: [], answer: 'grid' },
     { id: 'point',   label: 'Señalar',         help: 'Encontrar un detalle en una imagen.',        pieces: [], answer: 'point' },
-    { id: 'item',    label: 'Objeto',          help: 'Usar algo del inventario.',                  pieces: [], answer: 'item' },
+    { id: 'item',    label: 'Presentar',       help: 'Elegir el objeto que hace falta.',            pieces: [], answer: 'item' },
 ];
 
 export function createPuzzle({ pieces, answer }: PuzzleTemplate): PuzzleFile {

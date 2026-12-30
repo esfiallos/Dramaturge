@@ -41,7 +41,7 @@ async function reload(): Promise<void> {
     const byScene = new Map(scripts.scenes.map(({ scene, text }) => [scene, text]));
     groups = collectTexts({
         scenes: project.sceneList.map(({ scene }) => ({ scene, name: sceneName(project.sceneList, scene), text: byScene.get(scene) ?? '' })),
-        puzzles: scripts.puzzles, characters: project.characters, places: project.places, titles, cgs: project.cgs, moments, endings: project.endings, ui,
+        puzzles: scripts.puzzles, characters: project.characters, places: project.places, items: project.items, titles, cgs: project.cgs, moments, endings: project.endings, ui,
         novel: [NOVEL.title, NOVEL.subtitle], engine: Object.keys(ENGINE),
     });
     file = languages.file;

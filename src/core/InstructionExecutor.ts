@@ -24,6 +24,7 @@ import { asText, valuesIn, withValues } from './values.ts';
 import { pickEnding } from './endings.ts';
 import { parseDuration } from './duration.ts';
 import { t } from './i18n.ts';
+import { lookUp } from './items.ts';
 import { splitArgs, storyCommand } from './storyCommands.ts';
 import { plainText } from './markup.ts';
 import { positionToX } from './stagePosition.ts';
@@ -278,8 +279,14 @@ export class InstructionExecutor {
         },
         INPUT: (instruction) => this.#askText(instruction),
 
-        INVENTORY_ADD: async (instruction) => {
-            this.#hooks.getState().addItem(instruction.item);
+        INVENTORY_ADD: async ({ item }) => {
+            const epoch = this.#epoch;
+            const state = this.#hooks.getState();
+            const isNew = !state.hasItem(item);
+            state.addItem(item);
+            if (!isNew || this.#hooks.getSkipMode()) return 'next';
+            const [{ name }] = await lookUp([item], this.#content.items);
+            if (epoch === this.#epoch) this.#renderer.showNotice(t('Consigues: {objeto}', { objeto: name }));
             return 'next';
         },
 

@@ -9,6 +9,7 @@ export interface PauseActions {
     onResume(): void;
     onSave(): void;
     onLoad(): void;
+    onInventory(): void;
     onCast(): void;
     onStory(): void;
     onBacklog(): void;
@@ -25,7 +26,7 @@ export class PauseScreen implements Screen {
 
     constructor(ui: InterfaceData, actions: PauseActions) {
         this.menu = createMenu('pause', ui, {
-            resume: actions.onResume, save: actions.onSave, load: actions.onLoad, cast: actions.onCast,
+            resume: actions.onResume, save: actions.onSave, load: actions.onLoad, inventory: actions.onInventory, cast: actions.onCast,
             story: actions.onStory, backlog: actions.onBacklog, settings: actions.onSettings, exit: actions.onExit,
         }, actions.onPanel);
         this.setHasStory(false);

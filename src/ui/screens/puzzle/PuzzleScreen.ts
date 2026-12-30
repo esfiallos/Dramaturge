@@ -25,6 +25,8 @@ export class PuzzleScreen implements Screen {
     readonly #area   = h('div', { class: 'puzzle__area' });
     readonly #hints  = h('div', { class: 'puzzle__hints', role: 'region', 'aria-label': t('Pistas'), hidden: true });
     readonly #hintButton: HTMLButtonElement;
+    readonly #giveUp: HTMLButtonElement;
+    readonly #must   = h('p', { class: 'puzzle__must' }, t('Hay que resolverlo para seguir'));
     readonly #points: PointNames | undefined;
     readonly #coins: PointNames | undefined;
     readonly #zoom: HTMLButtonElement;
@@ -39,7 +41,7 @@ export class PuzzleScreen implements Screen {
         this.#hintButton = h('button', { class: 'puzzle__link', type: 'button', 'aria-expanded': 'false', on: {
             click: () => this.#toggleHints(this.#hints.hidden),
         } });
-        const giveUp = h('button', { class: 'puzzle__link', type: 'button', on: {
+        this.#giveUp = h('button', { class: 'puzzle__link', type: 'button', on: {
             click: async () => { if (await options.confirmGiveUp()) this.#finish(null); },
         } }, t('Dejarlo sin resolver'));
         this.#zoom = h('button', { class: 'puzzle__zoom', type: 'button', 'aria-label': t('Cerrar imagen'), hidden: true, on: {
@@ -60,7 +62,7 @@ export class PuzzleScreen implements Screen {
             keydown: (event) => {
                 if (event.key === 'Enter' && (event.target as HTMLElement).matches('div[tabindex]')) form.requestSubmit();
             },
-        } }, this.#area, h('div', { class: 'puzzle__actions' }, this.#submit, h('div', {}, this.#hintButton, giveUp)));
+        } }, this.#area, h('div', { class: 'puzzle__actions' }, this.#submit, h('div', {}, this.#hintButton, this.#giveUp, this.#must)));
 
         this.root = h('section', { class: 'slate' },
             h('header', { class: 'puzzle__header' }, this.#meta, this.#title,
@@ -81,9 +83,11 @@ export class PuzzleScreen implements Screen {
         this.#area.querySelector<HTMLElement>('[data-focus]')?.focus({ preventScroll: true });
     }
 
-    #draw(puzzle: PuzzleData, { inventory, flags, playSound, host }: PuzzleSession): void {
+    #draw(puzzle: PuzzleData, { inventory, items, mustSolve, flags, playSound, host }: PuzzleSession): void {
         const tools = { inventory, flags, playSound };
         this.#answer = null;
+        this.#giveUp.hidden = mustSolve;
+        this.#must.hidden = !mustSolve;
         this.root.dataset.answer = puzzle.answer.type;
         this.root.toggleAttribute('data-pieces', puzzle.pieces.length > 0);
         this.#title.textContent = puzzle.title || t('Acertijo');
@@ -95,7 +99,7 @@ export class PuzzleScreen implements Screen {
             this.#zoom.hidden = false;
             this.#zoom.focus();
         }, tools));
-        this.#area.replaceChildren(renderAnswer(puzzle.answer, { ...tools, set: (answer) => this.#setAnswer(answer) }));
+        this.#area.replaceChildren(renderAnswer(puzzle.answer, { ...tools, items, set: (answer) => this.#setAnswer(answer) }));
         this.#area.scrollTop = this.#pieces.parentElement!.scrollTop = 0;
         this.#toggleHints(false);
     }

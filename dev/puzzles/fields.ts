@@ -2,7 +2,7 @@
 
 import { isBlank, wheelSymbols } from '../../src/modules/puzzle/answers.ts';
 import { CIPHERS, type Field, type FieldKind } from '../../src/modules/puzzle/catalog.ts';
-import { type AnswerOf, type Cipher, CIPHER_METHODS, type Zone } from '../../src/modules/puzzle/types.ts';
+import { type AnswerOf, type Cipher, CIPHER_METHODS, type ItemReply, type Zone } from '../../src/modules/puzzle/types.ts';
 import { h } from '../../src/ui/dom.ts';
 import { icon } from '../../src/ui/icons.ts';
 import { type Project, uploadImage } from '../project.ts';
@@ -70,13 +70,18 @@ const toFileName = (name: string) => {
     return `${base.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\w-]+/g, '_').replace(/^_+|_+$/g, '') || 'imagen'}.${extension}`;
 };
 
+const itemOptions = ({ items }: Project) => items.map(({ id, name }) => ({ value: id, label: name }));
+
 const CONTROLS: Record<FieldKind, Control> = {
     text: (target, { key, label }, { changed }) => textInput(target[key] ?? '', label, (value) => { target[key] = value; changed(); }),
 
-    item: (target, { key, label }, { changed }) => {
-        const input = textInput(target[key] ?? '', label, (value) => { target[key] = value.trim().replace(/\s+/g, '_'); changed(); }, { spellcheck: 'false', placeholder: 'llave_maestra' });
-        return input;
-    },
+    item: (target, { key, label }, { project, changed }) => h('div', { class: 'item-field' },
+        selectInput(target[key] ?? '', label, itemOptions(project), (value) => { target[key] = value; changed(); }),
+        h('a', { class: 'btn', target: 'dan-items', href: '/dev/items.html', html: `${icon('pen')}Objetos` })),
+
+    replies: (target, { key }, context) => rows<ItemReply>(target[key] ??= [], 0, () => ({ item: '', text: '' }), 'Añadir respuesta', context, (reply, i) => [
+        selectInput(reply.item, `Objeto ${i + 1}`, itemOptions(context.project), (value) => { reply.item = value; context.changed(); }),
+        textInput(reply.text, `Lo que se lee ${i + 1}`, (value) => { reply.text = value; context.changed(); }, { placeholder: 'Entra, pero no gira.' })]),
 
     textarea: (target, { key, label }, { changed }) => {
         const area = h('textarea', { rows: 3, 'aria-label': label, on: { input: () => { target[key] = area.value; changed(); } } });

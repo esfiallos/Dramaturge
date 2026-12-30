@@ -103,9 +103,10 @@ Node.js 22.12+ o 24 (requisito de Vitest 5). Sin otras dependencias de sistema.
 | `src/core/parser/Grammar.ts` | — | Regex nombrados por tipo de instrucción Koedan |
 | `src/core/parser/Parser.ts` | `KParser` | Table-Driven · 3 pases: match, `parallel`, if/else/endif → COND_JUMP/JUMP · `outline()` para el editor |
 | `src/core/lang/` | — | Catálogo de comandos · formato canónico · avisos de contenido inexistente · «Probar desde aquí» |
-| `src/core/database/db.ts` | `db` | Schema Dexie v3 tipado (`CgEntry`…) · tablas: characters · saves · gallery |
+| `src/core/database/db.ts` | `db` | Schema Dexie v4 tipado (`CgEntry`…) · tablas: saves · gallery |
 | `public/characters.json` | — | Personajes y sus poses · se edita en `/dev/characters.html` · lo lee `src/core/content.ts` |
 | `public/places.json` | — | Lugares, sus fondos y su tarjeta (`card place`) · se editan en `/dev/places.html` |
+| `public/items.json` | — | Objetos del jugador: nombre, imagen y descripción · se editan en `/dev/items.html` · los busca `src/core/items.ts` |
 | `public/gallery.json` | — | Ilustraciones desbloqueables, su orden y su pista · se editan en `/dev/gallery.html` |
 | `public/story.json` | — | Momentos del tapiz · se editan en `/dev/story.html` · los decide `src/core/story.ts` |
 | `public/endings.json` | — | Finales y sus reglas · se editan en `/dev/endings.html` · elige `src/core/endings.ts` |
@@ -131,6 +132,7 @@ Node.js 22.12+ o 24 (requisito de Vitest 5). Sin otras dependencias de sistema.
 | `editor.html` / `editor.ts`, `editor/` | `/dev/editor.html` | Editor de guiones: escritura visual o código · fichas · menú `/` · guarda en `public/scripts/` · revisión · vista previa · guion de voces (CSV) |
 | `characters.html` / `characters.ts` | `/dev/characters.html` | Personajes: subir imágenes, elegir poses, revisión de errores y guardado en el proyecto |
 | `places.html` / `places.ts` | `/dev/places.html` | Lugares: nombre, frase de su tarjeta y fondos de cada uno |
+| `items.html` / `items.ts` | `/dev/items.html` | Objetos que el jugador puede llevar y presentar |
 | `gallery.html` / `gallery.ts` | `/dev/gallery.html` | Galería: ilustraciones que se desbloquean, su pista y dónde se consiguen |
 | `branches.html` / `branches.ts` | `/dev/branches.html` | Ramas: mapa de escenas, qué cambia cada elección y avisos. Sale de los guiones |
 | `story.html` / `story.ts` | `/dev/story.html` | Tapiz de la historia: momentos, cuándo se tejen y vista previa |
@@ -287,6 +289,7 @@ Ver [`docs/ARQUITECTURA.md`](docs/ARQUITECTURA.md) para el schema completo y reg
 - Modo automático — avanza solo a velocidad configurable
 - Modo skip — salta hasta el punto de mayor progreso y para solo
 - Backlog — historial de diálogos estilo Umineko (tecla `L`, máx 80 entradas)
+- Objetos — lo que lleva el jugador, con imagen y descripción (tecla `I`)
 
 **Audio:**
 - 3 canales independientes: BGM · voces · efectos
@@ -320,6 +323,7 @@ Ver [`docs/ARQUITECTURA.md`](docs/ARQUITECTURA.md) para el schema completo y reg
 | `/dev/editor.html` | Editor de scripts `.dan` con vista previa, revisión y guion de voces (CSV) |
 | `/dev/characters.html` | Personajes: subir imágenes, elegir poses, revisión de errores y guardado en el proyecto |
 | `/dev/places.html` | Lugares y los fondos de cada uno |
+| `/dev/items.html` | Objetos del jugador |
 | `/dev/gallery.html` | Galería: ilustraciones que se desbloquean |
 | `/dev/branches.html` | Ramas: mapa de la historia, decisiones y avisos |
 | `/dev/story.html` | Historia: tapiz con los momentos importantes |

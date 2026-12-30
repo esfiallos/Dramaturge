@@ -129,6 +129,26 @@ it('guarda los lugares en places.json y rechaza listas rotas', async () => {
     for (const bad of [{}, [{ id: 'a b', name: 'x' }], [{ id: 'a' }], [faro, faro], [{ ...faro, backgrounds: 'forest' }], [{ ...faro, backgrounds: [1] }]]) expect((await put(bad, version)).status).toBe(400);
 });
 
+it('guarda los objetos, sube su imagen y dice dónde se usan', async () => {
+    const put = (list, version) => fetch(`${base}/items`, { method: 'PUT', body: JSON.stringify({ text: JSON.stringify(list), version }) });
+    const farol = { id: 'farol', name: 'Farol' };
+    const { version } = await (await put([farol], null)).json();
+    expect(JSON.parse(await readFile(join(folder, 'items.json'), 'utf8'))).toEqual([farol]);
+    for (const bad of [{}, [{ id: 'a b', name: 'x' }], [{ id: 'a' }], [farol, farol]]) expect((await put(bad, version)).status).toBe(400);
+
+    const png = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0]);
+    expect(await (await at('item-image', 'farol.png', { method: 'PUT', body: png })).json()).toEqual({ src: 'items/farol.png' });
+    expect((await at('item-image', '../farol.png', { method: 'PUT', body: png })).status).toBe(400);
+    expect((await (await fetch(`${base}/content`)).json()).images).toContain('items/farol.png');
+
+    await writeFile(join(folder, 'scripts/cap01/farol.dan'), 'set inventory.add farola\noption "Usarlo" if inventory.has farol');
+    await writeFile(join(folder, 'scripts/cap01/farola.dan'), '# set inventory.add farol\nset inventory.add farola');
+    await writeFile(join(folder, 'puzzles/F01.json'), '{"title":"x","required":true,"answer":{"type":"item","item":"vela","replies":[{"item":"farol","text":"No."}]}}');
+    expect(await (await at('item-uses', 'farol')).json()).toEqual({ scenes: ['cap01/farol'], puzzles: ['F01'] });
+    expect((await (await fetch(`${base}/content`)).json()).puzzles).toContainEqual({ id: 'F01', title: 'x', required: true });
+    await Promise.all(['scripts/cap01/farol.dan', 'scripts/cap01/farola.dan', 'puzzles/F01.json'].map((name) => rm(join(folder, name))));
+});
+
 it('dice qué escenas presentan un lugar', async () => {
     await writeFile(join(folder, 'scripts/cap01/faro.dan'), 'narrate "Llegan."\n  card place faro 2s');
     await writeFile(join(folder, 'scripts/cap01/farola.dan'), '# card place faro\ncard place farola');

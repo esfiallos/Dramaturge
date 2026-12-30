@@ -41,6 +41,7 @@ interface Callbacks {
 }
 
 const CUSTOM = '*';
+const ITEM_COMMANDS = ['item-add', 'item-remove', 'if-item'];
 const PLACES: Option[] = [
     { value: 'left', label: 'Izquierda' }, { value: 'center', label: 'Centro' }, { value: 'right', label: 'Derecha' },
 ];
@@ -82,8 +83,9 @@ export function createInspector(container: HTMLElement, { onChange, onRemove, vo
             case 'sound':      return plain(project.sounds);
             case 'command':    return storyCommands().map(({ name, label, usage }) => ({ value: name, label: usage ? `${label}: ${usage}` : label }));
             case 'video':      return plain(project.videos ?? []);
-            case 'puzzle':     return project.puzzles.map(({ id, title }) => ({ value: id, label: `${id}: ${title}` }));
+            case 'puzzle':     return project.puzzles.map(({ id, title, required }) => ({ value: id, label: `${id}: ${title}${required ? ' (de historia)' : ''}` }));
             case 'place':      return (project.places ?? []).map(({ id, name }) => ({ value: id, label: name }));
+            case 'item':       return project.items.map(({ id, name }) => ({ value: id, label: name }));
             case 'cg':         return (project.cgs ?? []).map(({ id, title }) => ({ value: id, label: title }));
             case 'ending':     return (project.endings ?? []).map(({ id, name }) => ({ value: id, label: name }));
             case 'fact':       return (project.actors.find(({ id }) => id === values.actor)?.facts ?? []).map(({ id, label }) => ({ value: id, label: label || id }));
@@ -163,9 +165,10 @@ export function createInspector(container: HTMLElement, { onChange, onRemove, vo
     }
 
     /** Lo que dice una tarjeta o un dato se escribe en Personajes o en Lugares. */
-    function dossierLink(command: string, { actor = '' }: Values): string {
+    function dossierLink(command: string, { actor = '', if: kind }: Values): string {
         const link = (page: string, query: string, label: string) => `<div class="links"><a class="btn" target="dan-${page}" href="/dev/${page}.html${query}">${icon('pen')}${label}</a></div>`;
         if (command === 'place') return link('places', '', 'Editar los lugares');
+        if (ITEM_COMMANDS.includes(command) || (command === 'option' && kind === 'item')) return link('items', '', 'Crear o editar objetos');
         if (command === 'cg' || command === 'picture') return link('gallery', '', 'Editar la galería');
         if (command === 'background') return link('places', '', 'Clasificar los fondos');
         return command === 'card' || command === 'reveal' ? link('characters', `?id=${encodeURIComponent(actor)}`, 'Editar su ficha') : '';
@@ -323,7 +326,7 @@ export function createInspector(container: HTMLElement, { onChange, onRemove, vo
 
         // Otra condición pide otros datos: los anteriores no valen.
         const values: Values = current.instruction.type === 'OPTION' && field.key === 'if'
-            ? { text: current.instruction.text, if: value } : { ...valuesOf(current.instruction), [field.key]: value };
+            ? { text: current.instruction.text, if: value, ...(value === 'item' && project.items.length && { item: project.items[0].id }) } : { ...valuesOf(current.instruction), [field.key]: value };
         if (field.key === 'actor') {
             const poses = project.actors.find(({ id }) => id === value)?.poses ?? [];
             if ('pose' in values && !poses.includes(values.pose!)) values.pose = poses[0] ?? values.pose;

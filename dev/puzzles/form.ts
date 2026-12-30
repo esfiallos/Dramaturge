@@ -118,7 +118,7 @@ export function createForm(container: HTMLElement, onChange: () => void) {
                 fieldRow(puzzle, { key: 'failCost', label: 'Por fallo', kind: 'number' }, scoring),
                 fieldRow(puzzle, { key: 'minScore', label: 'Mínimo', kind: 'number' }, scoring)),
             example,
-            fieldRow(puzzle, { key: 'attempts', label: 'Límite de intentos', kind: 'number', optional: true, help: 'Vacío: se puede fallar sin límite. Al agotarlos, la historia sigue como fallado.' }, scoring),
+            puzzle.required && puzzle.attempts === undefined ? null : fieldRow(puzzle, { key: 'attempts', label: 'Límite de intentos', kind: 'number', optional: true, help: 'Vacío: se puede fallar sin límite. Al agotarlos, la historia sigue como fallado.' }, scoring),
             fieldRow(puzzle, { key: 'explanation', label: 'Explicación', kind: 'textarea', optional: true, help: 'Aparece al acertar: por qué era esa la respuesta.' }, context)]);
     }
 
@@ -144,7 +144,12 @@ export function createForm(container: HTMLElement, onChange: () => void) {
         container.replaceChildren(
             card('title', 'Enunciado', null, [
                 fieldRow(puzzle, { key: 'title', label: 'Título', kind: 'text' }, context),
-                fieldRow(puzzle, { key: 'text', label: 'Lo que se pregunta', kind: 'textarea' }, context)]),
+                fieldRow(puzzle, { key: 'text', label: 'Lo que se pregunta', kind: 'textarea' }, context),
+                h('div', { class: 'row' }, h('span', { class: 'row__label' }, 'Tipo'),
+                    selectInput(puzzle.required ? 'story' : 'side', 'Tipo', [{ value: 'side', label: 'De paso: se puede dejar' }, { value: 'story', label: 'De historia: obligatorio' }], (kind) => {
+                        puzzle.required = kind === 'story' || undefined;
+                        redraw();
+                    }), h('small', {}, puzzle.required ? 'Se puede fallar sin límite. Fallar y abrir pistas rebajan el premio, pero no lo saltan.' : 'Si el jugador lo deja, no gana nada y la historia sigue.'))]),
             ...puzzle.pieces.map(pieceCard), pieceMenu(), answerCard(), hintsCard(), scoreCard(), hostCard());
         container.scrollTop = scrollTop;
     }

@@ -60,7 +60,25 @@ símbolos. Alfabeto de 27 letras con Ñ; las tildes se quitan al cifrar.
 | Emparejar | `match` | Quién llevaba qué. Admite elementos que sobran |
 | Cuadrícula | `grid` | Cuadros mágicos, crucigramas numéricos |
 | Señalar en una imagen | `point` | Buscar un detalle. Las zonas se dibujan sobre la imagen |
-| Usar un objeto | `item` | Algo del inventario |
+| Presentar un objeto | `item` | Elegir, de lo que se lleva, lo que hace falta. Cada objeto equivocado puede tener su respuesta |
+
+## De historia o de paso
+
+Se elige en la ficha, en **Tipo**:
+
+| Tipo | En el archivo | Qué pasa |
+|---|---|---|
+| **De paso** | nada | Se puede dejar sin resolver. No da premio y la historia sigue con el texto de `fail` |
+| **De historia** | `"required": true` | Hay que resolverlo para seguir. Se falla sin límite; el premio baja, pero no se salta |
+
+- Ponle pistas a los de historia: quien se atasque no tiene otra salida. La revisión avisa si no hay ninguna, y conviene que no todas cuesten monedas.
+- En uno de historia el texto de `fail` del guion no se lee nunca, aunque hay que escribirlo.
+- Si pide un objeto que el jugador no lleva, se puede dejar: así nadie queda encerrado. Dáselo antes en el guion.
+
+## Presentar un objeto
+
+Los objetos se crean en `/dev/items.html` y se dan con `set inventory.add`. El jugador los ve con su nombre, su imagen y lo que se lee al mirarlos.
+En **Si presenta otra cosa** (`replies`) se escribe lo que se lee con cada objeto equivocado; con los demás solo sale «No era eso».
 
 ## Pistas, puntos e intentos
 
@@ -96,3 +114,4 @@ Para añadirlo al motor:
 
 `public/scripts/pruebas/acertijos.dan` pasa por E01 a E05. En el editor de guion, **Jugar escena**
 la abre en el juego completo.
+`pruebas/objetos.dan` pasa por E07: de historia, y con respuesta propia para cada objeto equivocado.

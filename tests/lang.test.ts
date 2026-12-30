@@ -62,10 +62,10 @@ describe('formatScript', () => {
 });
 
 describe('catálogo', () => {
-    const FILL: Record<string, string> = { actor: 'valeria', pose: 'neutral', target: 'forest', param: 'track', puzzleId: 'P01', names: 'valeria', fact: 'secreto', place: 'mansion', cgId: 'reunion', video: 'intro' };
+    const FILL: Record<string, string> = { actor: 'valeria', pose: 'neutral', target: 'forest', param: 'track', puzzleId: 'P01', names: 'valeria', fact: 'secreto', place: 'mansion', cgId: 'reunion', video: 'intro', item: 'llave' };
     const filled = (values: Record<string, string | undefined>) =>
         Object.fromEntries(Object.entries(values).map(([key, value]) => [key, value || FILL[key] || 'Hola "tú"']));
-    const names = { actor: (id: string) => id, puzzle: (id: string) => id, scene: (id: string) => id, place: (id: string) => id, fact: (_: string, id: string) => id, cg: (id: string) => id, ending: (id: string) => id };
+    const names = { actor: (id: string) => id, puzzle: (id: string) => id, scene: (id: string) => id, place: (id: string) => id, fact: (_: string, id: string) => id, cg: (id: string) => id, ending: (id: string) => id, item: (id: string) => id };
 
     it.each(COMMANDS.map((command) => ({ id: command.id, command })))('$id se inserta como Koedan válido', ({ command }) => {
         if (!command.closing && ['ELSE', 'ELIF', 'ENDIF', 'END', 'OPTION', 'ENDCHOICE'].includes(command.type)) return;
@@ -114,6 +114,12 @@ describe('checkContent', () => {
         const problems = (source: string) => checkContent(source, parser.outline(source), known);
         expect(problems('card valeria\ncard place faro\nreveal valeria.miedo')).toEqual([]);
         expect(problems('card miki\ncard place fara\nreveal valeria.mied').map(({ line }) => line)).toEqual([1, 2, 3]);
+    });
+    it('comprueba los objetos, también en las condiciones', () => {
+        const problems = (source: string) => checkContent(source, parser.outline(source), { ...content, items: [{ id: 'llave', name: 'Llave' }] });
+        const script = (item: string) => `set inventory.add ${item}\nset inventory.remove ${item}\nif inventory.has ${item}\nendif\nchoice\n    option "A" if inventory.has ${item}\nendchoice`;
+        expect(problems(script('llave'))).toEqual([]);
+        expect(problems(script('lave')).map(({ line, suggestion }) => [line, suggestion])).toEqual([1, 2, 3, 6].map((line) => [line, '¿Quisiste decir `llave`?']));
     });
     it('distingue personaje y pose', () => {
         expect(check('valeria:rara "a"\nmiki:neutral "b"')).toHaveLength(2);

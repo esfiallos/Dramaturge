@@ -1,0 +1,17 @@
+[
+    {
+        "id": "llave_maestra",
+        "name": "Llave maestra",
+        "text": "Estaba al pie del árbol más viejo del bosque. Tiene una A grabada."
+    },
+    {
+        "id": "llave_del_farolero",
+        "name": "Llave del farolero",
+        "text": "Huele a aceite de lámpara."
+    },
+    {
+        "id": "piedra_lisa",
+        "name": "Piedra lisa",
+        "text": "Perfecta para lanzarla."
+    }
+]

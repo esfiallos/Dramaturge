@@ -3,16 +3,16 @@
 import type { PlaceData } from '../../src/core/content.ts';
 import type { EndingData } from '../../src/core/endings.ts';
 import type { CgData } from '../../src/core/gallery.ts';
+import { type ItemData, itemLabel } from '../../src/core/items.ts';
 import type { CharacterData } from '../../src/core/models/Character.ts';
 import { KParser } from '../../src/core/parser/Parser.ts';
 import type { StoryMoment } from '../../src/core/story.ts';
 import type { InterfaceData } from '../../src/core/interface.ts';
-import { mapCg, mapCharacter, mapEnding, mapInterface, mapMoment, mapPlace, mapTitle, type TextMap } from '../../src/core/texts.ts';
+import { mapCg, mapCharacter, mapEnding, mapInterface, mapItem, mapMoment, mapPlace, mapTitle, type TextMap } from '../../src/core/texts.ts';
 import type { TitleVersion } from '../../src/core/titles.ts';
 import { mapPuzzle } from '../../src/modules/puzzle/texts.ts';
 import type { PuzzleFile } from '../../src/modules/puzzle/types.ts';
 import { sceneLabel } from '../../src/ui/sceneLabel.ts';
-import { itemLabel } from '../../src/ui/screens/puzzle/answers.ts';
 
 export type Texts = Record<string, string>;
 
@@ -25,6 +25,7 @@ export interface TextSources {
     puzzles: { id: string; text: string }[];
     characters: CharacterData[];
     places: PlaceData[];
+    items: ItemData[];
     titles: TitleVersion[];
     cgs: CgData[];
     moments: StoryMoment[];
@@ -41,7 +42,7 @@ export interface TextSources {
 const translatable = (text: string) => /\p{L}/u.test(text);
 
 /** Los textos de un guion, en orden. */
-export function sceneTexts(script: string, names: Record<string, string>): TextEntry[] {
+export function sceneTexts(script: string, names: Record<string, string>, items: ItemData[] = []): TextEntry[] {
     return new KParser().outline(script.replace(/\r\n/g, '\n')).flatMap(({ instruction }): TextEntry[] => {
         switch (instruction.type) {
             case 'DIALOGUE': return [{ text: instruction.text, note: names[instruction.actor] ?? instruction.actor }];
@@ -50,7 +51,7 @@ export function sceneTexts(script: string, names: Record<string, string>): TextE
             case 'INPUT':    return [{ text: instruction.text, note: 'Pregunta' }, ...(instruction.fallback ? [{ text: instruction.fallback, note: 'Respuesta por defecto' }] : [])];
             case 'PUZZLE':   return [{ text: instruction.passText, note: 'Acertijo resuelto' }, { text: instruction.failText, note: 'Acertijo sin resolver' }];
             case 'ACT':      return [{ text: instruction.title, note: 'Título del acto' }];
-            case 'INVENTORY_ADD': return [{ text: itemLabel(instruction.item), note: 'Objeto' }];
+            case 'INVENTORY_ADD': return items.some(({ id }) => id === instruction.item) ? [] : [{ text: itemLabel(instruction.item), note: 'Objeto' }];
             default: return [];
         }
     });
@@ -70,10 +71,11 @@ export function collectTexts(sources: TextSources): TextGroup[] {
         try { return collect('Acertijo', (map) => mapPuzzle(JSON.parse(text) as PuzzleFile, map)); } catch { return []; /* roto: lo avisa su editor */ }
     };
     const groups: TextGroup[] = [
-        ...sources.scenes.map(({ scene, name, text }): TextGroup => ({ id: `scene:${scene}`, name, kind: 'story', entries: sceneTexts(text, names) })),
+        ...sources.scenes.map(({ scene, name, text }): TextGroup => ({ id: `scene:${scene}`, name, kind: 'story', entries: sceneTexts(text, names, sources.items) })),
         ...sources.puzzles.map((item): TextGroup => ({ id: `puzzle:${item.id}`, name: `Acertijo ${item.id}`, kind: 'story', entries: puzzle(item) })),
         { id: 'characters', name: 'Personajes', kind: 'data', entries: sources.characters.flatMap((item) => collect(item.name, (map) => mapCharacter(item, map))) },
         { id: 'places', name: 'Lugares', kind: 'data', entries: sources.places.flatMap((item) => collect('Lugar', (map) => mapPlace(item, map))) },
+        { id: 'items', name: 'Objetos', kind: 'data', entries: sources.items.flatMap((item) => collect('Objeto', (map) => mapItem(item, map))) },
         { id: 'title', name: 'Portadas', kind: 'data', entries: [
             ...sources.novel.map((text) => ({ text, note: 'Título de la novela' })),
             ...sources.titles.flatMap((item) => collect(`Portada ${item.name}`, (map) => mapTitle(item, map))),

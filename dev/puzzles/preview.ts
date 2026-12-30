@@ -33,7 +33,7 @@ async function play() {
         state = new GameState({
             coins: (puzzle.hintCoins ?? 0) * MAX_HINTS,
             // Objetos de relleno para que elegir el correcto no sea la única opción.
-            inventory: puzzle.answer.type === 'item' ? ['carta_antigua', puzzle.answer.item, 'farol'] : [],
+            inventory: puzzle.answer.type === 'item' ? [...new Set(['carta_antigua', ...(puzzle.answer.replies ?? []).map(({ item }) => item), puzzle.answer.item, 'farol'].filter(Boolean))] : [],
         });
         await system.open(puzzle.id);
     }

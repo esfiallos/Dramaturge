@@ -20,7 +20,7 @@ export type Group = 'text' | 'actor' | 'scene' | 'camera' | 'audio' | 'puzzle' |
 /** De dónde salen los valores posibles de un campo. */
 export type FieldKind =
     | 'actor' | 'pose' | 'background' | 'music' | 'sound' | 'puzzle' | 'scene' | 'transition'
-    | 'position' | 'target' | 'choice' | 'toggle' | 'duration' | 'number' | 'line' | 'text' | 'name' | 'voice' | 'cast' | 'place' | 'fact' | 'cg' | 'ending' | 'video' | 'color' | 'command';
+    | 'position' | 'target' | 'choice' | 'toggle' | 'duration' | 'number' | 'line' | 'text' | 'name' | 'voice' | 'cast' | 'place' | 'fact' | 'cg' | 'ending' | 'video' | 'color' | 'command' | 'item';
 
 export interface Field {
     key: string;
@@ -50,6 +50,7 @@ export interface Names {
     fact(actor: string, id: string): string;
     cg(id: string): string;
     ending(id: string): string;
+    item(id: string): string;
 }
 
 export interface Command {
@@ -167,7 +168,7 @@ const WHEN: Field = {
 const ADD_OP: Field = { key: 'op', label: 'Operación', kind: 'choice', options: choice({ '+=': 'Sumar', '-=': 'Restar' }) };
 const OPERATOR: Field = { key: 'op', label: 'Comparación', kind: 'choice', options: choice(OPERATORS) };
 const POINTS: Field = { key: 'value', label: 'Puntos', kind: 'number', step: 1 };
-const ITEM: Field = { key: 'item', label: 'Objeto', kind: 'name', help: 'El mismo nombre que pide el acertijo: llave_maestra.' };
+const ITEM: Field = { key: 'item', label: 'Objeto', kind: 'item', help: 'Se crean en su propia página, «Objetos».' };
 
 // ─── Piezas de los resúmenes ──────────────────────────────────────────────────
 
@@ -470,7 +471,7 @@ export const COMMANDS: Command[] = [
         fields: [
             { key: 'puzzleId', label: 'Acertijo', kind: 'puzzle' },
             { key: 'passText', label: 'Si acierta, se narra', kind: 'text' },
-            { key: 'failText', label: 'Si falla, se narra', kind: 'text' },
+            { key: 'failText', label: 'Si falla o lo deja, se narra', kind: 'text', help: 'En un acertijo de historia no se lee: hay que resolverlo.' },
         ],
         initial: { puzzleId: '', passText: 'Lo ha resuelto.', failText: 'No era eso.' },
         summary: (v, names) => `Acertijo ${v.puzzleId}: ${names.puzzle(v.puzzleId!)}`,
@@ -508,7 +509,7 @@ export const COMMANDS: Command[] = [
     },
     {
         id: 'if-item', type: 'IF_INVENTORY', group: 'logic', label: 'Si tiene un objeto', help: 'Muestra una parte solo si lleva el objeto.',
-        fields: [ITEM], initial: { item: 'objeto' }, closing: ['ELSE', 'ENDIF'], summary: (v) => `Si lleva ${v.item}`,
+        fields: [ITEM], initial: { item: '' }, closing: ['ELSE', 'ENDIF'], summary: (v, names) => `Si lleva ${names.item(v.item!)}`,
     },
     {
         id: 'if-score', type: 'IF_SCORE', group: 'logic', label: 'Si tiene puntos', help: 'Según los puntos de los acertijos.',
@@ -560,11 +561,11 @@ export const COMMANDS: Command[] = [
     },
     {
         id: 'item-add', type: 'INVENTORY_ADD', group: 'logic', label: 'Dar objeto', help: 'Lo añade al inventario.',
-        fields: [ITEM], initial: { item: 'objeto' }, summary: (v) => `Consigue ${v.item}`,
+        fields: [ITEM], initial: { item: '' }, summary: (v, names) => `Consigue ${names.item(v.item!)}`,
     },
     {
         id: 'item-remove', type: 'INVENTORY_REMOVE', group: 'logic', label: 'Quitar objeto', help: 'Lo saca del inventario.',
-        fields: [ITEM], initial: { item: 'objeto' }, summary: (v) => `Pierde ${v.item}`,
+        fields: [ITEM], initial: { item: '' }, summary: (v, names) => `Pierde ${names.item(v.item!)}`,
     },
     {
         id: 'coins', type: 'COINS', group: 'logic', label: 'Dar monedas', help: 'Sirven para abrir pistas en los acertijos que las piden.',

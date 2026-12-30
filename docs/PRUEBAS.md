@@ -20,6 +20,7 @@ Se abre el editor de guion. La terminal debe seguir abierta; `Ctrl + C` apaga el
 | Editor de acertijos | <http://localhost:5173/dev/puzzles.html> |
 | Personajes | <http://localhost:5173/dev/characters.html> |
 | Lugares | <http://localhost:5173/dev/places.html> |
+| Objetos | <http://localhost:5173/dev/items.html> |
 | Pantalla de título | <http://localhost:5173/dev/title.html> |
 | Depurar | <http://localhost:5173/dev/debug.html> |
 | Galería | <http://localhost:5173/dev/gallery.html> |
@@ -30,6 +31,7 @@ Se abre el editor de guion. La terminal debe seguir abierta; `Ctrl + C` apaga el
 | Música y sonidos | <http://localhost:5173/?escena=pruebas/audio> |
 | Texto animado, ilustraciones y filtros | <http://localhost:5173/?escena=pruebas/expresividad> |
 | Comando y acertijo propios | <http://localhost:5173/?escena=pruebas/extensiones> |
+| Objetos y acertijo de historia | <http://localhost:5173/?escena=pruebas/objetos> |
 | Estilos y elecciones | <http://localhost:5173/?escena=pruebas/elecciones> |
 
 `/?escena=<carpeta>/<escena>` abre el juego en esa escena. Solo existe en desarrollo. Empieza una

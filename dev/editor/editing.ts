@@ -477,6 +477,7 @@ export function initialValues(command: Command, before: Statement[], content: Pr
         else if (kind === 'puzzle') values[key] = pick(content.puzzles.map(({ id }) => id));
         else if (kind === 'scene')  values[key] = pick(content.scenes);
         else if (kind === 'place')  values[key] = pick((content.places ?? []).map(({ id }) => id));
+        else if (kind === 'item')   values[key] = pick((content.items ?? []).map(({ id }) => id));
         else if (kind === 'cg') {
             // La primera que la escena aún no enseñe ni desbloquee.
             const given = used.flatMap((i) => (i.type === 'UNLOCK' || i.type === 'CG_SHOW' ? [i.cgId] : []));
