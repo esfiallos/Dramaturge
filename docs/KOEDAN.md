@@ -120,6 +120,16 @@ mode adv
 
 El jugador puede releer las líneas anteriores con «Atrás», ←, RePág o la rueda del ratón. Solo cambia el texto: la escena, la música y las decisiones no se mueven.
 
+### Texto directo sobre la escena
+
+```
+mode screen
+narrate "Una narración larga, sin cuadro que tape la imagen."
+mode adv
+```
+
+`mode screen` funciona como `mode nvl`, pero sin página: el texto va sobre el fondo y los personajes, que se oscurecen un poco. Las letras son claras y llevan contorno, para leerse también sobre imágenes luminosas. Es lo indicado para narraciones largas; para frases cortas, `mode adv`. También admite `nvl clear`. Ensayo: `pruebas/texto`.
+
 ### Comillas dentro del texto
 
 Para escribir comillas dentro de un texto, se antepone una barra invertida: `\"`. Para escribir una barra invertida, `\\`.
@@ -471,26 +481,40 @@ Muestra las opciones y espera. Solo ocurre lo que hay bajo la elegida, hasta la 
 
 ```
 duel valeria vs detective 4s
+    poses valeria ok:sorpresa fail:triste
+    poses detective ok:idea fail:pensativa
     round "¡Va a por tu izquierda!"
         option "Esquivar" ok
         option "Bloquear"
-        option "Atacar"
+        hit
+            detective:pensativa "Vaya… lo has visto venir."
+        miss
+            detective:idea "Demasiado lento."
+    narrate "El farol parpadea. Ninguno aparta la mirada."
     round detective:idea "¡Ahora por arriba!" 2.5s
         option "Agacharse" ok
         option "Saltar"
+    round "¡Último golpe!"
+        option "Desarmarla" ok
+        option "Retroceder"
 endduel
 ```
 
-La pantalla se parte en dos, un personaje a cada lado. En cada ronda se lee un ataque y hay que responder antes de que se vacíe la barra. Es obligatorio: solo se sigue al ganar. Al fallar, o si se acaba el tiempo, **Intentar de nuevo** vuelve a la primera ronda.
+La pantalla se parte en dos, un personaje a cada lado; quien juega es el de la izquierda. Una cinta anuncia cada ronda, se lee un ataque y hay que responder antes de que se vacíe la barra.
+
+Ningún mensaje dice si se ha acertado: lo cuentan los gestos, el golpe y quién gana terreno. Se juegan todas las rondas y al final hay un recuento. **Se gana con más de la mitad: 2 de 3, 3 de 5.** Es obligatorio: al perder, **Intentar de nuevo** vuelve a la primera ronda.
 
 - **Respuesta buena:** `ok` detrás de la opción. Puede haber varias; sin ninguna, el editor avisa.
 - **Tiempo:** el de `duel` vale para todas las rondas; cada `round` puede llevar el suyo. Sin nada, 4 s. Empieza a contar cuando salen las opciones.
 - **Quién ataca:** el de la derecha. Para que sea el otro, o para cambiar su pose: `round valeria:triste "…"`.
-- **Poses:** `duel valeria:triste vs detective:idea`. Sin pose, la que tengan en escena. No hace falta que hayan entrado.
+- **Reacciones:** `poses` dice qué gesto pone cada uno cuando le sale bien (`ok`) y cuando le sale mal (`fail`). Es opcional: sin él, reaccionan solo con el movimiento.
+- **Contar algo entre rondas:** diálogos y narración, sin límite de tiempo. Bajo `hit`, si acierta; bajo `miss`, si falla o se acaba el tiempo; a la altura de `round`, siempre. Antes de la primera ronda también se puede, y al reintentar no se repite.
+- **La sangría cuenta aquí**, y solo aquí: tras un `miss`, una línea a la altura de `round` ya no es suya.
+- **Pose de entrada:** `duel valeria:triste vs detective:idea`. Sin pose, la que tengan en escena. No hace falta que hayan entrado.
 - **Las opciones cambian de orden** en cada intento: la pista tiene que estar en el texto o en la pose.
 - **La pausa** detiene el tiempo. Al cargar una partida guardada en un duelo, empieza de nuevo.
 - **Ajustes:** el jugador puede pedir el doble de tiempo o jugar sin límite.
-- Dentro solo van `round` y sus `option`. Lo que pase al ganar se escribe detrás de `endduel`.
+- Lo que pase al ganar se escribe detrás de `endduel`.
 
 Para probarlo: `pruebas/duelo`.
 

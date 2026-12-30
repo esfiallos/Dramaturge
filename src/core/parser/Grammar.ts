@@ -89,8 +89,8 @@ export const KDN_GRAMMAR = {
     // narrate "Texto de narración sin personaje."
     NARRATE: /^narrate\s+"(?<text>(?:[^"\\]|\\.)+)"/,
 
-    // mode nvl  |  mode adv
-    TEXT_MODE: /^mode\s+(?<mode>nvl|adv)$/,
+    // mode nvl  |  mode screen  |  mode adv
+    TEXT_MODE: /^mode\s+(?<mode>nvl|screen|adv)$/,
 
     // nvl clear
     NVL_CLEAR: /^nvl\s+clear$/,
@@ -246,6 +246,10 @@ export const KDN_GRAMMAR = {
     // Dentro de una ronda: option "Esquivar" ok
     DUEL_OPTION: /^option\s+"(?<text>(?:[^"\\]|\\.)+)"(?:\s+(?<ok>ok)\b)?/,
     ENDDUEL: /^endduel$/,
+    HIT:  /^hit$/,
+    MISS: /^miss$/,
+    // poses valeria ok:sorpresa fail:triste
+    POSES: /^poses\s+(?<actor>[a-zA-Z_]\w*)(?:\s+ok:(?<ok>\w+))?(?:\s+fail:(?<fail>\w+))?/,
 
     ELSE:  /^else$/,
     ENDIF: /^endif$/,

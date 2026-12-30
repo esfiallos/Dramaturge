@@ -171,7 +171,7 @@ function optionCondition(g: Groups, line: number): Condition | undefined {
 }
 
 /** Regla de una instrucción sin campos (`else`, `endif`, `end`). */
-function marker<T extends 'ELSE' | 'ENDIF' | 'END' | 'ENDCHOICE' | 'ENDDUEL'>(type: T, regex: RegExp): ParseRule {
+function marker<T extends 'ELSE' | 'ENDIF' | 'END' | 'ENDCHOICE' | 'ENDDUEL' | 'HIT' | 'MISS'>(type: T, regex: RegExp): ParseRule {
     return { type, regex, build: (_groups, line) => ({ type, line }) };
 }
 
@@ -199,6 +199,18 @@ function hasOpenQuote(line: string): boolean {
     const unescapedQuotes = (line.match(/\\.|"/g) ?? []).filter(token => token === '"');
     return unescapedQuotes.length % 2 === 1;
 }
+
+/** En un duelo: columna de la ronda y del `hit` o `miss` en que se está. */
+interface DuelBranch {
+    round: number;
+    part?: number;
+}
+
+/**
+ * ¿Lo escrito en esta columna es de `hit` o `miss`? Es el único sitio donde cuenta la
+ * sangría: al volver a la altura de `round`, se cuenta siempre. Sin sangrar nada, es suyo.
+ */
+const isInBranch = (column: number, { round, part }: DuelBranch) => part !== undefined && !(column <= round && column < part);
 
 /** Diálogo o narración sin nada entre las comillas. */
 const EMPTY_TEXT = /^(?:\w+:\w+|narrate)\s*""\s*(?:\[\w+\])?$/;
@@ -294,7 +306,7 @@ const PARSE_RULES: ParseRule[] = [
         actor: g.actor, pose: g.pose, text: g.text, vo: g.vo,
     })),
     rule('NARRATE', KDN_GRAMMAR.NARRATE, g => ({ text: g.text })),
-    rule('TEXT_MODE', KDN_GRAMMAR.TEXT_MODE, g => ({ mode: g.mode as 'nvl' | 'adv' })),
+    rule('TEXT_MODE', KDN_GRAMMAR.TEXT_MODE, g => ({ mode: g.mode as 'nvl' | 'screen' | 'adv' })),
     rule('NVL_CLEAR', KDN_GRAMMAR.NVL_CLEAR, () => ({})),
 
     // ── Escena y audio ─────────────────────────────────────────────────────
@@ -388,6 +400,9 @@ const PARSE_RULES: ParseRule[] = [
     })),
     rule('DUEL_OPTION', KDN_GRAMMAR.DUEL_OPTION, g => ({ text: g.text, ...(g.ok && { ok: true as const }) })),
     marker('ENDDUEL', KDN_GRAMMAR.ENDDUEL),
+    marker('HIT', KDN_GRAMMAR.HIT),
+    marker('MISS', KDN_GRAMMAR.MISS),
+    rule('POSES', KDN_GRAMMAR.POSES, g => ({ actor: g.actor, ...(g.ok && { ok: g.ok }), ...(g.fail && { fail: g.fail }) })),
     marker('ELSE',  KDN_GRAMMAR.ELSE),
     marker('ENDIF', KDN_GRAMMAR.ENDIF),
 ];
@@ -453,7 +468,7 @@ export class KParser {
         const diagnostics: Diagnostic[] = [];
 
         const matchedInstructions = this.#matchAllLines(scriptLines, diagnostics);
-        const groupedInstructions = this.#groupParallelBlocks(this.#groupDuels(matchedInstructions, diagnostics), diagnostics);
+        const groupedInstructions = this.#groupParallelBlocks(this.#groupDuels(matchedInstructions, scriptLines, diagnostics), diagnostics);
         const instructions        = this.#compileConditionalBlocks(groupedInstructions, diagnostics);
 
         diagnostics.sort((a, b) => a.line - b.line || a.column - b.column);
@@ -478,7 +493,7 @@ export class KParser {
         }
 
         /** Bloques abiertos y cuántos niveles ocupa cada uno: una elección, dos dentro de una opción. */
-        const blocks: { isChoice: boolean; isDuel?: boolean; levels: number }[] = [];
+        const blocks: { isChoice: boolean; isDuel?: boolean; levels: number; branch?: DuelBranch }[] = [];
         const depthNow = () => blocks.reduce((total, { levels }) => total + levels, 0);
         return all.map((entry) => {
             const { text, lineIndex, endLineIndex, isUnterminated } = entry;
@@ -513,6 +528,18 @@ export class KParser {
                 block.levels = 1;
                 depth = depthNow();
                 block.levels = 2;
+                block.branch = { round: entry.column };
+            } else if (block?.isDuel && (type === 'HIT' || type === 'MISS')) {
+                block.levels = 2;
+                depth = depthNow();
+                block.levels = 3;
+                if (block.branch) block.branch.part = entry.column;
+            } else if (block?.isDuel && (type === 'DIALOGUE' || type === 'NARRATE' || type === 'POSES')) {
+                if (type === 'POSES' || !block.branch || !isInBranch(entry.column, block.branch)) {
+                    block.levels = 1;
+                    if (block.branch) block.branch.part = undefined;
+                }
+                depth = depthNow();
             } else if (block?.isDuel && type === 'ENDDUEL') {
                 blocks.pop();
                 depth = depthNow();
@@ -653,10 +680,14 @@ export class KParser {
     // ─────────────────────────────────────────────────────────────────────────
 
     /** Pliega cada `duel … endduel` en una instrucción con sus rondas. */
-    #groupDuels(instructions: MatchedInstruction[], diagnostics: Diagnostic[]): MatchedInstruction[] {
+    #groupDuels(instructions: MatchedInstruction[], lines: string[], diagnostics: Diagnostic[]): MatchedInstruction[] {
         const output: MatchedInstruction[] = [];
         let open: DuelInstruction | null = null;
         let roundLine = 0;
+        /** Dónde va lo que se cuenta: en `hit`, en `miss` o para los dos. */
+        let part: 'hit' | 'miss' | null = null;
+        let branch: DuelBranch = { round: 0 };
+        const columnOf = (line: number) => (lines[line] ?? '').search(/\S/) + 1;
         /** Lo que no puede ir dentro se ejecuta después, para no perderlo. */
         let misplaced: MatchedInstruction[] = [];
 
@@ -696,6 +727,8 @@ export class KParser {
                 checkRound();
                 const { type: _type, line, ...round } = instruction;
                 roundLine = line;
+                part = null;
+                branch = { round: columnOf(line) };
                 open.rounds.push({ ...round, options: [] });
                 if (round.actor && round.actor !== open.left && round.actor !== open.right) {
                     problem(line, `${round.actor} no participa en este duelo.`, `Ataca ${open.left} o ${open.right}.`, 'warning');
@@ -704,14 +737,44 @@ export class KParser {
                 const round = open?.rounds.at(-1);
                 if (!round) problem(instruction.line, 'Esta opción no es de ninguna ronda.', 'Ponla debajo de un `round`.');
                 else round.options.push({ text: instruction.text, ...(instruction.ok && { ok: true }) });
+            } else if (type === 'HIT' || type === 'MISS') {
+                const name = type === 'HIT' ? 'hit' : 'miss';
+                const round = open?.rounds.at(-1);
+                if (!round) {
+                    problem(instruction.line, `\`${name}\` fuera de una ronda.`, 'Va detrás de las `option` de un `round`.');
+                    continue;
+                }
+                part = name;
+                branch.part = columnOf(instruction.line);
+                round[name] ??= [];
+            } else if (type === 'POSES') {
+                if (!open) {
+                    problem(instruction.line, '`poses` fuera de un duelo.', 'Va dentro de un bloque `duel … endduel`.');
+                    continue;
+                }
+                const { actor, ok, fail } = instruction;
+                if (actor !== open.left && actor !== open.right) problem(instruction.line, `${actor} no participa en este duelo.`, `Escribe ${open.left} o ${open.right}.`, 'warning');
+                open.poses = { ...open.poses, [actor]: { ...(ok && { ok }), ...(fail && { fail }) } };
             } else if (!open) {
                 output.push(instruction);
+            } else if (type === 'DIALOGUE' || type === 'NARRATE') {
+                const round = open.rounds.at(-1);
+                if (!round) {
+                    (open.before ??= []).push(instruction);
+                    continue;
+                }
+                if (!round.options.length) problem(instruction.line, 'Esto se leerá después de responder, no antes.', 'Escríbelo detrás de las `option`, o antes de `round`.', 'warning');
+                if (part && !isInBranch(columnOf(instruction.line), branch)) {
+                    part = null;
+                    branch.part = undefined;
+                }
+                (round[part ?? 'after'] ??= []).push(instruction);
             } else if (type === 'CHOICE') {
                 unclosed();
                 output.push(instruction);
             } else {
                 misplaced.push(instruction);
-                if (type !== 'UNKNOWN') problem(instruction.line, 'Esta instrucción no puede ir dentro de un duelo.', 'Solo admite `round` y sus `option`. Muévela fuera del bloque.');
+                if (type !== 'UNKNOWN') problem(instruction.line, 'Esta instrucción no puede ir dentro de un duelo.', 'Solo admite `poses`, `round`, `option`, `hit`, `miss`, diálogos y narración. Muévela fuera del bloque.');
             }
         }
         if (open) unclosed();
@@ -926,7 +989,7 @@ export class KParser {
                 closeChoice(frame);
                 openBlocks.pop();
 
-            } else if (instruction.type !== 'END' && instruction.type !== 'ENDDUEL' && instruction.type !== 'ROUND' && instruction.type !== 'DUEL_OPTION') { // ya se agruparon
+            } else if (instruction.type !== 'END' && instruction.type !== 'ENDDUEL' && instruction.type !== 'ROUND' && instruction.type !== 'DUEL_OPTION' && instruction.type !== 'HIT' && instruction.type !== 'MISS' && instruction.type !== 'POSES') { // ya se agruparon
                 const block = openBlocks.at(-1);
                 if (block && 'choice' in block && !block.choice.options.length && instruction.type !== 'UNKNOWN') {
                     problem(instruction.line, 'Esto no ocurrirá nunca: está antes de la primera `option`.', 'Muévelo antes de `choice` o dentro de una opción.');

@@ -221,8 +221,8 @@ export const COMMANDS: Command[] = [
     },
     {
         id: 'text-mode', type: 'TEXT_MODE', group: 'text', label: 'Texto a página completa', help: 'Las líneas se acumulan en una página, como en un libro, hasta que vuelvas al cuadro o cambie la escena con fundido.',
-        fields: [{ key: 'mode', label: 'Cómo se lee', kind: 'choice', options: choice({ nvl: 'Página completa', adv: 'Volver al cuadro' }) }],
-        initial: { mode: 'nvl' }, summary: (v) => (v.mode === 'nvl' ? 'Texto a página completa' : 'Vuelve el cuadro de texto'),
+        fields: [{ key: 'mode', label: 'Cómo se lee', kind: 'choice', options: choice({ nvl: 'Página completa', screen: 'Directo sobre la escena', adv: 'Volver al cuadro' }) }],
+        initial: { mode: 'nvl' }, summary: (v) => (v.mode === 'nvl' ? 'Texto a página completa' : v.mode === 'screen' ? 'Texto directo sobre la escena' : 'Vuelve el cuadro de texto'),
     },
     {
         id: 'page', type: 'NVL_CLEAR', group: 'text', label: 'Página en blanco', help: 'Con el texto a página completa, empieza otra página. Si la página se llena, pasa sola.',
@@ -507,7 +507,7 @@ export const COMMANDS: Command[] = [
     },
     { id: 'endchoice', type: 'ENDCHOICE', group: 'logic', label: 'Fin de la elección', help: 'A partir de aquí ocurre siempre, se elija lo que se elija.', fields: [], initial: {}, summary: () => 'Fin de la elección', hidden: true },
     {
-        id: 'duel', type: 'DUEL', group: 'logic', label: 'Duelo rápido', help: 'Dos personajes frente a frente: hay que responder a tiempo a cada ronda. Si se falla una, el duelo empieza de nuevo.',
+        id: 'duel', type: 'DUEL', group: 'logic', label: 'Duelo rápido', help: 'Dos personajes frente a frente: hay que responder a tiempo a cada ronda. Se gana con más de la mitad: 2 de 3, 3 de 5. Si se pierde, el duelo empieza de nuevo.',
         fields: [
             { key: 'left', label: 'A la izquierda', kind: 'actor' }, DUEL_POSE('leftPose', 'left'),
             { key: 'right', label: 'A la derecha', kind: 'actor' }, DUEL_POSE('rightPose', 'right'),
@@ -515,8 +515,8 @@ export const COMMANDS: Command[] = [
         ],
         initial: { left: '', right: '', time: '4s' }, summary: (v, names) => join(`Duelo: ${names.actor(v.left!)} contra ${names.actor(v.right!)}`, v.time && time(v.time)),
         block: (v) => [formatInstruction('DUEL', v),
-            ...['¡Va a por tu izquierda!', '¡Ahora por arriba!'].flatMap((text, i) => [`${INDENT}round "${text}"`,
-                ...(i ? ['Agacharse', 'Saltar'] : ['Esquivar', 'Bloquear']).map((option, right) => `${INDENT}${INDENT}option "${option}"${right ? '' : ' ok'}`)]), 'endduel'],
+            ...['¡Va a por tu izquierda!', '¡Ahora por arriba!', '¡Último golpe!'].flatMap((text, i) => [`${INDENT}round "${text}"`,
+                ...[['Esquivar', 'Bloquear'], ['Agacharse', 'Saltar'], ['Desarmar', 'Retroceder']][i].map((option, right) => `${INDENT}${INDENT}option "${option}"${right ? '' : ' ok'}`)]), 'endduel'],
     },
     {
         id: 'round', type: 'ROUND', group: 'logic', label: 'Ronda', help: 'El ataque que hay que leer. Da alguna pista de cuál es la respuesta.', hidden: true,
@@ -533,7 +533,14 @@ export const COMMANDS: Command[] = [
         fields: [{ key: 'text', label: 'Texto', kind: 'line' }, { key: 'ok', label: 'Es la buena', kind: 'toggle', optional: true, help: 'Cada ronda necesita al menos una.' }],
         initial: { text: 'Nueva respuesta' }, summary: (v) => join(plainText(v.text ?? ''), v.ok && 'la buena'),
     },
-    { id: 'endduel', type: 'ENDDUEL', group: 'logic', label: 'Fin del duelo', help: 'Aquí se llega al ganar todas las rondas.', fields: [], initial: {}, summary: () => 'Fin del duelo', hidden: true },
+    {
+        id: 'poses', type: 'POSES', group: 'logic', label: 'Poses de éxito y fracaso', help: 'El gesto con que reacciona a cada ronda. Sin elegir ninguna, reacciona solo con el movimiento.', hidden: true,
+        fields: [{ key: 'actor', label: 'Personaje', kind: 'actor' }, { ...DUEL_POSE('ok', 'actor'), label: 'Si le sale bien' }, { ...DUEL_POSE('fail', 'actor'), label: 'Si le sale mal' }],
+        initial: { actor: '' }, summary: (v, names) => join(`Poses de ${names.actor(v.actor!)}`, v.ok && `bien: ${v.ok}`, v.fail && `mal: ${v.fail}`),
+    },
+    { id: 'hit', type: 'HIT', group: 'logic', label: 'Si acierta', help: 'Los diálogos y la narración de dentro solo se leen si se acierta la ronda.', fields: [], initial: {}, summary: () => 'Si acierta', hidden: true },
+    { id: 'miss', type: 'MISS', group: 'logic', label: 'Si falla', help: 'Los diálogos y la narración de dentro solo se leen si se falla la ronda o se acaba el tiempo.', fields: [], initial: {}, summary: () => 'Si falla', hidden: true },
+    { id: 'endduel', type: 'ENDDUEL', group: 'logic', label: 'Fin del duelo', help: 'Aquí se llega al ganar el duelo.', fields: [], initial: {}, summary: () => 'Fin del duelo', hidden: true },
     {
         id: 'if-flag', type: 'IF_FLAG', group: 'logic', label: 'Si… (dato)', help: 'Muestra una parte solo si un dato lo cumple.',
         fields: [FLAG_KEY, OPERATOR, FLAG_VALUE], initial: { key: 'nombre', op: '==', value: 'true' }, closing: ['ELSE', 'ENDIF'],

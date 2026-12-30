@@ -40,6 +40,19 @@
 #text-page p:not(:last-child) { opacity: .72; }
 #text-page strong { margin-right: .4rem; font: 700 calc(1.5rem * var(--text-scale, 1)) var(--font-display); color: var(--teal-ink); }
 
+/* La misma página, directa sobre la escena: el velo la oscurece lo justo y cada letra lleva su contorno. */
+#text-box.screen-mode {
+    --text-red: #ff9c9c; --text-blue: #9fd0ff; --text-gold: #ffd980;
+    inset: 0; padding: 7rem 11% 3.5rem; color: #fffaf0; background: rgb(20 14 34 / .58);
+    text-shadow: 0 0 .15em #120c20, 0 0 .15em #120c20, 0 .06em .12em #120c20, 0 0 .7em rgb(18 12 32 / .85), 0 0 1.4em rgb(18 12 32 / .6);
+}
+#text-box.screen-mode::before { display: none; }
+#text-box.screen-mode #text-page { gap: 1.2rem; font-size: calc(1.75rem * var(--text-scale, 1)); line-height: 1.55; }
+#text-box.screen-mode #text-page p:not(:last-child) { opacity: .85; }
+#text-box.screen-mode #text-page strong { color: var(--gold); }
+#text-box.screen-mode #advance-indicator { color: var(--gold); }
+#text-box.screen-mode #text-past { top: 1.6rem; right: 50%; transform: translateX(50%); text-shadow: none; }
+
 /* Se está releyendo una línea antigua */
 #text-past { position: absolute; top: -1.1rem; right: 3rem; padding: .3rem 1.2rem; font: 600 1.05rem var(--font-ui); color: var(--paper-light); background: var(--teal-ink); border-radius: 2rem; }
 
@@ -64,4 +77,5 @@
     .screen--game .hud__scene { font-size: 1.3rem; }
     #scene-notices { top: 6.6rem; }
     #text-box.page-mode { top: 7.6rem; }
+    #text-box.screen-mode { top: 0; padding-top: 8rem; }
 }

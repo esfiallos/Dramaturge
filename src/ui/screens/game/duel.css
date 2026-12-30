@@ -1,21 +1,42 @@
-/* Duelo: la pantalla partida en diagonal. Sin prefijo .screen--game porque también lo usa la vista previa. */
-.duel { position: absolute; inset: 0; z-index: 40; overflow: hidden; background: var(--night); animation: duel-in .2s ease-out; }
+/* Duelo: la pantalla partida en diagonal. Sin prefijo .screen--game porque también lo usa la vista previa.
+   --push es el terreno que gana quien juega: la diagonal avanza hacia el rival o retrocede. */
+.duel { --push: 0%; --ease: cubic-bezier(.2, 1, .3, 1); position: absolute; inset: 0; z-index: 40; overflow: hidden; background: var(--night); animation: duel-in .2s ease-out; }
 .duel[hidden] { display: none; }
-.duel__side { position: absolute; inset: 0; overflow: hidden; transition: filter .25s; }
+.duel[data-outcome="hit"]  { --push: 13%; }
+.duel[data-outcome="miss"] { --push: -13%; }
+.duel[data-phase="won"]    { --push: 62%; }
+.duel[data-phase="lost"]   { --push: -62%; }
+
+.duel__stage { position: absolute; inset: 0; transition: transform .5s var(--ease); }
+.duel__side { position: absolute; inset: 0; overflow: hidden; transition: filter .3s, clip-path .55s var(--ease); }
 .duel__side::before { content: ''; position: absolute; inset: -20%; background: repeating-linear-gradient(var(--angle), rgb(255 255 255 / .09) 0 .25rem, transparent .25rem 1.6rem, rgb(0 0 0 / .1) 1.6rem 2.4rem, transparent 2.4rem 4rem); animation: duel-lines .7s linear infinite; }
-.duel__side--left  { --angle: 172deg; --from: -100%; clip-path: polygon(0 0, 57% 0, 43% 100%, 0 100%); background: linear-gradient(120deg, var(--teal-ink), var(--teal)); }
-.duel__side--right { --angle: 188deg; --from: 100%; clip-path: polygon(57% 0, 100% 0, 100% 100%, 43% 100%); background: linear-gradient(240deg, #6d2338, var(--danger)); }
+.duel__side--left  { --angle: 172deg; --from: -100%; clip-path: polygon(0 0, calc(57% + var(--push)) 0, calc(43% + var(--push)) 100%, 0 100%); background: linear-gradient(120deg, var(--teal-ink), var(--teal)); }
+.duel__side--right { --angle: 188deg; --from: 100%; clip-path: polygon(calc(57% + var(--push)) 0, 100% 0, 100% 100%, calc(43% + var(--push)) 100%); background: linear-gradient(240deg, #6d2338, var(--danger)); }
 /* Las cabezas, a la misma altura: bajo los botones y por encima del cuadro. */
-.duel__side img { position: absolute; bottom: min(-5%, var(--headroom, .1) * 124% - 40%); height: 124%; max-width: none; transform: translateX(-50%); transform-origin: 50% 90%; transition: transform .25s cubic-bezier(.3, 1.4, .5, 1); }
-.duel__side--left img  { left: 25%; }
-.duel__side--right img { left: 75%; }
+.duel__side img { position: absolute; bottom: min(-5%, var(--headroom, .1) * 124% - 40%); height: 124%; max-width: none; transform: translateX(-50%); transform-origin: 50% 90%; transition: transform .3s cubic-bezier(.3, 1.4, .5, 1), left .6s var(--ease), filter .3s; }
+.duel__side--left img  { left: calc(25% + var(--push) * .4); }
+.duel__side--right img { left: calc(75% + var(--push) * .4); }
 .duel__side img[hidden] { display: none; }
-.duel__slash { position: absolute; inset: 0; background: linear-gradient(#fffbf2, var(--trim)); clip-path: polygon(56.6% 0, 57.4% 0, 43.4% 100%, 42.6% 100%); }
+.duel__slash { position: absolute; inset: 0; background: linear-gradient(#fffbf2, var(--trim)); clip-path: polygon(calc(56.6% + var(--push)) 0, calc(57.4% + var(--push)) 0, calc(43.4% + var(--push)) 100%, calc(42.6% + var(--push)) 100%); transition: clip-path .55s var(--ease); }
 
-.duel__name { position: absolute; top: 6.6rem; font-size: 1.5rem; }
-.duel__name:nth-of-type(1) { left: 2rem; }
-.duel__name:nth-of-type(2) { right: 2rem; }
+.duel__name { position: absolute; top: 6.6rem; font-size: 1.5rem; transition: opacity .2s; }
+.duel__name--left  { left: 2rem; }
+.duel__name--right { right: 2rem; }
+.duel:is([data-phase="talk"], [data-phase="tally"], [data-phase="won"], [data-phase="lost"]) .duel__name { opacity: 0; }
 
+/* Lo que no toca en cada momento no está. */
+.duel__box, .duel__talk, .duel__result, .duel__banner, .duel__streak { visibility: hidden; opacity: 0; }
+.duel:is([data-phase="reading"], [data-phase="asking"], [data-phase="answered"]) .duel__box,
+.duel[data-phase="talk"] .duel__talk,
+.duel:is([data-phase="tally"], [data-phase="won"], [data-phase="lost"]) .duel__result,
+.duel[data-phase="announce"] .duel__banner { visibility: visible; opacity: 1; }
+
+/* Anuncio de ronda: una cinta cruza la pantalla. */
+.duel__banner { position: absolute; left: -5%; right: -5%; top: 50%; padding: 1.1rem 0 1.4rem; text-align: center; font: 700 5.4rem/1 var(--font-display); color: var(--gold); text-shadow: 0 .3rem 0 rgb(0 0 0 / .5); background: linear-gradient(90deg, transparent, var(--night) 18% 82%, transparent); border-block: .2rem solid var(--trim); transform: translateY(-50%) rotate(-3deg); }
+.duel[data-phase="announce"] .duel__banner { animation: duel-banner 1.5s both; }
+.duel[data-phase="announce"] .duel__side { filter: brightness(.6); }
+
+/* La pregunta */
 .duel__box { position: absolute; left: 50%; bottom: 1.5rem; display: grid; gap: .8rem; justify-items: center; width: min(52rem, calc(100% - 3rem)); padding: 1rem 1.6rem 1.2rem; transform: translateX(-50%); color: var(--ink); background: var(--paper); border: .2rem solid var(--wood); border-radius: 1.2rem; box-shadow: 0 .6rem 2rem rgb(44 33 64 / .5); }
 .duel__rounds { font: 700 1.05rem/1 var(--font-ui); color: var(--ink-soft); }
 .duel__text { min-height: 1.3em; text-align: center; text-wrap: balance; font: 700 calc(2rem * var(--text-scale, 1))/1.3 var(--font-display); }
@@ -24,41 +45,106 @@
 .duel__time.is-short span { background: var(--danger); }
 .duel__time.is-off { visibility: hidden; }
 .duel__options { display: flex; flex-wrap: wrap; justify-content: center; align-content: start; gap: .8rem; width: 100%; min-height: calc(3.8rem * var(--text-scale, 1)); }
-.duel__option { display: flex; flex: 1 1 12rem; align-items: center; justify-content: center; gap: .7rem; max-width: 24rem; min-height: 3.6rem; padding: .5rem 1rem; font: 500 calc(1.45rem * var(--text-scale, 1))/1.2 var(--font-body); color: var(--ink); background: var(--paper-light); border: 2px solid var(--wood); border-radius: 1rem; box-shadow: 0 .25rem 0 var(--wood-dark); cursor: pointer; }
+.duel__option { display: flex; flex: 1 1 12rem; align-items: center; justify-content: center; gap: .7rem; max-width: 24rem; min-height: 3.6rem; padding: .5rem 1rem; font: 500 calc(1.45rem * var(--text-scale, 1))/1.2 var(--font-body); color: var(--ink); background: var(--paper-light); border: 2px solid var(--wood); border-radius: 1rem; box-shadow: 0 .25rem 0 var(--wood-dark); cursor: pointer; transition: opacity .2s, transform .2s; }
 .duel__option:is(:hover, :focus-visible):enabled { background: var(--amber-light); border-color: var(--wood-dark); }
 .duel__option:active:enabled { transform: translateY(.15rem); box-shadow: 0 .1rem 0 var(--wood-dark); }
-.duel__option:disabled { opacity: .45; cursor: default; }
-.duel__option.is-picked { opacity: 1; color: var(--paper-light); background: var(--teal-ink); border-color: var(--teal-ink); }
+.duel__option:disabled { opacity: .25; cursor: default; }
+.duel__option.is-picked { opacity: 1; background: var(--amber); transform: scale(1.04); }
 .duel__option kbd { min-width: 1.7em; padding: .1em .3em; text-align: center; font: 700 .75em/1.3 var(--font-ui); color: var(--ink-soft); background: var(--paper-deep); border-radius: .4rem; }
-.duel__again { flex: 0 1 auto; background: var(--amber); }
 @media (pointer: coarse) { .duel__option { min-height: 4.6rem; } .duel__option kbd { display: none; } }
+
+/* Lo que se cuenta entre rondas */
+.duel__talk { position: absolute; left: 7%; right: 7%; bottom: 1.6rem; min-height: 11.5rem; padding: 2.6rem 4.2rem 1.8rem; color: var(--ink); cursor: pointer; }
+.duel[data-phase="talk"] { cursor: pointer; }
+.duel__speaker { position: absolute; top: -1.5rem; left: 2.8rem; min-width: 13rem; font-size: 1.45rem; padding-block: .6rem; }
+.duel__speaker:empty { display: none; }
+.duel__speech { font: 400 calc(1.6rem * var(--text-scale, 1))/1.5 var(--font-body); text-wrap: pretty; }
+.duel__speech.is-narration { font-style: italic; }
+.duel__speech.is-narration .rich--i { font-style: normal; }
+.duel__next { position: absolute; right: 3.4rem; bottom: 1.3rem; color: var(--teal); animation: advance 1s ease-in-out infinite; }
+.duel.is-typing .duel__next { visibility: hidden; }
+.duel[data-phase="talk"][data-speaker="left"] .duel__side--right, .duel[data-phase="talk"][data-speaker="right"] .duel__side--left { filter: brightness(.6) saturate(.8); }
 
 /* Quien ataca, por delante. */
 .duel[data-attacker="left"]:is([data-phase="reading"], [data-phase="asking"]) .duel__side--right,
 .duel[data-attacker="right"]:is([data-phase="reading"], [data-phase="asking"]) .duel__side--left { filter: brightness(.6) saturate(.8); }
 .duel[data-attacker="left"]:is([data-phase="reading"], [data-phase="asking"]) .duel__side--left img { transform: translateX(-46%) scale(1.07); }
 .duel[data-attacker="right"]:is([data-phase="reading"], [data-phase="asking"]) .duel__side--right img { transform: translateX(-54%) scale(1.07); }
-
-.duel[data-phase="intro"] .duel__side { animation: duel-enter .45s cubic-bezier(.2, 1, .3, 1) both; }
-.duel[data-phase="intro"] .duel__slash { animation: duel-cut .35s .3s ease-out both; }
 .duel[data-phase="reading"] .duel__text { animation: duel-stamp .22s ease-out; }
-.duel[data-phase="hit"] { animation: duel-shake .35s; }
-.duel[data-phase="hit"]::after { content: ''; position: absolute; inset: 0; background: #fff; pointer-events: none; animation: duel-flash .35s ease-out both; }
-.duel[data-phase="hit"][data-attacker="right"] .duel__side--right img, .duel[data-phase="hit"][data-attacker="left"] .duel__side--left img { transform: translateX(-50%) rotate(-4deg) scale(.97); filter: brightness(1.3); }
-.duel[data-phase="failed"] .duel__side { filter: grayscale(.8) brightness(.6); }
-.duel[data-phase="failed"] .duel__side::before, .duel[data-phase="won"] .duel__side::before { animation-play-state: paused; }
-.duel[data-phase="failed"] .duel__text { color: var(--danger); }
-.duel[data-phase="won"] .duel__text { color: var(--teal-ink); animation: duel-stamp .3s ease-out; }
-.screen[inert] .duel * { animation-play-state: paused !important; }
+/* La respuesta, en suspenso. */
+.duel[data-phase="answered"] .duel__stage { transform: scale(1.05); }
+.duel[data-phase="answered"] .duel__side { filter: brightness(.45) saturate(.6); }
+.duel[data-phase="answered"] .duel__side::before { animation-play-state: paused; }
+
+.duel[data-phase="enter"] .duel__side { animation: duel-enter .45s var(--ease) both; }
+.duel[data-phase="enter"] .duel__slash { animation: duel-cut .35s .3s ease-out both; }
+
+/* La reacción: destello, tajo y golpe; quien lo recibe se tambalea y cede terreno. */
+.duel__streak { position: absolute; inset: -10%; background: linear-gradient(transparent 46%, #fff 49.5% 50.5%, transparent 54%); }
+.duel[data-phase="react"] .duel__streak { visibility: visible; animation: duel-streak .4s ease-out both; }
+.duel[data-phase="react"][data-outcome="hit"]  .duel__streak { --turn: -24deg; }
+.duel[data-phase="react"][data-outcome="miss"] .duel__streak { --turn: 24deg; background: linear-gradient(transparent 46%, var(--danger) 49.5% 50.5%, transparent 54%); }
+.duel[data-phase="react"]::after { content: ''; position: absolute; inset: 0; background: var(--burst); pointer-events: none; animation: duel-flash .45s ease-out both; }
+.duel[data-outcome="hit"]  { --burst: #fff; }
+.duel[data-outcome="miss"] { --burst: var(--danger); }
+.duel[data-phase="react"] .duel__stage { animation: duel-shake .5s .08s; }
+.duel[data-phase="react"][data-outcome="hit"]  .duel__stage { transform: scale(1.09); transform-origin: 78% 45%; }
+.duel[data-phase="react"][data-outcome="miss"] .duel__stage { transform: scale(1.09); transform-origin: 22% 45%; }
+.duel[data-phase="react"][data-outcome="hit"]  .duel__side--left img  { animation: duel-lunge-left .6s ease-out; }
+.duel[data-phase="react"][data-outcome="miss"] .duel__side--right img { animation: duel-lunge-right .6s ease-out; }
+.duel[data-phase="react"][data-outcome="hit"]  .duel__side--right img { --lean: 5deg; --back: 7%; animation: duel-struck .7s .08s ease-out; }
+.duel[data-phase="react"][data-outcome="miss"] .duel__side--left img  { --lean: -5deg; --back: -7%; animation: duel-struck .7s .08s ease-out; }
+.duel[data-phase="react"][data-outcome="hit"]  .duel__side--right img { transform: translateX(-46%) rotate(3deg); }
+.duel[data-phase="react"][data-outcome="miss"] .duel__side--left img  { transform: translateX(-54%) rotate(-3deg); }
+.duel[data-phase="react"][data-outcome="hit"]  .duel__side--left  { filter: brightness(1.12) saturate(1.15); }
+.duel[data-phase="react"][data-outcome="hit"]  .duel__side--right,
+.duel[data-phase="react"][data-outcome="miss"] .duel__side--left  { filter: brightness(.6) saturate(.5); }
+
+/* El recuento y el final */
+.duel__result { position: absolute; inset: 0; display: grid; align-content: center; justify-items: center; gap: 1.2rem; padding: 6rem 2rem 2rem; text-align: center; color: var(--night-ink); background: radial-gradient(ellipse at center, rgb(30 20 46 / .88), rgb(30 20 46 / .45)); }
+.duel__pips { display: flex; gap: 1.2rem; margin: 0; padding: 0; list-style: none; }
+.duel__pips li { display: grid; place-items: center; width: 5rem; height: 5rem; font: 700 2.8rem/1 var(--font-ui); color: #fff; border: .25rem solid var(--gold); border-radius: 50%; animation: duel-pip .35s cubic-bezier(.3, 1.6, .5, 1) both; }
+.duel__pips .is-hit  { background: var(--teal); }
+.duel__pips .is-miss { background: var(--danger); }
+.duel__score { font: 500 1.8rem/1.3 var(--font-body); animation: duel-in .3s both; }
+.duel__verdict { font: 700 5.4rem/1.05 var(--font-display); text-shadow: 0 .3rem 0 rgb(0 0 0 / .5); }
+.duel:is([data-phase="won"], [data-phase="lost"]) .duel__verdict { animation: duel-stamp .4s ease-out; }
+.duel[data-phase="won"] .duel__verdict { color: #ffd980; }
+.duel[data-phase="lost"] .duel__verdict { color: #c9d2ec; }
+.duel__need { font: 400 1.5rem/1.4 var(--font-body); }
+:is(.duel__verdict, .duel__need):empty { display: none; }
+.duel__again { display: none; flex: none; padding-inline: 2rem; background: var(--amber); }
+.duel[data-phase="lost"] .duel__again { display: flex; }
+.duel[data-phase="won"] .duel__result { background: radial-gradient(ellipse at 72% center, rgb(18 60 62 / .85), transparent 70%); animation: duel-out .35s 2.05s both; padding-left: 40%; }
+.duel[data-phase="won"] .duel__side--left img { left: 27%; }
+.duel[data-phase="won"]::after { content: ''; position: absolute; inset: 0; background: #ffe9b0; pointer-events: none; animation: duel-flash .6s ease-out both; }
+.duel[data-phase="lost"] .duel__side { filter: grayscale(.7) brightness(.5); }
+.duel[data-phase="lost"] .duel__side--right img { left: 73%; }
+.duel[data-phase="lost"] .duel__side::before { animation-play-state: paused; }
+.duel[data-phase="lost"] .duel__result { background: linear-gradient(90deg, rgb(24 18 40 / .9), transparent 85%); padding-right: 40%; }
+
+.screen[inert] :is(.duel, .duel *) { animation-play-state: paused !important; }
 
 @keyframes duel-in { from { opacity: 0; } }
+@keyframes duel-out { to { opacity: 0; } }
 @keyframes duel-enter { from { transform: translateX(var(--from)); } }
 @keyframes duel-cut { from { transform: scaleY(0); } }
 @keyframes duel-lines { to { transform: translateY(4rem); } }
 @keyframes duel-stamp { from { opacity: 0; transform: scale(1.35); } }
-@keyframes duel-flash { from { opacity: .75; } to { opacity: 0; } }
-@keyframes duel-shake { 20% { transform: translate(.8rem, -.3rem); } 45% { transform: translate(-.6rem, .3rem); } 70% { transform: translate(.3rem, 0); } }
+@keyframes duel-pip { from { opacity: 0; transform: scale(2); } }
+@keyframes duel-flash { from { opacity: .85; } to { opacity: 0; } }
+@keyframes duel-streak { from { opacity: 1; transform: rotate(var(--turn)) scaleX(0); } 45% { opacity: 1; transform: rotate(var(--turn)) scaleX(1.2); } to { opacity: 0; transform: rotate(var(--turn)) scale(1.2, .1); } }
+@keyframes duel-banner {
+    0% { opacity: 0; transform: translate(-60%, -50%) rotate(-3deg); }
+    22% { opacity: 1; transform: translate(1%, -50%) rotate(-3deg); }
+    78% { opacity: 1; transform: translate(-1%, -50%) rotate(-3deg); }
+    100% { opacity: 0; transform: translate(60%, -50%) rotate(-3deg); }
+}
+@keyframes duel-shake { 20% { translate: 1rem -.4rem; } 45% { translate: -.7rem .4rem; } 70% { translate: .4rem 0; } }
+@keyframes duel-lunge-left  { 30% { transform: translateX(-34%) scale(1.12); } }
+@keyframes duel-lunge-right { 30% { transform: translateX(-66%) scale(1.12); } }
+@keyframes duel-struck { 25% { transform: translateX(calc(-50% + var(--back))) rotate(var(--lean)); filter: brightness(2.2); } 60% { filter: none; } }
 @media (prefers-reduced-motion: reduce) {
     .duel, .duel *, .duel[data-phase]::after { animation: none !important; transition: none !important; }
-    .duel[data-phase="hit"]::after { display: none; }
+    .duel[data-phase]::after, .duel__streak { display: none; }
 }

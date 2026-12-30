@@ -29,13 +29,16 @@ export function startAt(statements: Statement[], line: number): { prologue: stri
         if (statements[i].instruction.type === 'PARALLEL') { index = i; break; }
     }
     // Un duelo, igual: siempre desde el principio.
-    if (['ROUND', 'DUEL_OPTION'].includes(statements[index].instruction.type)) index = Math.max(statements.findLastIndex(({ instruction }, i) => i < index && instruction.type === 'DUEL'), 0);
+    const duel = duelAround(statements, index);
+    if (duel !== -1) index = duel;
     const target = statements[index];
 
     const before = branchTaken(statements, index);
     const prologue: { type: WritableType; values: Values }[] = [];
-    for (const { instruction } of before) {
+    for (const { instruction, line: at } of before) {
         const { type } = instruction;
+        // Los gestos de un duelo se quedan en él.
+        if (type === 'DIALOGUE' && duelAround(statements, statements.findIndex((s) => s.line === at)) !== -1) continue;
         if (type === 'DIALOGUE') {
             // Al hablar cambia la pose: se recuerda en su última entrada.
             const entrance = prologue.findLast((item) => item.type === 'SPRITE_SHOW' && item.values.actor === instruction.actor);
@@ -51,6 +54,12 @@ export function startAt(statements: Statement[], line: number): { prologue: stri
         prologue: prologue.map(({ type, values }) => formatInstruction(type, values)).join('\n'),
         line: target.line,
     };
+}
+
+/** Posición del duelo que contiene la línea `index`; -1 si está fuera de todos. */
+export function duelAround(statements: Statement[], index: number): number {
+    const at = statements.findLastIndex(({ instruction: { type } }, i) => i < index && (type === 'DUEL' || type === 'ENDDUEL'));
+    return statements[at]?.instruction.type === 'DUEL' && statements[index]?.instruction.type !== 'ENDDUEL' ? at : -1;
 }
 
 /** Instrucciones anteriores a `index`, sin las ramas que no se recorren para llegar. */

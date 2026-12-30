@@ -583,7 +583,7 @@ export function createScriptEditor({ parent, text, mode, onChange, onSelect, car
         addOption(statement: Statement) {
             applyEdit(view, editing.addOption(...context(view.state), statement));
         },
-        addToDuel(statement: Statement, type: 'ROUND' | 'DUEL_OPTION') {
+        addToDuel(statement: Statement, type: editing.DuelPart) {
             applyEdit(view, editing.addToDuel(...context(view.state), statement, type));
         },
         addCase(statement: Statement) {

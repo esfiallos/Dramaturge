@@ -503,8 +503,12 @@ así se repite al cargar.
 
 El parser pliega `duel … endduel` en una sola instrucción `DUEL` con sus rondas
 (`#groupDuels`). Dentro, `option` es otra cosa: `DUEL_OPTION`.
+Es el único bloque donde cuenta la sangría: separa lo de `hit` y `miss` de lo que se lee siempre.
 
-- `src/modules/Duel.ts`: rondas, tiempo y reintentos. Puro; recibe el tiempo con `tick`.
+- `src/modules/Duel.ts`: rondas, tiempo, reacción, lo que se cuenta y recuento. Puro; recibe
+  el tiempo con `tick` y cada línea leída con `nextLine`.
+- Cada fase es un `data-phase` en `.duel`; cómo ha salido la ronda, `data-outcome`. La puesta
+  en escena está entera en `duel.css`: `--push` es el terreno que gana quien juega.
 - `src/ui/screens/game/DuelPanel.ts`: lo dibuja y le cuenta los fotogramas. No descuenta
   tiempo si su pantalla está `inert` (hay otra encima).
 - El executor espera a `engine.duelResolver`. Una ronda sin respuesta buena se salta:

@@ -86,6 +86,8 @@ export interface VisualState {
     filters?: Partial<Record<FilterLayer, { kind: FilterKind; color?: string }>>;
     /** Lo escrito en la página, con el texto a página completa. Ausente = cuadro normal. */
     page?: PageLine[];
+    /** La página se lee directa sobre la escena, sin papel detrás. */
+    overlay?: true;
 }
 
 /** Snapshot plano de una partida: lo que se serializa a Dexie o a JSON. */
@@ -276,6 +278,7 @@ export class GameState {
             ...(snapshot.visualState?.cg && { cg: snapshot.visualState.cg }),
             ...(snapshot.visualState?.filters && { filters: { ...snapshot.visualState.filters } }),
             ...(snapshot.visualState?.page && { page: [...snapshot.visualState.page] }),
+            ...(snapshot.visualState?.overlay && { overlay: true as const }),
         };
     }
 
@@ -384,6 +387,7 @@ export class GameState {
                 ...(this.visualState.cg && { cg: this.visualState.cg }),
                 ...(this.visualState.filters && { filters: { ...this.visualState.filters } }),
                 ...(this.visualState.page && { page: [...this.visualState.page] }),
+                ...(this.visualState.overlay && { overlay: true as const }),
             },
             savedAt:  this.savedAt,
             playTime: this.playTime,

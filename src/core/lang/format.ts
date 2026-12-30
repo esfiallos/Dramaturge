@@ -155,6 +155,9 @@ const WRITERS: Record<Exclude<MatchedInstruction['type'], 'UNKNOWN'> | 'COMMENT'
     ROUND:        (v) => words('round', v.actor && pose(v.actor, v.pose), quote(v.text), v.time && canonicalDuration(v.time)),
     DUEL_OPTION:  (v) => words(`option ${quote(v.text)}`, v.ok && 'ok'),
     ENDDUEL:      () => 'endduel',
+    HIT:          () => 'hit',
+    MISS:         () => 'miss',
+    POSES:        (v) => words('poses', v.actor, v.ok && `ok:${v.ok}`, v.fail && `fail:${v.fail}`),
     ELSE:         () => 'else',
     ENDIF:        () => 'endif',
 };
@@ -170,7 +173,7 @@ export function formatInstruction(type: WritableType, values: Values): string {
 export function valuesOf(instruction: Statement['instruction']): Values {
     const values: Values = {};
     for (const [key, value] of Object.entries(instruction)) {
-        if (key === 'type' || key === 'line' || key === 'children' || key === 'rounds' || key === 'test' || value === undefined || value === false) continue;
+        if (key === 'type' || key === 'line' || key === 'children' || key === 'rounds' || key === 'poses' || key === 'before' || key === 'test' || value === undefined || value === false) continue;
         values[key] = Array.isArray(value) ? value.join(', ') : String(value);
     }
     if (instruction.type === 'CHOICE') return {};

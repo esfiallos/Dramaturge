@@ -1,12 +1,12 @@
 // Duelos: el comando, su ritmo y cómo se escriben en el editor.
 
 import { describe, expect, it, vi } from 'vitest';
-import { addToDuel, insertCommand, remove } from '../dev/editor/editing.ts';
+import { addToDuel, duelPartsFor, insertCommand, remove } from '../dev/editor/editing.ts';
 import { Dramaturge } from '../src/core/Engine.ts';
 import { COMMANDS } from '../src/core/lang/commands.ts';
 import { startAt } from '../src/core/lang/startAt.ts';
 import { KParser } from '../src/core/parser/Parser.ts';
-import { Duel, type DuelQuestion, type DuelRoundView } from '../src/modules/Duel.ts';
+import { Duel, roundsToWin, type DuelQuestion, type DuelRoundView } from '../src/modules/Duel.ts';
 
 const parser = new KParser();
 const SCRIPT = [
@@ -68,52 +68,132 @@ describe('duel en el guion', () => {
     });
 });
 
+describe('lo que se cuenta en un duelo', () => {
+    const STORY = [
+        'duel valeria vs detective',
+        '    poses valeria ok:sorpresa fail:triste',
+        '    narrate "Antes."',
+        '    round "Una"',
+        '        option "Sí" ok',
+        '        option "No"',
+        '        hit',
+        '            detective:pensativa "Bien."',
+        '        miss',
+        '            detective:idea "Mal."',
+        '            narrate "Muy mal."',
+        '    narrate "Siempre."',
+        '    round "Dos"',
+        '        option "Sí" ok',
+        '        option "No"',
+        '    narrate "Fin."',
+        'endduel',
+    ].join('\n');
+    const duelOf = (script: string) => { const [duel] = parser.analyze(script).instructions; if (duel.type !== 'DUEL') throw new Error(); return duel; };
+    const texts = (list?: { text: string }[]) => list?.map(({ text }) => text);
+
+    it('cada línea va a su sitio según dónde está escrita', () => {
+        expect(messages(STORY)).toEqual([]);
+        const { poses, before, rounds: [one, two] } = duelOf(STORY);
+        expect(poses).toEqual({ valeria: { ok: 'sorpresa', fail: 'triste' } });
+        expect([texts(before), texts(one.hit), texts(one.miss), texts(one.after), texts(two.after)])
+            .toEqual([['Antes.'], ['Bien.'], ['Mal.', 'Muy mal.'], ['Siempre.'], ['Fin.']]);
+    });
+
+    it('sin sangría, lo que sigue a `miss` es de `miss`', () => {
+        const [one] = duelOf(STORY.replace(/^ +/gm, '')).rounds;
+        expect([texts(one.miss), one.after]).toEqual([['Mal.', 'Muy mal.', 'Siempre.'], undefined]);
+    });
+
+    it('el editor ve los mismos bloques', () => {
+        expect(parser.outline(STORY).map(({ depth }) => depth)).toEqual([0, 1, 1, 1, 2, 2, 2, 3, 2, 3, 3, 1, 1, 2, 2, 1, 0]);
+    });
+
+    it('avisa de lo que está fuera de sitio', () => {
+        expect(messages('hit')[0]).toContain('fuera de una ronda');
+        expect(messages('poses valeria ok:triste')[0]).toContain('fuera de un duelo');
+        expect(messages(STORY.replace('poses valeria', 'poses miki'))[0]).toContain('miki no participa');
+        expect(messages(STORY.replace('"Una"', '"Una"\n        narrate "Pronto."'))[0]).toContain('después de responder');
+    });
+
+    it('«probar desde aquí» en un diálogo del duelo empieza por el duelo, sin su gesto', () => {
+        const statements = parser.outline(`show detective:neutral at left\n${STORY}\nnarrate "Ya."`);
+        expect(startAt(statements, 8).line).toBe(1);
+        expect(startAt(statements, 18).prologue).toContain('detective:neutral');
+    });
+});
+
 describe('ritmo del duelo', () => {
     const sprites = { left: null, right: null };
-    const rounds: DuelRoundView[] = ['uno', 'dos'].map((text) => ({
-        text, attacker: 'right', sprites, ms: 1000, options: [{ text: 'buena', ok: true }, { text: 'mala', ok: false }, { text: 'peor', ok: false }],
+    const make = (total: number, extra: Partial<DuelRoundView> = {}): DuelRoundView[] => Array.from({ length: total }, () => ({
+        text: 'va', attacker: 'right', sprites, ms: 1000, options: [{ text: 'buena', ok: true }, { text: 'mala', ok: false }, { text: 'peor', ok: false }], ...extra,
     }));
-    /** Corre hasta que la fase cambie. */
-    const pass = (duel: Duel) => { const { phase } = duel; for (let i = 0; duel.phase === phase && i < 200; i++) duel.tick(50); return duel.phase; };
-    const toAsk = (duel: Duel) => { while (duel.phase !== 'asking') pass(duel); };
-    const say = (duel: Duel, ok: boolean) => duel.answer(duel.options.findIndex((option) => option.ok === ok));
+    const until = (duel: Duel, ...phases: string[]) => { for (let i = 0; !phases.includes(duel.phase) && i < 2000; i++) { if (duel.phase === 'talk') duel.nextLine(); else duel.tick(50); } return duel.phase; };
+    const say = (duel: Duel, ok: boolean) => { until(duel, 'asking'); duel.answer(duel.options.findIndex((option) => option.ok === ok)); };
+    const playOut = (answers: boolean[]) => { const duel = new Duel(make(answers.length)); for (const ok of answers) say(duel, ok); return until(duel, 'won', 'lost'); };
 
-    it('se gana al acertar todas las rondas', () => {
-        const duel = new Duel(rounds);
-        toAsk(duel); say(duel, true);
-        expect(duel.phase).toBe('hit');
-        toAsk(duel);
-        expect(duel.index).toBe(1);
-        say(duel, true);
-        expect([pass(duel), pass(duel)]).toEqual(['won', 'over']);
+    it('se gana con más de la mitad', () => {
+        expect([1, 2, 3, 4, 5].map(roundsToWin)).toEqual([1, 2, 2, 3, 3]);
+        expect(playOut([true, false, true])).toBe('won');
+        expect(playOut([true, false, false])).toBe('lost');
+        expect(playOut([false, false, true, true, true])).toBe('won');
+        expect(playOut([true, true, false, false, false])).toBe('lost');
     });
 
-    it('al fallar en la segunda ronda se vuelve a la primera', () => {
-        const duel = new Duel(rounds);
-        toAsk(duel); say(duel, true); toAsk(duel); say(duel, false);
-        expect(duel.phase).toBe('failed');
-        expect(pass(duel)).toBe('failed'); // espera al jugador
+    it('se juegan todas las rondas, aunque ya esté decidido, y solo al final hay recuento', () => {
+        const duel = new Duel(make(3));
+        say(duel, true); say(duel, true);
+        expect(until(duel, 'announce', 'tally')).toBe('announce');
+        say(duel, false);
+        expect(until(duel, 'announce', 'tally')).toBe('tally');
+        expect([duel.wins, duel.needed, duel.results]).toEqual([2, 2, [true, true, false]]);
+        expect(until(duel, 'over')).toBe('over');
+    });
+
+    it('al perder espera al jugador y vuelve a la primera ronda, sin repetir la entrada', () => {
+        const duel = new Duel(make(1), [{ speaker: null, text: 'Antes' }]);
+        expect(until(duel, 'talk')).toBe('talk');
+        duel.nextLine();
+        say(duel, false); until(duel, 'lost');
+        duel.tick(60_000);
+        expect(duel.phase).toBe('lost');
         duel.retry();
-        expect([duel.phase, duel.index]).toEqual(['reading', 0]);
+        expect([duel.phase, duel.index, duel.results]).toEqual(['announce', 0, []]);
+        say(duel, true);
+        expect(until(duel, 'won', 'lost')).toBe('won');
     });
 
-    it('sin responder se acaba el tiempo; con otro ritmo dura más o no se acaba', () => {
-        const until = (pace: number) => { const duel = new Duel(rounds); toAsk(duel); let ms = 0; while (duel.phase === 'asking' && ms < 60_000) { duel.tick(50, pace); ms += 50; } return ms; };
-        expect([until(1), until(.5), until(0)]).toEqual([1000, 2000, 60_000]);
-        const late = new Duel(rounds); toAsk(late); late.tick(1000);
-        expect([late.phase, late.picked]).toEqual(['failed', null]);
+    it('tras responder: suspenso, reacción y lo que toca contar, sin prisa', () => {
+        const line = (text: string) => [{ speaker: null, text }];
+        for (const ok of [true, false]) {
+            const duel = new Duel(make(1, { hit: line('Bien'), miss: line('Mal'), after: line('Siempre') }));
+            say(duel, ok);
+            expect(duel.phase).toBe('answered');
+            expect(until(duel, 'talk', 'react')).toBe('react');
+            duel.tick(5000);
+            const read = [];
+            for (; duel.line; duel.nextLine()) { duel.tick(60_000); read.push(duel.line.text); }
+            expect(read).toEqual([ok ? 'Bien' : 'Mal', 'Siempre']);
+            expect(duel.phase).toBe('tally');
+        }
+    });
+
+    it('sin responder se acaba el tiempo y la ronda se pierde; con otro ritmo dura más o no se acaba', () => {
+        const lasts = (pace: number) => { const duel = new Duel(make(1)); until(duel, 'asking'); let ms = 0; while (duel.phase === 'asking' && ms < 60_000) { duel.tick(50, pace); ms += 50; } return ms; };
+        expect([lasts(1), lasts(.5), lasts(0)]).toEqual([1000, 2000, 60_000]);
+        const late = new Duel(make(1)); until(late, 'asking'); late.tick(1000);
+        expect([late.phase, late.picked, late.results]).toEqual(['answered', null, [false]]);
     });
 
     it('no se puede responder antes de tiempo ni dos veces', () => {
-        const duel = new Duel(rounds);
+        const duel = new Duel(make(1));
         duel.answer(0);
-        expect(duel.phase).toBe('intro');
-        toAsk(duel); say(duel, false); say(duel, true);
-        expect(duel.phase).toBe('failed');
+        expect(duel.phase).toBe('enter');
+        say(duel, false); duel.answer(0); duel.answer(1);
+        expect(duel.results).toEqual([false]);
     });
 
     it('las opciones cambian de orden y no se pierde ninguna', () => {
-        const orders = new Set(Array.from({ length: 60 }, () => new Duel(rounds).options.map(({ text }) => text).join()));
+        const orders = new Set(Array.from({ length: 60 }, () => new Duel(make(1)).options.map(({ text }) => text).join()));
         expect(orders.size).toBeGreaterThan(1);
         for (const order of orders) expect(order.split(',').sort()).toEqual(['buena', 'mala', 'peor']);
     });
@@ -147,6 +227,18 @@ describe('duelo en el juego', () => {
         expect(duel.rounds.map(({ sprites }) => sprites)).toEqual([{ left: '/v/sad', right: '/d/idle' }, { left: '/v/sad', right: '/d/idea' }]);
         await game.win();
         expect(game.shown).toEqual(['Sigue.']);
+    });
+
+    it('lleva los gestos y lo que se cuenta, y lo deja en el historial al leerlo', async () => {
+        const game = play(SCRIPT.replace('4s\n', '4s\n    poses detective ok:idea\n').replace('"Bloquear"', '"Bloquear"\n        hit\n            valeria:neutral "Ya."\n    narrate "Silencio."'));
+        await game.start();
+        const [{ reactions, rounds: [round] }] = game.asked;
+        expect(reactions).toEqual({ left: { ok: null, fail: null }, right: { ok: '/d/idea', fail: null } });
+        expect(round.hit).toMatchObject([{ speaker: 'Valeria', text: 'Ya.', look: { side: 'left', sprite: '/v/idle' } }]);
+        expect(round.after).toMatchObject([{ speaker: null, text: 'Silencio.' }]);
+        expect(game.engine.backlog).toEqual([]);
+        round.hit![0].onShow!();
+        expect(game.engine.backlog).toEqual([{ speaker: 'Valeria', text: 'Ya.' }]);
     });
 
     it('una ronda que no se puede ganar se salta: no encierra al jugador', async () => {
@@ -187,6 +279,31 @@ describe('duelo en el editor', () => {
             const [duel] = parser.analyze(more).instructions;
             expect(duel.type === 'DUEL' && duel.rounds[0].options.length).toBe(3);
         }
+    });
+
+    it('cada parte entra en su sitio y deja de ofrecerse si ya está', () => {
+        const run = (source: string, on: string, type: Parameters<typeof addToDuel>[3], nth = 0) => {
+            const statements = parser.outline(source);
+            const target = statements.filter(({ instruction }) => instruction.type === on)[nth];
+            expect(duelPartsFor(statements, target)).toContain(type);
+            return apply(source, addToDuel(source, statements, target, type));
+        };
+        // En cualquier orden: primero lo de fallar y luego lo de acertar.
+        let source = SCRIPT;
+        for (const [on, type] of [['DUEL', 'POSES'], ['ROUND', 'NARRATE'], ['ROUND', 'MISS'], ['ROUND', 'HIT'], ['ROUND', 'DUEL_OPTION'], ['ROUND', 'ROUND']] as const) source = run(source, on, type);
+        expect(problems(source)).toEqual([]);
+        const [duel] = parser.analyze(source).instructions;
+        if (duel.type !== 'DUEL') throw new Error();
+        expect(duel.rounds).toHaveLength(3);
+        expect(Object.keys(duel.poses!)).toEqual(['valeria', 'detective']);
+        const [first] = duel.rounds;
+        expect([first.options.length, first.hit?.length, first.miss?.length, first.after?.length]).toEqual([3, 1, 1, 1]);
+        const statements = parser.outline(source);
+        expect(duelPartsFor(statements, statements[0])).toEqual(['ROUND']);
+        // Quitar `miss` se lleva lo suyo y nada más.
+        const less = apply(source, remove(source, statements, statements.find(({ instruction }) => instruction.type === 'MISS')!));
+        const [after] = parser.analyze(less).instructions;
+        expect(after.type === 'DUEL' && [after.rounds[0].miss, after.rounds[0].after?.length]).toEqual([undefined, 1]);
     });
 
     it('al quitar el duelo no quedan restos', () => {

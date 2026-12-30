@@ -1,0 +1,16 @@
+# Ensayo de textos largos: el cuadro, directo sobre la escena y la página de papel
+bg.set forest fade
+show valeria:neutral at right
+valeria:neutral "Esto es el cuadro de siempre, para lo corto."
+mode screen
+narrate "Dicen que el bosque de Voss no aparece en ningún mapa anterior al incendio. Quien pregunta por él recibe siempre la misma respuesta: una mirada a la chimenea, un silencio, y después cualquier otra conversación."
+narrate "Yo tampoco pregunté. Lo encontré siguiendo el agua, una tarde de noviembre, cuando la luz ya no llegaba al suelo y las hojas hacían el ruido de alguien que camina medio paso por detrás."
+valeria:triste "Había una casa. O lo que queda de una casa cuando nadie se despide de ella."
+narrate "La puerta estaba {dorado}abierta{/dorado}. Eso fue lo peor. No forzada ni caída: {rojo}abierta{/rojo}, como la deja quien ha salido un momento y piensa volver antes de que se enfríe la cena."
+nvl clear
+narrate "Página nueva: la anterior se retira y se empieza arriba otra vez."
+narrate "Las letras llevan su propio contorno, así que se leen igual sobre la nieve, sobre un cielo a mediodía o sobre una pared encalada."
+mode nvl
+narrate "Y esto es la página de papel, que tapa la escena."
+mode adv
+valeria:neutral "Vuelve el cuadro."

@@ -1,17 +1,29 @@
-# Ensayo de duelos: tres rondas, cada vez con menos tiempo. Al fallar se empieza de nuevo.
+# Ensayo de duelos: tres rondas; se gana con dos. Al perder se empieza de nuevo.
 pawn valeria, detective
 bg.set forest fade
 show valeria:neutral at left
 show detective:neutral at right
 detective:explica "¿Preparada? Fíjate en lo que hago antes de moverte."
 duel valeria vs detective 5s
-    round detective:pensativa "Da un paso a su derecha y levanta el bastón."
+    poses valeria ok:sorpresa fail:triste
+    poses detective ok:idea fail:pensativa
+    narrate "Nadie en el claro se atreve a respirar."
+    round "Da un paso a su derecha y levanta el bastón."
         option "Esquivar a la izquierda" ok
         option "Esquivar a la derecha"
-    round detective:idea "¡Ahora barre el suelo con el bastón!" 4s
+        hit
+            detective:pensativa "Vaya… lo has visto venir."
+        miss
+            detective:idea "Miras mis manos, no mis pies."
+    narrate "El farol parpadea. Ninguno aparta la mirada."
+    round detective:explica "¡Ahora barre el suelo con el bastón!" 4s
         option "Saltar" ok
         option "Agacharse"
         option "Quedarse quieta"
+        hit
+            valeria:neutral "Ese truco ya lo conozco."
+        miss
+            valeria:triste "Mi tobillo…"
     round valeria:sorpresa "¡Se ha quedado sin aliento! Es tu turno." 3s
         option "Desarmarla" ok
         option "Retroceder"

@@ -72,6 +72,9 @@ export function checkContent(source: string, statements: Statement[], content: P
             case 'DUEL':
                 for (const side of ['left', 'right'] as const) checkActor(side, instruction[side], instruction[`${side}Pose`], `${side}Pose`);
                 break;
+            case 'POSES':
+                for (const field of ['ok', 'fail'] as const) checkActor('actor', instruction.actor, instruction[field], field);
+                break;
             case 'ROUND':
                 if (instruction.actor) checkActor('actor', instruction.actor, instruction.pose);
                 break;

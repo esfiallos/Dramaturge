@@ -113,6 +113,8 @@ export interface ShownLine {
 export interface BacklogEntry extends ShownLine {
     /** Con el texto a página completa: todo lo que había en la página, con esta línea la última. */
     page?: ShownLine[];
+    /** Esa página se leía directa sobre la escena. */
+    overlay?: boolean;
     /** Es una opción que eligió el jugador. */
     chosen?: boolean;
 }
