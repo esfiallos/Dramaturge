@@ -58,6 +58,7 @@ function createMockRenderer() {
         pause:             vi.fn().mockResolvedValue(undefined),
         coverScreen:       vi.fn().mockResolvedValue(undefined),
         setTextSpeed:      vi.fn(),
+        thumbnail:         vi.fn(() => 'data:image/jpeg;base64,AA'),
         applyNarrationMode: vi.fn(),
         activateInstantMode: vi.fn(),
         skipTypewriter:    vi.fn(),

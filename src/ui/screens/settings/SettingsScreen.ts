@@ -5,6 +5,7 @@ import type { TextSpeed } from '../../../modules/Typewriter.ts';
 import { createSheet, iconButton } from '../../components/sheet.ts';
 import { h } from '../../dom.ts';
 import type { Language } from '../../language.ts';
+import type { TextSize } from '../../preferences.ts';
 import type { Screen } from '../../ScreenManager.ts';
 
 export type AudioChannel = 'bgm' | 'se' | 'voice';
@@ -12,6 +13,7 @@ export type AudioChannel = 'bgm' | 'se' | 'voice';
 export interface SettingsActions {
     onVolume(channel: AudioChannel, volume: number): void;
     onTextSpeed(speed: TextSpeed): void;
+    onTextSize(size: TextSize): void;
     onLanguage(id: string): void;
     onBack(): void;
 }
@@ -29,11 +31,27 @@ const SPEEDS: { speed: TextSpeed; label: string }[] = [
     { speed: 'instant', label: 'Al instante' },
 ];
 
+const SIZES: { size: TextSize; label: string }[] = [
+    { size: 'normal', label: 'Normal' },
+    { size: 'large',  label: 'Grande' },
+    { size: 'huge',   label: 'Muy grande' },
+];
+
+/** Una fila de opciones de las que se elige una. */
+function choiceRow(name: string, title: string, options: { id: string; label: string; lang?: string }[], onPick: (id: string) => void) {
+    const inputs = options.map(({ id }) => h('input', { type: 'radio', name, id: `${name}-${id}`, on: { change: () => onPick(id) } }));
+    const row = h('fieldset', { class: 'settings__choice' }, h('legend', {}, title),
+        ...options.map(({ label, lang }, index) => h('label', { lang }, inputs[index], h('span', {}, label))));
+    const pick = (id: string) => { for (const [index, input] of inputs.entries()) input.checked = options[index].id === id; };
+    return { row, pick };
+}
+
 export class SettingsScreen implements Screen {
     readonly name = 'settings';
     readonly root: HTMLElement;
     readonly #rows: { key: keyof AudioSettings; paint: (percent: number) => void }[];
-    readonly #speeds: { speed: TextSpeed; input: HTMLInputElement }[];
+    readonly #pickSpeed: (speed: string) => void;
+    readonly #pickSize: (size: string) => void;
 
     /** @param languages los que se pueden elegir; con uno solo no se pregunta */
     constructor(actions: SettingsActions, languages: Language[]) {
@@ -57,24 +75,16 @@ export class SettingsScreen implements Screen {
         });
         this.#rows = rows;
 
-        this.#speeds = SPEEDS.map(({ speed }) => ({
-            speed,
-            input: h('input', {
-                type: 'radio', name: 'text-speed', id: `text-speed-${speed}`,
-                on: { change: () => actions.onTextSpeed(speed) },
-            }),
-        }));
-        const speedRow = h('fieldset', { class: 'settings__speed' },
-            h('legend', {}, t('Velocidad del texto')),
-            ...SPEEDS.map(({ label }, index) =>
-                h('label', {}, this.#speeds[index].input, h('span', {}, t(label)))));
-
-        const languageRow = languages.length > 1 && h('fieldset', { class: 'settings__speed' },
-            h('legend', {}, t('Idioma')),
-            // Cada uno con su nombre propio: quien no entiende el de ahora debe encontrar el suyo.
-            ...languages.map(({ id, name }) => h('label', { lang: id },
-                h('input', { type: 'radio', name: 'language', checked: id === language(), on: { change: () => actions.onLanguage(id) } }),
-                h('span', {}, name))));
+        const size = choiceRow('text-size', t('Tamaño del texto'),
+            SIZES.map(({ size, label }) => ({ id: size, label: t(label) })), (id) => actions.onTextSize(id as TextSize));
+        const speed = choiceRow('text-speed', t('Velocidad del texto'),
+            SPEEDS.map(({ speed, label }) => ({ id: speed, label: t(label) })), (id) => actions.onTextSpeed(id as TextSpeed));
+        this.#pickSize = size.pick;
+        this.#pickSpeed = speed.pick;
+        // Cada uno con su nombre propio: quien no entiende el de ahora debe encontrar el suyo.
+        const tongue = choiceRow('language', t('Idioma'),
+            languages.map(({ id, name }) => ({ id, label: name, lang: id })), actions.onLanguage);
+        tongue.pick(language());
 
         const fullscreen = iconButton('expand', t('Pantalla completa'), () => {
             if (document.fullscreenElement) void document.exitFullscreen();
@@ -86,13 +96,14 @@ export class SettingsScreen implements Screen {
         });
 
         this.root = createSheet(t('Ajustes'),
-            h('div', { class: 'settings__body' }, ...rows.map(({ row }) => row), speedRow, languageRow || null,
+            h('div', { class: 'settings__body' }, ...rows.map(({ row }) => row), size.row, speed.row, languages.length > 1 ? tongue.row : null,
                 document.fullscreenEnabled ? fullscreen : null),
             actions.onBack).root;
     }
 
-    render(settings: AudioSettings, textSpeed: TextSpeed): void {
-        for (const { speed, input } of this.#speeds) input.checked = speed === textSpeed;
+    render(settings: AudioSettings, textSpeed: TextSpeed, textSize: TextSize): void {
+        this.#pickSpeed(textSpeed);
+        this.#pickSize(textSize);
         for (const { key, paint } of this.#rows) paint(Math.round(settings[key] * 100));
     }
 }

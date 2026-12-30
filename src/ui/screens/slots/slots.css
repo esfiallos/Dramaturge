@@ -1,20 +1,33 @@
-.screen--slots .slots__list { display: grid; grid-template-columns: repeat(2, 1fr); gap: 1.1rem; align-content: center; height: 100%; }
+.screen--slots .slots__body { display: grid; grid-template-rows: 1fr auto; justify-items: center; gap: 1rem; height: 100%; }
+.screen--slots .slots__list { display: grid; grid-template-columns: repeat(2, 1fr); gap: 1rem; align-content: start; width: 100%; min-height: 0; padding: .3rem .8rem .3rem .3rem; overflow-y: auto; }
 .screen--slots .slots__card { position: relative; }
 .screen--slots .slots__pick {
-    display: grid; gap: .3rem; width: 100%; min-height: 9rem; padding: 1.2rem 1.4rem; align-content: center;
-    text-align: left; color: var(--ink); cursor: pointer;
+    display: grid; grid-template-columns: auto 1fr; column-gap: 1.1rem; row-gap: .2rem; align-content: center;
+    width: 100%; height: 100%; min-height: 8.8rem; padding: .8rem 3.8rem .8rem .8rem;
+    text-align: left; font-family: var(--font-ui); color: var(--ink); cursor: pointer;
     background: var(--paper-light); border: 2px solid var(--line); border-radius: 1.1rem;
     transition: border-color .15s, transform .15s, box-shadow .15s;
 }
+.screen--slots .slots__pick > :not(.slots__picture) { grid-column: 2; }
 .screen--slots .slots__pick:hover:not(:disabled) { border-color: var(--teal); transform: translateY(-2px); box-shadow: 0 .5rem 1rem -.6rem var(--shadow); }
 .screen--slots .slots__pick:disabled { cursor: default; }
+.screen--slots .slots__picture { grid-row: 1 / span 4; display: grid; place-items: center; align-self: center; width: 11.2rem; height: 6.3rem; overflow: hidden; color: var(--line); background: var(--paper-deep); border-radius: .6rem; }
+.screen--slots .slots__picture img { width: 100%; height: 100%; object-fit: cover; }
+.screen--slots .slots__picture .icon { width: 2.4rem; height: 2.4rem; }
 .screen--slots .slots__card--empty .slots__pick { border-style: dashed; background: none; color: var(--ink-soft); }
 .screen--slots strong { font: 700 1.35rem/1.1 var(--font-display); }
-.screen--slots .slots__act { font: 700 1.15rem/1.2 var(--font-display); color: var(--teal-ink); overflow-wrap: anywhere; }
-.screen--slots .slots__scene { font-size: 1.1rem; }
-.screen--slots .slots__meta { color: var(--ink-soft); }
-.screen--slots .slots__delete {
-    position: absolute; top: .7rem; right: .7rem; display: grid; place-items: center; width: 2.6rem; height: 2.6rem;
+.screen--slots .slots__act { font: 700 1.1rem/1.2 var(--font-display); color: var(--teal-ink); overflow-wrap: anywhere; }
+.screen--slots .slots__scene { font-size: 1.1rem; line-height: 1.25; }
+.screen--slots .slots__meta { font-size: 1rem; line-height: 1.25; color: var(--ink-soft); }
+.screen--slots .slots__tools { position: absolute; inset: .5rem .5rem .5rem auto; display: grid; align-content: space-between; }
+.screen--slots .slots__tool {
+    display: grid; place-items: center; width: 2.8rem; height: 2.8rem;
     color: var(--ink-soft); background: none; border: 0; border-radius: 50%; cursor: pointer;
 }
-.screen--slots .slots__delete:hover { color: var(--danger); background: var(--danger-wash); }
+.screen--slots .slots__tool:hover { color: var(--teal-ink); background: var(--paper-deep); }
+.screen--slots .slots__tool:first-child:hover { color: var(--danger); background: var(--danger-wash); }
+
+@media (pointer: coarse) {
+    .screen--slots .slots__tool { width: 4.2rem; height: 4.2rem; }
+    .screen--slots .slots__pick { min-height: 10.2rem; padding-right: 5rem; }
+}

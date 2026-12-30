@@ -12,6 +12,7 @@ import type { InterfaceData } from '../../../core/interface.ts';
 import { createMenu, type Menu } from '../../components/menu.ts';
 import { h } from '../../dom.ts';
 import type { Screen } from '../../ScreenManager.ts';
+import { onSwipe } from '../../swipe.ts';
 
 export interface GameActions {
     onAdvance(): void;
@@ -56,7 +57,14 @@ export class GameScreen implements Screen {
         // Con el ratón no se quedan el foco: Espacio debe seguir avanzando el texto.
         bar.addEventListener('mousedown', (event) => event.preventDefault());
 
-        this.root = h('section', {}, createStageView(actions.onAdvance, this.choices), h('header', { class: 'hud' }, this.#scene, bar));
+        const stage = createStageView(actions.onAdvance, this.choices);
+        onSwipe(stage.querySelector('#click-zone')!, (swipe) => {
+            if (swipe === 'right') actions.onLookBack();
+            else if (swipe === 'left') actions.onLookForward();
+            else if (swipe === 'down') actions.onBacklog();
+        });
+
+        this.root = h('section', {}, stage, h('header', { class: 'hud' }, this.#scene, bar));
         this.root.addEventListener('wheel', ({ deltaY }) => {
             if (deltaY) (deltaY < 0 ? actions.onLookBack : actions.onLookForward)();
         }, { passive: true });

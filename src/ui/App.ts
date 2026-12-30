@@ -4,7 +4,7 @@
 // Las pantallas no se conocen entre sí; avisan aquí con callbacks.
 
 import { t } from '../core/i18n.ts';
-import { SLOT_CONFIG } from '../config/slots.js';
+import { MANUAL_SLOT_IDS, SLOT_IDS, slotName } from '../config/slots.ts';
 import type { GameContent } from '../core/content.ts';
 import type { Dramaturge } from '../core/Engine.ts';
 import type { TextQuestion, ChoiceQuestion } from '../core/EngineHooks.ts';
@@ -37,7 +37,7 @@ import { GalleryScreen } from './screens/gallery/GalleryScreen.ts';
 import { GameScreen } from './screens/game/GameScreen.ts';
 import { PanelScreen } from './screens/panel/PanelScreen.ts';
 import { PauseScreen } from './screens/pause/PauseScreen.ts';
-import { loadTextSpeed, saveTextSpeed } from './textSpeed.ts';
+import { TEXT_SIZES, loadTextSize, loadTextSpeed, saveTextSize, saveTextSpeed } from './preferences.ts';
 import { type AudioChannel, SettingsScreen } from './screens/settings/SettingsScreen.ts';
 import { type SlotsMode, SlotsScreen, type SlotStates } from './screens/slots/SlotsScreen.ts';
 import { StoryScreen } from './screens/story/StoryScreen.ts';
@@ -159,6 +159,8 @@ export class App {
             onSave:   (id) => this.#saveTo(id),
             onLoad:   (id) => this.#confirmLoad(id),
             onDelete: (id) => this.#deleteSlot(id),
+            onExport: (id) => this.#exportSlot(id),
+            onImport: () => this.#importSave(),
             onBack,
         });
         this.#settings = new SettingsScreen({
@@ -166,6 +168,10 @@ export class App {
             onTextSpeed: (speed) => {
                 saveTextSpeed(speed);
                 this.#services.engine.renderer.setTextSpeed(speed);
+            },
+            onTextSize: (size) => {
+                saveTextSize(size);
+                this.#services.engine.renderer.setTextScale(TEXT_SIZES[size]);
             },
             onLanguage: (id) => this.#changeLanguage(id),
             onBack,
@@ -202,6 +208,7 @@ export class App {
         this.#title.setHasStory(services.moments.length > 0);
         this.#pause.setHasStory(services.moments.length > 0);
         services.engine.renderer.setTextSpeed(loadTextSpeed());
+        services.engine.renderer.setTextScale(TEXT_SIZES[loadTextSize()]);
         services.engine.onEnding = (id) => saveReached(loadReached().add(id));
         services.engine.onLineRead = () => this.#flags.record(services.engine.state.flags);
         services.engine.onScriptEnd = () => {
@@ -384,7 +391,7 @@ export class App {
     }
 
     #openSettings(): void {
-        this.#settings.render(this.#services.engine.state.audioSettings, loadTextSpeed());
+        this.#settings.render(this.#services.engine.state.audioSettings, loadTextSpeed(), loadTextSize());
         this.#screens.open('settings');
     }
 
@@ -544,12 +551,12 @@ export class App {
 
     async #loadSlots(): Promise<SlotStates> {
         return Object.fromEntries(await Promise.all(
-            SLOT_CONFIG.IDS.map(async (id) => [id, await this.#open(id)] as const)));
+            SLOT_IDS.map(async (id) => [id, await this.#open(id)] as const)));
     }
 
     async #saveTo(slotId: SaveSlotId): Promise<void> {
         const { engine, saveManager } = this.#services;
-        const name = t(SLOT_CONFIG.DISPLAY_NAMES[slotId]);
+        const name = slotName(slotId);
         if (await saveManager.load(slotId) && !await this.#modal.ask({
             title: t('¿Reemplazar {name}?', { name }),
             message: t('La partida que había en esta ranura se perderá.'),
@@ -566,17 +573,44 @@ export class App {
     }
 
     async #deleteSlot(slotId: SaveSlotId): Promise<void> {
-        const name = t(SLOT_CONFIG.DISPLAY_NAMES[slotId]);
+        const name = slotName(slotId);
         if (!await this.#modal.ask({
             title: t('¿Eliminar {name}?', { name }),
             message: t('Esta partida se borrará y no podrás recuperarla.'),
             confirmLabel: t('Eliminar'),
         })) return;
         await this.#services.saveManager.deleteSlot(slotId);
+        await this.#refreshSlots();
+        this.#toast.show(t('{name}: partida eliminada', { name }));
+    }
+
+    async #refreshSlots(): Promise<void> {
         const saves = await this.#loadSlots();
         this.#slots.render(this.#slots.mode, saves);
         this.#title.setHasSaves(Object.values(saves).some(Boolean));
-        this.#toast.show(t('{name}: partida eliminada', { name }));
+    }
+
+    async #exportSlot(slotId: SaveSlotId): Promise<void> {
+        const saved = await this.#open(slotId);
+        if (saved) this.#services.saveManager.exportToFile(saved, `${this.#novel.title} ${sceneLabel(saved.currentFile)}`);
+    }
+
+    /** Un archivo de partida va a la primera ranura libre: nunca pisa otra. */
+    async #importSave(): Promise<void> {
+        const { saveManager } = this.#services;
+        try {
+            const imported = await saveManager.importFromFile();
+            if (!imported) return;
+            const saves = await this.#loadSlots();
+            const free = MANUAL_SLOT_IDS.find((id) => !saves[id]);
+            if (!free) return this.#toast.show(t('No quedan ranuras libres: elimina una partida e inténtalo de nuevo.'));
+            await saveManager.save(imported, free, imported.savedAt ?? undefined);
+            await this.#refreshSlots();
+            this.#toast.show(t('Partida importada en {name}', { name: slotName(free) }));
+        } catch (error) {
+            console.error('[App]', error);
+            this.#toast.show(t('Ese archivo no es una partida de este juego, o es de una versión más nueva.'));
+        }
     }
 
     // ── Lectura y sonido ───────────────────────────────────────────────────

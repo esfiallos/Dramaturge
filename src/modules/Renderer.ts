@@ -45,6 +45,8 @@ export interface SpriteOptions extends Entrance {
 
 /** Tras completar un texto con un clic, ignora los siguientes durante este tiempo. */
 const SKIP_LOCK_MS = 180;
+/** Ancho de la miniatura de una partida, en píxeles. */
+const THUMBNAIL_WIDTH = 320;
 
 const STILL: Playing = Object.freeze({ finished: Promise.resolve() });
 
@@ -425,6 +427,22 @@ export class Renderer {
     }
 
     /** El próximo texto aparece completo y sin fundidos (modo saltar). Se consume solo. */
+    /** Tamaño del texto de la historia; 1 es el normal. Lo leen los estilos. */
+    setTextScale(scale: number): void {
+        document.documentElement.style.setProperty('--text-scale', String(scale));
+        this.#fitPage();
+    }
+
+    /** La escena en pequeño, para las ranuras. Null si no se puede leer el lienzo. */
+    thumbnail(): string | null {
+        try {
+            return this.#stage.snapshot(THUMBNAIL_WIDTH / this.app.screen.width).toDataURL('image/jpeg', 0.75);
+        } catch (error) {
+            console.warn('[Renderer] Sin miniatura:', error);
+            return null;
+        }
+    }
+
     activateInstantMode(): void {
         this.#instantText = true;
     }
@@ -482,6 +500,7 @@ export class Renderer {
         this.#shape(line.page ? 'page' : line.speaker ? 'dialogue' : 'narration');
         if (line.page) {
             this.#writePage(line.page);
+            this.#fitPage();
             return;
         }
         this.#nameEl.textContent = line.speaker ?? '';
@@ -504,6 +523,13 @@ export class Renderer {
             return line;
         }));
         return this.#page.lastElementChild!.lastElementChild as HTMLElement;
+    }
+
+    /** Una página escrita con otro tamaño de texto puede no caber: se quitan las líneas más antiguas. */
+    #fitPage(): void {
+        while (this.#page.childElementCount > 1 && this.#page.scrollHeight > this.#page.clientHeight + 1) {
+            this.#page.firstElementChild!.remove();
+        }
     }
 
     /** Prepara el cuadro con la forma que toca y llama a `write` cuando está listo. */

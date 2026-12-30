@@ -8,7 +8,7 @@ import type { FrameStyle, Mood, Weather } from './parser/Instruction.ts';
 export type FlagValue = boolean | number | string;
 
 /** Slots de guardado disponibles. */
-export type SaveSlotId = 'autosave' | 'slot_1' | 'slot_2' | 'slot_3';
+export type SaveSlotId = 'autosave' | `slot_${number}`;
 
 export interface AudioSettings {
     /** 0.0 a 1.0 */
@@ -118,6 +118,8 @@ export interface GameStateSnapshot {
     visualState: VisualState;
     savedAt: number | null;
     playTime: number;
+    /** La escena al guardar, en pequeño (`data:image/…`). Ausente en partidas antiguas. */
+    thumbnail?: string | null;
 }
 
 /** Fila de la tabla `saves` de IndexedDB. */
@@ -226,6 +228,9 @@ export class GameState {
     /** Segundos acumulados de juego. */
     playTime: number;
 
+    /** La escena en pequeño, para reconocer la partida en las ranuras. */
+    thumbnail: string | null;
+
     constructor(snapshot: GameStateInput = {}) {
         this.currentFile   = snapshot.currentFile   ?? DEFAULT_FILE;
         this.currentIndex  = snapshot.currentIndex  ?? 0;
@@ -244,6 +249,7 @@ export class GameState {
         this.ending        = snapshot.ending        ?? null;
         this.savedAt       = snapshot.savedAt       ?? null;
         this.playTime      = snapshot.playTime      ?? 0;
+        this.thumbnail     = snapshot.thumbnail     ?? null;
 
         this.audioSettings = {
             bgmVolume:   snapshot.audioSettings?.bgmVolume   ?? 0.5,
@@ -373,6 +379,7 @@ export class GameState {
             },
             savedAt:  this.savedAt,
             playTime: this.playTime,
+            thumbnail:     this.thumbnail,
         };
     }
 

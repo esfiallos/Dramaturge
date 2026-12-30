@@ -1,24 +1,31 @@
 /* Elección: hojas de papel sobre la escena. Sin prefijo .screen--game porque también la usa la vista previa.
    El cuadro de diálogo se queda abajo; si la pregunta era una narración, se lee encima de las opciones. */
 .choice {
-    position: absolute; inset: 0 0 13.5rem; z-index: 32; display: grid; align-content: safe center; justify-items: center; gap: .9rem;
+    position: absolute; inset: 0 0 calc(13.5rem * var(--text-scale, 1)); z-index: 32; display: grid; align-content: safe center; justify-items: center; gap: .9rem;
     padding: 5.5rem 2rem 1.5rem; overflow-y: auto; animation: choice-in .25s ease-out;
     background: radial-gradient(ellipse at center, rgb(44 33 64 / .6), transparent 72%);
 }
 .choice[hidden] { display: none; }
 .choice--centered { bottom: 0; }
-.choice__prompt { max-width: 46rem; margin-bottom: .8rem; text-align: center; font: italic 400 1.7rem/1.45 var(--font-body); color: var(--ink); padding: 1.1rem 2.2rem; background: var(--paper); border: 2px solid var(--line); border-radius: 1rem; }
+.choice__prompt { max-width: 46rem; margin-bottom: .8rem; text-align: center; font: italic 400 calc(1.7rem * var(--text-scale, 1))/1.45 var(--font-body); color: var(--ink); padding: 1.1rem 2.2rem; background: var(--paper); border: 2px solid var(--line); border-radius: 1rem; }
 .choice__option {
-    width: min(40rem, 100%); padding: .85rem 2rem; font: 500 1.45rem/1.3 var(--font-body); color: var(--ink); text-wrap: balance;
+    width: min(40rem, 100%); padding: .85rem 2rem; font: 500 calc(1.45rem * var(--text-scale, 1))/1.3 var(--font-body); color: var(--ink); text-wrap: balance;
     background: var(--paper-light); border: 2px solid var(--wood); border-radius: 1rem; box-shadow: 0 .25rem 0 var(--wood-dark), 0 .5rem .9rem rgb(44 33 64 / .4); cursor: pointer;
 }
 .choice__option:is(:hover, :focus-visible) { background: var(--amber-light); border-color: var(--wood-dark); }
 .choice__option:active { transform: translateY(.15rem); box-shadow: 0 .1rem 0 var(--wood-dark); }
 .choice__form { display: grid; justify-items: center; gap: 1rem; width: min(40rem, 100%); }
 .choice__form .choice__prompt { margin: 0; }
-.choice__input { width: 100%; padding: .8rem 1.5rem; text-align: center; font: 500 1.7rem/1.3 var(--font-body); color: var(--ink); background: var(--paper-light); border: 2px solid var(--wood); border-radius: 1rem; }
+.choice__input { width: 100%; padding: .8rem 1.5rem; text-align: center; font: 500 calc(1.7rem * var(--text-scale, 1))/1.3 var(--font-body); color: var(--ink); background: var(--paper-light); border: 2px solid var(--wood); border-radius: 1rem; }
 .choice__form .choice__option { width: auto; min-width: 12rem; }
 /* Aquí un clic no hace avanzar. */
 #click-zone:has(~ .choice:not([hidden])) #advance-indicator { visibility: hidden; }
 @keyframes choice-in { from { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .choice { animation: none; } }
+
+/* El teclado del teléfono tapa la mitad de abajo; con menos de 16px, el iPhone amplía la página al escribir. */
+@media (pointer: coarse) {
+    .choice { padding-top: 7rem; }
+    .choice:has(.choice__form) { align-content: start; padding-top: 8rem; }
+    .choice__input { font-size: max(16px, calc(1.7rem * var(--text-scale, 1))); }
+}

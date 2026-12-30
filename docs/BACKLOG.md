@@ -23,7 +23,7 @@
 |---|---|---|
 | ✅ 1 | **Audio:** parar, fundir, bucles y varios sonidos a la vez | DRM-145 |
 | ✅ 2 | **Lógica**, con la sintaxis ya aprobada en el [RFC](rfc/KOEDAN-2.0.md): sumar, `and`/`or`/`not`, `elif`, mostrar valores; y pedir texto al jugador | DRM-033, 034, parte de 037 |
-| 3 | **Comodidad del jugador:** tamaño del texto, más ranuras y con miniatura, exportar partidas, botones táctiles y deslizar | DRM-110 y por definir |
+| ✅ 3 | **Comodidad del jugador:** tamaño del texto, más ranuras y con miniatura, exportar partidas, botones táctiles y deslizar | DRM-110 y por definir |
 | 4 | **Expresividad:** ilustraciones a pantalla completa, filtros, texto animado, pausas y vídeo | DRM-054, 058, 037 y por definir |
 | 5 | **Extensiones:** acertijos y comandos propios sin tocar el motor | DRM-070, 081 |
 | 6 | Capítulo demo. **Al terminarlo empieza la novela real** | DRM-121 a 125 |
@@ -194,7 +194,7 @@ A 3 pts/semana, **el MVP (solo Must) son ~53 sprints ≈ 12–13 meses** (el edi
 
 | ID | Historia | Pts | Prio | Ref | Criterios de aceptación |
 |---|---|---|---|---|---|
-| 🟡 DRM-110 | Táctil: tocar para avanzar, deslizar para el backlog | 2 | M | X2 | Pasa por el InputGate; probado en móvil real. **Tocar avanza; falta deslizar y probarlo en un móvil real.** |
+| 🟡 DRM-110 | Táctil: tocar para avanzar, deslizar para el backlog | 2 | M | X2 | Pasa por el InputGate; probado en móvil real. **Hecho: tocar, deslizar y botones más grandes; falta probarlo en un móvil real.** |
 | 🟡 DRM-111 | PWA offline con precache generado en build | 3 | S | X3 | Hecho sin `vite-plugin-pwa`: instalable en móvil y lo ya visto se juega sin conexión. Falta descargar la novela entera de una vez y el aviso de "nueva versión". |
 | 🟡 DRM-112 | Empaquetado desktop con Tauri | 3 | S | X4 | Ejecutable de Windows; saves en almacenamiento persistente. Preparado en `src-tauri/`; falta compilarlo y probarlo (necesita Rust). |
 | ✅ DRM-141 | Traducciones | 5 | S | — | Selector en Ajustes, interfaz en inglés, página «Idiomas» con lo que falta; las partidas valen en todos los idiomas. |

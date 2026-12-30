@@ -15,7 +15,7 @@ import { NOVEL }            from '../src/novel.ts';
 import { PuzzleFlow }       from '../src/ui/PuzzleFlow.ts';
 import { ScreenManager }    from '../src/ui/ScreenManager.ts';
 import { applyInterface }   from '../src/ui/theme.ts';
-import { loadTextSpeed }    from '../src/ui/textSpeed.ts';
+import { TEXT_SIZES, loadTextSize, loadTextSpeed } from '../src/ui/preferences.ts';
 import { ChoicePanel }      from '../src/ui/screens/game/ChoicePanel.ts';
 import { createStageView }  from '../src/ui/screens/game/GameScreen.ts';
 
@@ -98,6 +98,7 @@ async function boot() {
     });
 
     renderer.setTextSpeed(loadTextSpeed());
+    renderer.setTextScale(TEXT_SIZES[loadTextSize()]);
     await renderer.init();
     // «Probar desde aquí»: se monta la escena al instante y se sigue por esa línea.
     const full = parser.parse(script);

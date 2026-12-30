@@ -1,7 +1,7 @@
 /* Escenario. Sin prefijo .screen--game porque también lo usa la vista previa de /dev;
    son ids únicos que solo crea createStageView(). */
 #viewport { position: absolute; inset: 0; overflow: hidden; background: var(--night); }
-#click-zone { position: absolute; inset: 0; z-index: 30; cursor: pointer; }
+#click-zone { position: absolute; inset: 0; z-index: 30; cursor: pointer; touch-action: none; }
 /* La opacidad de los fundidos y del cuadro la anima el Renderer: aquí no hay transiciones. */
 #scene-transition { position: absolute; inset: 0; z-index: 35; pointer-events: none; opacity: 0; background: var(--night); }
 
@@ -15,7 +15,7 @@
 }
 #char-name { position: absolute; top: -1.5rem; left: 2.8rem; min-width: 13rem; font-size: 1.45rem; padding-block: .6rem; }
 #char-name:empty { display: none; }
-#char-text { font: 400 1.6rem/1.5 var(--font-body); text-wrap: pretty; }
+#char-text { font: 400 calc(1.6rem * var(--text-scale, 1))/1.5 var(--font-body); text-wrap: pretty; }
 #advance-indicator { position: absolute; right: 3.4rem; bottom: 1.3rem; color: var(--teal); opacity: 0; }
 #advance-indicator.visible { opacity: 1; animation: advance 1s ease-in-out infinite; }
 @keyframes advance { 50% { transform: translateY(.35rem); } }
@@ -28,17 +28,17 @@
     display: grid; place-items: center; text-align: center; transform: translateY(-50%);
 }
 #text-box.narration-mode #char-name { display: none; }
-#text-box.narration-mode #char-text { font-size: 1.8rem; font-style: italic; }
+#text-box.narration-mode #char-text { font-size: calc(1.8rem * var(--text-scale, 1)); font-style: italic; }
 #text-box.narration-mode #advance-indicator { right: 50%; margin-right: -.5rem; }
 
 /* Texto a página completa: las líneas se acumulan */
 #text-page { display: none; }
 #text-box.page-mode { inset: 5.6rem 9% 2rem; padding: 2.8rem 4.6rem 3rem; }
 #text-box.page-mode :is(#char-name, #char-text) { display: none; }
-#text-box.page-mode #text-page { display: grid; align-content: start; gap: 1.1rem; height: 100%; overflow: hidden; font: 400 1.6rem/1.5 var(--font-body); }
+#text-box.page-mode #text-page { display: grid; align-content: start; gap: 1.1rem; height: 100%; overflow: hidden; font: 400 calc(1.6rem * var(--text-scale, 1))/1.5 var(--font-body); }
 #text-page p { text-wrap: pretty; }
 #text-page p:not(:last-child) { opacity: .72; }
-#text-page strong { margin-right: .4rem; font: 700 1.5rem var(--font-display); color: var(--teal-ink); }
+#text-page strong { margin-right: .4rem; font: 700 calc(1.5rem * var(--text-scale, 1)) var(--font-display); color: var(--teal-ink); }
 
 /* Se está releyendo una línea antigua */
 #text-past { position: absolute; top: -1.1rem; right: 3rem; padding: .3rem 1.2rem; font: 600 1.05rem var(--font-ui); color: var(--paper-light); background: var(--teal-ink); border-radius: 2rem; }
@@ -56,3 +56,12 @@
 .screen--game .hud__btn .icon { width: 1.5rem; height: 1.5rem; }
 .screen--game .hud__btn:hover { background: var(--paper-deep); }
 .screen--game .hud__btn[aria-pressed="true"] { color: var(--paper-light); background: var(--teal-ink); }
+
+/* Con el dedo hace falta más sitio. */
+@media (pointer: coarse) {
+    .screen--game .hud__btn { min-width: 6.4rem; min-height: 5rem; align-content: center; font-size: 1.2rem; }
+    .screen--game .hud__btn .icon { width: 2rem; height: 2rem; }
+    .screen--game .hud__scene { font-size: 1.3rem; }
+    #scene-notices { top: 6.6rem; }
+    #text-box.page-mode { top: 7.6rem; }
+}

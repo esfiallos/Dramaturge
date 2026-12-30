@@ -43,6 +43,8 @@ export type EngineRenderer = Pick<Renderer,
     | 'isSkipLocked'
     | 'activateInstantMode'
     | 'setTextSpeed'
+    | 'setTextScale'
+    | 'thumbnail'
     | 'hideTextBox'
     | 'flashTextBox'
     | 'applyNarrationMode'
