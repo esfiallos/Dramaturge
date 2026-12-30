@@ -1,8 +1,8 @@
 import './slots.css';
 import { language, t } from '../../../core/i18n.ts';
-import { SLOT_CONFIG } from '../../../config/slots.js';
+import { MANUAL_SLOT_IDS, SLOT_IDS, slotName } from '../../../config/slots.ts';
 import type { GameState, SaveSlotId } from '../../../core/State.ts';
-import { createSheet } from '../../components/sheet.ts';
+import { createSheet, iconButton } from '../../components/sheet.ts';
 import { h } from '../../dom.ts';
 import { icon } from '../../icons.ts';
 import { playTimeLabel, sceneLabel } from '../../sceneLabel.ts';
@@ -15,6 +15,10 @@ export interface SlotsActions {
     onSave(slotId: SaveSlotId): void;
     onLoad(slotId: SaveSlotId): void;
     onDelete(slotId: SaveSlotId): void;
+    /** Descarga esa partida como archivo. */
+    onExport(slotId: SaveSlotId): void;
+    /** Trae una partida de un archivo. */
+    onImport(): void;
     onBack(): void;
 }
 
@@ -28,11 +32,13 @@ export class SlotsScreen implements Screen {
     readonly #actions: SlotsActions;
     readonly #heading: HTMLElement;
     readonly #list = h('div', { class: 'slots__list' });
+    readonly #import: HTMLButtonElement;
     #mode: SlotsMode = 'load';
 
     constructor(actions: SlotsActions) {
         this.#actions = actions;
-        const sheet = createSheet(t('Partidas'), this.#list, actions.onBack);
+        this.#import = iconButton('folder', t('Importar una partida'), () => actions.onImport());
+        const sheet = createSheet(t('Partidas'), h('div', { class: 'slots__body' }, this.#list, this.#import), actions.onBack);
         this.root = sheet.root;
         this.#heading = sheet.heading;
     }
@@ -45,12 +51,13 @@ export class SlotsScreen implements Screen {
         this.#mode = mode;
         this.#heading.textContent = mode === 'save' ? t('Guardar partida') : t('Cargar partida');
         // El autoguardado lo escribe el juego: no se ofrece como destino manual.
-        const ids = SLOT_CONFIG.IDS.filter((id) => mode === 'load' || id !== 'autosave');
+        const ids = mode === 'load' ? SLOT_IDS : MANUAL_SLOT_IDS;
+        this.#import.hidden = mode === 'save';
         this.#list.replaceChildren(...ids.map((id) => this.#card(id, saves[id] ?? null)));
     }
 
     #card(id: SaveSlotId, save: GameState | null): HTMLElement {
-        const name = t(SLOT_CONFIG.DISPLAY_NAMES[id]);
+        const name = slotName(id);
         const saving = this.#mode === 'save';
         const pick = h('button', {
             class: 'slots__pick',
@@ -58,6 +65,8 @@ export class SlotsScreen implements Screen {
             disabled: !saving && !save,
             on: { click: () => (saving ? this.#actions.onSave(id) : this.#actions.onLoad(id)) },
         },
+            h('span', { class: 'slots__picture', html: save?.thumbnail ? undefined : icon('image') },
+                save?.thumbnail ? h('img', { src: save.thumbnail, alt: '' }) : null),
             h('strong', {}, name),
             save?.act ? h('span', { class: 'slots__act' }, t(save.act)) : null,
             h('span', { class: 'slots__scene' }, save ? sceneLabel(save.currentFile) : t('Vacía')),
@@ -65,12 +74,12 @@ export class SlotsScreen implements Screen {
                 ? `${formatDate(save.savedAt)} · ${playTimeLabel(save.playTime ?? 0)}`
                 : saving ? t('Guardar aquí') : t('Sin partida')));
 
-        const remove = save && h('button', {
-            class: 'slots__delete', type: 'button',
-            title: t('Eliminar {name}', { name }), 'aria-label': t('Eliminar {name}', { name }),
-            html: icon('trash'),
-            on: { click: () => this.#actions.onDelete(id) },
+        const tool = (label: string, iconName: Parameters<typeof icon>[0], act: () => void) => h('button', {
+            class: 'slots__tool', type: 'button', title: label, 'aria-label': label, html: icon(iconName), on: { click: act },
         });
-        return h('article', { class: `slots__card${save ? '' : ' slots__card--empty'}` }, pick, remove);
+        const tools = save && h('div', { class: 'slots__tools' },
+            tool(t('Eliminar {name}', { name }), 'trash', () => this.#actions.onDelete(id)),
+            tool(t('Exportar {name}', { name }), 'save', () => this.#actions.onExport(id)));
+        return h('article', { class: `slots__card${save ? '' : ' slots__card--empty'}` }, pick, tools);
     }
 }

@@ -436,8 +436,7 @@ export class Dramaturge {
 
         if (this.#saveManager && this.state) {
             // Tras un salto, los índices guardados aún serían los de la escena anterior.
-            this.#syncStateSnapshot();
-            this.#saveManager.save(this.state, 'autosave')
+            this.#saveTo(this.#saveManager, 'autosave')
                 .catch(err => console.error('[Engine] Autosave urgente falló:', err));
         }
     }
@@ -449,26 +448,13 @@ export class Dramaturge {
             console.warn('[Engine] saveToSlot: no hay SaveManager.');
             return;
         }
-        this.#syncStateSnapshot();
-        await this.#saveManager.save(this.state, slotId);
+        await this.#saveTo(this.#saveManager, slotId);
     }
 
     async loadFromSlot(slotId: SaveSlotId = 'slot_1'): Promise<void> {
         if (!this.#saveManager) return;
         const savedState = await this.#saveManager.load(slotId);
         if (savedState) await this.resumeFromState(savedState);
-    }
-
-    exportSaveToFile(): void {
-        if (!this.#saveManager) return;
-        this.#syncStateSnapshot();
-        this.#saveManager.exportToFile(this.state);
-    }
-
-    async importSaveFromFile(): Promise<void> {
-        if (!this.#saveManager) return;
-        const importedState = await this.#saveManager.importFromFile();
-        if (importedState) await this.resumeFromState(importedState);
     }
 
     // ─────────────────────────────────────────────────────────────────────────
@@ -599,14 +585,19 @@ export class Dramaturge {
         this.#sessionStartTimestamp = Date.now();
     }
 
+    #saveTo(saveManager: SaveManager, slotId: SaveSlotId): Promise<unknown> {
+        this.#syncStateSnapshot();
+        this.state.thumbnail = this.state.visualState.bg ? this.renderer.thumbnail() : null;
+        return saveManager.save(this.state, slotId);
+    }
+
     #scheduleAutosave(): void {
         const saveManager = this.#saveManager;
         if (!saveManager) return;
         clearTimeout(this.#autosaveTimer ?? undefined);
         this.#autosaveTimer = setTimeout(() => {
             // La escena pudo avanzar durante la espera.
-            this.#syncStateSnapshot();
-            saveManager.save(this.state, 'autosave')
+            this.#saveTo(saveManager, 'autosave')
                 .catch(err => console.error('[Engine] Autosave falló:', err));
         }, AUTOSAVE_DEBOUNCE_MS);
     }

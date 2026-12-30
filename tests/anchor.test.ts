@@ -73,7 +73,7 @@ describe('formato de las partidas', () => {
         const save = new GameState({ script: 'a b' }).toJSON();
         expect(save).toMatchObject({ saveVersion: SAVE_VERSION, script: 'a b' });
         expect(() => parseSaveFile(JSON.stringify({ ...save, saveVersion: SAVE_VERSION + 1 }))).toThrow(/más nueva/);
-        expect(GameState.fromJSON(parseSaveFile('{"currentIndex": 3}')).script).toBeNull();
+        expect(GameState.fromJSON(parseSaveFile('{"currentFile": "a.dan", "currentIndex": 3}')).script).toBeNull();
     });
 });
 

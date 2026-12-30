@@ -232,8 +232,8 @@ saveManager.save(state, slotId)
 saveManager.load(slotId)
 saveManager.deleteSlot(slotId)
 saveManager.listUnlockedCGs()   // ← encapsula db.gallery
-saveManager.exportToFile(state)
-saveManager.importFromFile()
+saveManager.exportToFile(state, nombre)
+saveManager.importFromFile()    // null si se cancela; lanza si no es una partida
 ```
 
 Si la persistencia migra de IndexedDB a otra solución, solo cambia
@@ -315,6 +315,7 @@ game
   ├─ Pausa / Escape  → pause
   ├─ Guardar         → slots(save)
   ├─ Historial / L   → backlog
+  ├─ Deslizar → derecha: línea anterior · izquierda: siguiente · abajo: historial
   ├─ Atrás / ← / rueda → relee la línea anterior; la historia no se mueve
   ├─ Auto · Saltar   → modos de lectura del Engine
   ├─ puzzle P01      → puzzle ⇄ verdict (reintentos) → game
@@ -509,9 +510,13 @@ necesite solo lo que se lee (modo Auto, doblaje, contar palabras) usa `plainText
 
 ## Configuración de slots
 
-`src/config/slots.js` es la fuente única de verdad para los IDs y
-nombres de los slots de guardado. `App` y `SlotsScreen` importan
-`SLOT_CONFIG` desde ahí. Añadir un slot nuevo es una sola edición.
+`src/config/slots.ts` es la fuente única de verdad para los IDs y
+nombres de los slots de guardado: el autoguardado y 12 ranuras. Para
+tener más, se cambia `MANUAL_SLOTS`.
+
+Cada partida lleva una miniatura (`thumbnail`, un JPEG de 320 px de ancho)
+que el motor saca del escenario al guardar. Una partida importada va a la
+primera ranura libre.
 
 ---
 

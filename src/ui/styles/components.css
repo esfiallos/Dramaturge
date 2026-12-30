@@ -75,3 +75,8 @@
 .loading--visible { opacity: 1; visibility: visible; }
 .loading__moon { width: 5rem; height: 5rem; border-radius: 50%; background: #fff1cb; box-shadow: 0 0 2.5rem #ffe9a8; animation: moon 1.8s ease-in-out infinite; }
 @keyframes moon { 50% { box-shadow: 0 0 .8rem #ffe9a8; transform: scale(.94); } }
+
+/* Con el dedo: los botones de las pantallas secundarias, más altos. */
+@media (pointer: coarse) {
+    .sheet .btn, .modal .btn { min-height: 4.4rem; padding-inline: 2rem; }
+}

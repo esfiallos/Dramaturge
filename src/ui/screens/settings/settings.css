@@ -1,4 +1,4 @@
-.screen--settings .settings__body { display: grid; gap: 1.8rem; align-content: center; width: min(100%, 38rem); height: 100%; margin: auto; }
+.screen--settings .settings__body { display: grid; gap: 1.4rem; align-content: safe center; overflow-y: auto; padding-inline: 1.2rem; width: min(100%, 41rem); height: 100%; margin: auto; }
 .screen--settings .settings__row { display: grid; grid-template-columns: 6rem 1fr 3.5rem; gap: 1.2rem; align-items: center; font-size: 1.2rem; }
 .screen--settings output { text-align: right; color: var(--ink-soft); font-variant-numeric: tabular-nums; }
 .screen--settings .btn { justify-self: center; margin-top: .6rem; }
@@ -15,10 +15,11 @@
 }
 .screen--settings input[type="range"]::-moz-range-thumb { width: 1.2rem; height: 1.2rem; border-radius: 50%; background: var(--amber); border: 3px solid var(--wood-dark); }
 
-.screen--settings .settings__speed { display: grid; grid-template-columns: repeat(4, 1fr); gap: .5rem; padding: 0; border: 0; font-size: 1.1rem; }
-.screen--settings .settings__speed legend { margin-bottom: .6rem; font-size: 1.2rem; }
-.screen--settings .settings__speed input { position: absolute; opacity: 0; }
-.screen--settings .settings__speed span { display: block; padding: .6rem .3rem; text-align: center; border: 2px solid var(--line); border-radius: 1rem; cursor: pointer; }
-.screen--settings .settings__speed span:hover { background: var(--paper-deep); }
-.screen--settings .settings__speed :checked + span { color: var(--paper-light); background: var(--teal-ink); border-color: var(--teal-ink); }
-.screen--settings .settings__speed :focus-visible + span { outline: 3px solid var(--amber); outline-offset: 2px; }
+.screen--settings .settings__choice { display: grid; grid-template-columns: repeat(auto-fit, minmax(7rem, 1fr)); gap: .5rem; padding: 0; border: 0; font-size: 1.1rem; }
+.screen--settings .settings__choice legend { margin-bottom: .6rem; font-size: 1.2rem; }
+.screen--settings .settings__choice input { position: absolute; opacity: 0; }
+.screen--settings .settings__choice span { display: block; padding: .6rem .3rem; text-align: center; border: 2px solid var(--line); border-radius: 1rem; cursor: pointer; }
+.screen--settings .settings__choice span:hover { background: var(--paper-deep); }
+.screen--settings .settings__choice :checked + span { color: var(--paper-light); background: var(--teal-ink); border-color: var(--teal-ink); }
+.screen--settings .settings__choice :focus-visible + span { outline: 3px solid var(--amber); outline-offset: 2px; }
+@media (pointer: coarse) { .screen--settings .settings__choice span { padding-block: 1rem; } }

@@ -1,6 +1,6 @@
 /* Escenario 16:9 y reglas globales del juego. 1rem = 1/80 del ancho del escenario. */
 *, *::before, *::after { box-sizing: border-box; margin: 0; }
-html { font-size: clamp(8px, min(100vw, 100dvh * 16 / 9) / 80, 32px); }
+html { overscroll-behavior: none; font-size: clamp(8px, min(100vw, 100dvh * 16 / 9) / 80, 32px); }
 body {
     display: grid; place-items: center; height: 100dvh; overflow: hidden; background: var(--night);
     font: 400 1.1rem/1.4 var(--font-ui); color: var(--ink); -webkit-font-smoothing: antialiased;

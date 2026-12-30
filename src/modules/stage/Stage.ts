@@ -347,11 +347,10 @@ export class Stage {
     }
 
     /** La imagen de lo que se ve ahora, sin lo que va por encima del escenario. */
-    snapshot(): HTMLCanvasElement {
+    snapshot(resolution = this.#app.renderer.resolution): HTMLCanvasElement {
         const { width, height } = this.#app.screen;
         return this.#app.renderer.extract.canvas({
-            target: this.#app.stage, frame: new Rectangle(0, 0, width, height),
-            resolution: this.#app.renderer.resolution, clearColor: 0x000000,
+            target: this.#app.stage, frame: new Rectangle(0, 0, width, height), resolution, clearColor: 0x000000,
         }) as HTMLCanvasElement;
     }
 
