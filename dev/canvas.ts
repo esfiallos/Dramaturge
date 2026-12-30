@@ -1,4 +1,4 @@
-// dev/canvas.js — vista previa: ejecuta el borrador con el motor y las piezas reales del juego.
+// dev/canvas.ts — vista previa: ejecuta el borrador con el motor y las piezas reales del juego.
 // Entrada: localStorage['dan_script']. Salida: BroadcastChannel('dan-debug') hacia el editor y Depurar.
 
 import '../src/extensions/index.ts';
@@ -7,7 +7,7 @@ import { Dramaturge }       from '../src/core/Engine.ts';
 import { loadInterface }    from '../src/core/interface.ts';
 import { KParser }          from '../src/core/parser/Parser.ts';
 import { startAt }          from '../src/core/lang/startAt.ts';
-import { SceneManager }     from '../src/core/SceneManager.js';
+import { SceneManager }     from '../src/core/SceneManager.ts';
 import { GameState }        from '../src/core/State.ts';
 import { AudioManager }     from '../src/modules/Audio.ts';
 import { PuzzleSystem }     from '../src/modules/PuzzleSystem.ts';
@@ -21,10 +21,11 @@ import { ChoicePanel }      from '../src/ui/screens/game/ChoicePanel.ts';
 import { createStageView }  from '../src/ui/screens/game/GameScreen.ts';
 
 const channel = new BroadcastChannel('dan-debug');
-const emit = (type, payload) => channel.postMessage({ type, payload, ts: Date.now() });
+const emit = (type: string, payload: object) => channel.postMessage({ type, payload, ts: Date.now() });
 
-const messageEl = document.getElementById('preview-message');
-function fail(error) {
+const messageEl = document.getElementById('preview-message')!;
+function fail(cause: unknown): void {
+    const error = cause as Error;
     console.error('[Vista previa]', error);
     messageEl.textContent = error.message ?? String(error);
     messageEl.hidden = false;
@@ -32,7 +33,7 @@ function fail(error) {
 }
 
 document.documentElement.classList.toggle('embed', new URLSearchParams(location.search).has('embed'));
-document.getElementById('btn-reset').addEventListener('click', () => location.reload());
+document.getElementById('btn-reset')!.addEventListener('click', () => location.reload());
 
 const script = localStorage.getItem('dan_script') ?? '';
 if (script.trim()) boot().catch(fail);
@@ -41,11 +42,11 @@ else fail(new Error('No hay guion que mostrar. Escribe una escena en el editor.'
 async function boot() {
     const ui = await loadInterface();
     applyInterface(ui);
-    let engine;
+    let running: Dramaturge | undefined;
     const game = document.createElement('section');
     const choices = new ChoicePanel();
-    game.append(createStageView(() => { if (!choices.active) engine?.next(); }, choices));
-    const screens = new ScreenManager(document.getElementById('stage'));
+    game.append(createStageView(() => { if (!choices.active) running?.next(); }, choices));
+    const screens = new ScreenManager(document.getElementById('stage')!);
     screens.register({ name: 'game', root: game });
     screens.replace('game');
     const puzzles = new PuzzleFlow(screens, { confirmGiveUp: async () => true, points: ui.points, coins: ui.coins });
@@ -54,7 +55,7 @@ async function boot() {
     const parser   = new KParser();
     const content  = createContent();
     const audio    = new AudioManager();
-    engine = new Dramaturge(content, renderer, audio, new GameState());
+    const engine = running = new Dramaturge(content, renderer, audio, new GameState());
 
     const puzzleSystem = new PuzzleSystem(content, puzzles, NOVEL.puzzleHost, () => engine.state, undefined, (name, volume) => audio.playSE(name, volume));
     const sceneManager = new SceneManager(engine, parser);
@@ -94,7 +95,7 @@ async function boot() {
         if (choices.onKey(event) || choices.active) return;
         if (event.code === 'ArrowLeft' && !puzzles.active) return void engine.lookBack();
         if (puzzles.active || (event.code !== 'Space' && event.code !== 'Enter')) return;
-        if (/** @type {Element} */ (event.target).closest('input, button, a')) return;
+        if ((event.target as Element).closest('input, button, a')) return;
         event.preventDefault();
         engine.next();
     });

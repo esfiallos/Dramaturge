@@ -10,7 +10,7 @@ import { ask } from './editor/dialog.ts';
 import { deletePuzzle, loadProject, openPuzzle, type Project, ProjectError, puzzleUses, savePuzzle } from './project.ts';
 import { review, serialize } from './puzzles/file.ts';
 import { createForm } from './puzzles/form.ts';
-import { toast } from './shared/shell.js';
+import { toast } from './shared/shell.ts';
 
 const byId = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const DRAFT = 'puzzle_draft';

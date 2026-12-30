@@ -75,7 +75,7 @@ export async function loadProject(): Promise<Project> {
         cgs,
         endings,
         actors: characters.map(({ id, name, poses, facts }) => ({
-            id, name, facts, poses: (poses ?? []).filter((pose) => pose?.alias && pose.file).map(({ alias }) => alias),
+            id, name, facts, poses: (poses ?? []).flatMap((pose) => (pose?.alias && pose.file ? [pose.alias] : [])),
         })),
         voicePrefixes: Object.fromEntries(characters.map(({ id, voicePrefix }) => [id, voicePrefix ?? ''])),
     };

@@ -9,7 +9,7 @@ import { cgProblems, imageOf, looseImages, scenesOf, titleFrom, unlisted } from 
 import { loadProject, openGallery, ProjectError, saveGallery, uploadCg, type Project } from './project.ts';
 import { onChooseFiles, toName } from './shared/drop.ts';
 import { editItem, moveItem } from './shared/list.ts';
-import { toast } from './shared/shell.js';
+import { toast } from './shared/shell.ts';
 
 const byId = (id: string) => document.getElementById(id)!;
 

@@ -16,7 +16,7 @@ import { createScenePanel } from './scenes/panel.ts';
 import { pickScene, rememberScene } from './scenes/picker.ts';
 import { mergeScenes, sceneName, shortName } from './scenes/rules.ts';
 import { openFinder, type FinderItem } from './shared/finder.ts';
-import { download, escapeHtml, toast } from './shared/shell.js';
+import { download, escapeHtml, toast } from './shared/shell.ts';
 import { createDubbing, STATE_LABELS } from './voices/dubbing.ts';
 import { h } from '../src/ui/dom.ts';
 

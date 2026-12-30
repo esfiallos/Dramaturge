@@ -14,7 +14,7 @@ import { loadProject, loadScripts, openEndings, openSceneList, ProjectError, sav
 import { editItem, moveItem } from './shared/list.ts';
 import { sceneField } from './scenes/picker.ts';
 import { mergeScenes, type SceneInfo } from './scenes/rules.ts';
-import { toast } from './shared/shell.js';
+import { toast } from './shared/shell.ts';
 
 const byId = (id: string) => document.getElementById(id)!;
 

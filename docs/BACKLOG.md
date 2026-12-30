@@ -92,10 +92,10 @@ A 3 pts/semana, **el MVP (solo Must) son ~53 sprints ≈ 12–13 meses** (el edi
 | ✅ DRM-012 | Migrar `Grammar` + `Parser`: `Instruction` como unión discriminada | 3 | M | Cada tipo de instrucción tiene interfaz propia; el `switch` de `dispatch()` pasa a un handler map tipado de forma exhaustiva (un tipo sin handler no compila). |
 | ✅ DRM-013 | Migrar `SaveManager` + `db` | 2 | M | Dexie tipado; API pública con tipos de dominio. |
 | ✅ DRM-014 | Migrar `Engine` + `InstructionExecutor` + `EngineHooks` | 3 | M | `EngineHooks` es una interfaz; tests de integración en verde. |
-| 🟡 DRM-015 | Migrar `SceneManager` + `Audio` | 2 | M | — **Falta `SceneManager.js`.** |
+| 🟡 DRM-015 | Migrar `SceneManager` + `Audio` | 2 | M | — **Falta `SceneManager.ts`.** |
 | ✅ DRM-016 | Migrar `Renderer` (antes de E4) | 3 | M | API pública del renderer como interfaz; mocks de test tipados contra ella. |
 | ✅ DRM-017 | Migrar `MenuSystem` + paneles | 3 | M | — |
-| 🟡 DRM-018 | Migrar herramientas `/dev` (antes de E7) | 2 | M | — **Faltan `canvas.js`, `debug.js`, `shell.js` y `dev/server/`.** |
+| 🟡 DRM-018 | Migrar herramientas `/dev` (antes de E7) | 2 | M | — **Faltan `canvas.ts`, `debug.ts`, `shell.ts` y `dev/server/`.** |
 | DRM-019 | Activar `strict`, quitar `allowJs` | 2 | M | Cero `.js` en `src/`; `strict: true`; CI en verde. |
 
 ## E2 — Contenido como datos

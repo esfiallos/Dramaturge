@@ -1,6 +1,9 @@
-// src/core/SceneManager.js
+// src/core/SceneManager.ts
 
 import { TIMING } from '../modules/stage/presets.ts';
+import type { Dramaturge } from './Engine.ts';
+import type { Instruction, Transition } from './parser/Instruction.ts';
+import type { KParser } from './parser/Parser.ts';
 
 /**
  * Gestiona la carga y navegación entre escenas .dan.
@@ -24,34 +27,20 @@ import { TIMING } from '../modules/stage/presets.ts';
  */
 export class SceneManager {
 
-    /** @type {import('./Engine.ts').Dramaturge} */
-    #engine;
-
-    /** @type {import('./parser/Parser.ts').KParser} */
-    #parser;
-
-    /** @type {string} */
-    #scriptsBasePath;
+    readonly #engine: Dramaturge;
+    readonly #parser: KParser;
+    readonly #scriptsBasePath: string;
 
     /**
      * Caché de instrucciones parseadas por target.
      * Evita re-fetchear y re-parsear escenas ya visitadas.
-     * @type {Map<string, object[]>}
      */
-    #parsedInstructionsCache = new Map();
+    readonly #parsedInstructionsCache = new Map<string, Instruction[]>();
 
-    /**
-     * Una escena no se pudo leer. Si responde true, se vuelve a intentar.
-     * @type {((target: string) => Promise<boolean>) | null}
-     */
-    onLoadError = null;
+    /** Una escena no se pudo leer. Si responde true, se vuelve a intentar. */
+    onLoadError: ((target: string) => Promise<boolean>) | null = null;
 
-    /**
-     * @param {import('./Engine.ts').Dramaturge}      engine
-     * @param {import('./parser/Parser.ts').KParser}  parser
-     * @param {string} [scriptsBasePath]
-     */
-    constructor(engine, parser, scriptsBasePath = `${import.meta.env.BASE_URL}scripts/`) {
+    constructor(engine: Dramaturge, parser: KParser, scriptsBasePath = `${import.meta.env.BASE_URL}scripts/`) {
         this.#engine          = engine;
         this.#parser          = parser;
         this.#scriptsBasePath = scriptsBasePath;
@@ -62,9 +51,9 @@ export class SceneManager {
     /**
      * Carga la escena inicial y arranca la ejecución.
      * Llamar una sola vez desde `main.js` tras `renderer.init()`.
-     * @param {string} startTarget - ej: 'cap01/scene_01'
+     * @param startTarget - ej: 'cap01/scene_01'
      */
-    async start(startTarget) {
+    async start(startTarget: string): Promise<void> {
         console.log(`[SceneManager] Iniciando desde "${startTarget}".`);
         await this.#loadAndRun(startTarget);
     }
@@ -72,14 +61,11 @@ export class SceneManager {
     /**
      * Cambia a otra escena, con telón opcional. No la ejecuta:
      * lo llama la instrucción `goto`, y el Engine continúa con el guion nuevo.
-     *
-     * @param {string}                   target
      * La escena se lee antes de tocar el escenario: si falla, la de ahora sigue intacta.
      *
-     * @param {import('./parser/Instruction.ts').Transition | null} [transition]
-     * @returns {Promise<boolean>} false si no se pudo cargar
+     * @returns false si no se pudo cargar
      */
-    async goto(target, transition = null) {
+    async goto(target: string, transition: Transition | null = null): Promise<boolean> {
         console.log(`[SceneManager] goto → "${target}"${transition ? ` (${transition.effect})` : ''}.`);
 
         const run = this.#engine.run;
@@ -106,10 +92,9 @@ export class SceneManager {
      * Carga e instala el script en el Engine sin ejecutarlo.
      * Usar para "Continuar partida" — después llamar `engine.next()` manualmente.
      *
-     * @param   {string}           target
-     * @returns {Promise<boolean>} — true si se cargó correctamente
+     * @returns true si se cargó correctamente
      */
-    async loadOnly(target) {
+    async loadOnly(target: string): Promise<boolean> {
         const instructions = await this.#fetchAndParseIfNeeded(target);
         if (!instructions) return false;
 
@@ -121,9 +106,8 @@ export class SceneManager {
     /**
      * Precarga una escena en caché sin ejecutarla.
      * Útil para anticipar la escena siguiente mientras el jugador lee la actual.
-     * @param {string} target
      */
-    async prefetch(target) {
+    async prefetch(target: string): Promise<void> {
         if (this.#parsedInstructionsCache.has(target)) return;
         const instructions = await this.#fetchAndParseIfNeeded(target);
         if (instructions) console.log(`[SceneManager] Precargado "${target}".`);
@@ -131,8 +115,7 @@ export class SceneManager {
 
     // ── Carga y ejecución ──────────────────────────────────────────────────
 
-    /** @param {string} target */
-    async #loadAndRun(target) {
+    async #loadAndRun(target: string): Promise<void> {
         const instructions = await this.#fetchAndParseIfNeeded(target);
         if (!instructions) return;
 
@@ -141,12 +124,8 @@ export class SceneManager {
         await this.#engine.next();
     }
 
-    /**
-     * Devuelve instrucciones desde caché o las descarga y parsea.
-     * @param   {string} target
-     * @returns {Promise<object[]|null>}
-     */
-    async #fetchAndParseIfNeeded(target) {
+    /** Devuelve instrucciones desde caché o las descarga y parsea. */
+    async #fetchAndParseIfNeeded(target: string): Promise<Instruction[] | null> {
         const cachedResult = this.#parsedInstructionsCache.get(target);
         if (cachedResult) return cachedResult;
 
@@ -158,12 +137,8 @@ export class SceneManager {
         return parsedInstructions;
     }
 
-    /**
-     * Descarga el archivo .dan del servidor.
-     * @param   {string}        target
-     * @returns {Promise<string|null>}
-     */
-    async #fetchScriptFile(target) {
+    /** Descarga el archivo .dan del servidor. */
+    async #fetchScriptFile(target: string): Promise<string | null> {
         const scriptUrl = `${this.#scriptsBasePath}${target}.dan`;
 
         try {
@@ -181,7 +156,7 @@ export class SceneManager {
             return await response.text();
 
         } catch (networkError) {
-            console.error(`[SceneManager] Error de red: "${scriptUrl}"`, networkError.message);
+            console.error(`[SceneManager] Error de red: "${scriptUrl}"`, (networkError as Error).message);
             return null;
         }
     }

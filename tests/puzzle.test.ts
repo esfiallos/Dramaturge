@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { DramaturgeDB } from '../src/core/database/db.ts';
+import type { GameContent } from '../src/core/content.ts';
 import { GameState } from '../src/core/State.ts';
 import { PuzzleSystem, type PuzzleView } from '../src/modules/PuzzleSystem.ts';
 import { isCorrect } from '../src/modules/puzzle/answers.ts';
@@ -24,7 +24,7 @@ function setup(puzzle: PuzzleData, answers: PuzzleAnswer[]) {
     };
     const db = {
         characters: { get: async (id: string) => (id === 'ana' ? ANA : undefined) },
-    } as unknown as DramaturgeDB;
+    } as unknown as GameContent;
     const state = new GameState();
     const load = async (id: string) => { if (id !== puzzle.id) throw new Error('no existe'); return puzzle; };
     return { view, state, system: new PuzzleSystem(db, view, HOST, () => state, load) };

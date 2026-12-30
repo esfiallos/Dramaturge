@@ -138,7 +138,7 @@ describe('Catálogo', () => {
 
 describe('Acertijos del proyecto', () => {
     const files = readdirSync('public/puzzles');
-    it.each(files)('%s no tiene errores', (name) => {
+    it.each(files as string[])('%s no tiene errores', (name) => {
         expect(name).toMatch(/^\w+\.json$/);
         const problems = validatePuzzle(JSON.parse(readFileSync(`public/puzzles/${name}`, 'utf8')));
         // Los avisos son consejos de diseño: se ven en el editor.

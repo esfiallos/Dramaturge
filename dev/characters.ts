@@ -1,6 +1,5 @@
 // dev/characters.ts — personajes del proyecto: se guardan en public/characters.json.
 
-import { db } from '../src/core/database/db.ts';
 import type { CharacterData, CharacterFact } from '../src/core/models/Character.ts';
 import { NOVEL } from '../src/novel.ts';
 import { h } from '../src/ui/dom.ts';
@@ -9,7 +8,7 @@ import { aliasFor, derive, dossierOf, folderOf, idFrom, imagesIn, ownerOf, pathO
 import { ask } from './editor/dialog.ts';
 import { characterUses, createSpriteFolder, loadProject, openCharacters, ProjectError, saveCharacters, uploadSprite, type Project } from './project.ts';
 import { onChooseFiles, onDropFiles, toName } from './shared/drop.ts';
-import { toast } from './shared/shell.js';
+import { toast } from './shared/shell.ts';
 import { createSprites } from './shared/sprites.ts';
 
 const byId = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -17,7 +16,7 @@ const charList = byId('char-list'), posesList = byId('poses-list');
 const formDialog = byId<HTMLDialogElement>('form-dialog');
 const input = (field: string) => formDialog.querySelector<HTMLInputElement>(`[data-field="${field}"]`)!;
 
-let project: Project;
+let project!: Project;
 let version: string | null = null;
 
 /** Miniaturas: se renuevan con cada carga del proyecto. */
@@ -219,7 +218,7 @@ function renderPoses() {
         const select = h('select', { 'aria-label': 'Imagen' },
             ...(missing || !pose.file ? [new Option(pose.file ? `${pose.file} (no existe)` : 'Elige una imagen', pose.file)] : []),
             ...['', ...stylesIn(folder, project.spriteFolders)].flatMap((name) => {
-                const options = images.filter((image) => styleOf(image) === name).map((image) => new Option(image.slice(name && name.length + 1), image));
+                const options = images.filter((image) => styleOf(image) === name).map((image) => new Option(image.slice(name ? name.length + 1 : 0), image));
                 return options.length ? [h('optgroup', { label: name || BASE }, ...options)] : [];
             }));
         select.value = missing ? pose.file : pose.file.replace(/\.\w+$/, '');
@@ -236,7 +235,7 @@ function renderPoses() {
     const spare = images.filter((image) => styleOf(image) === style && !poses.some(({ file }) => file.replace(/\.\w+$/, '') === image));
     byId('spare').hidden = spare.length === 0;
     byId('spare-list').replaceChildren(
-        ...spare.map((image) => h('button', { type: 'button', class: 'spare', on: { click: () => addPoses([image]) } }, sprite(`${pathOf(folder)}${image}`), image.slice(style && style.length + 1))),
+        ...spare.map((image) => h('button', { type: 'button', class: 'spare', on: { click: () => addPoses([image]) } }, sprite(`${pathOf(folder)}${image}`), image.slice(style ? style.length + 1 : 0))),
         ...(spare.length > 1 ? [h('button', { type: 'button', class: 'btn', on: { click: () => addPoses(spare) } }, 'Añadir todas')] : []));
     check();
 }
@@ -410,41 +409,9 @@ formDialog.addEventListener('cancel', (event) => {
 });
 byId('btn-new').addEventListener('click', () => openForm());
 
-// ─── Personajes de versiones anteriores ───────────────────────────────────────
-
-/** Antes se guardaban en este navegador. Los que no coincidan con el proyecto se ofrecen una vez. */
-async function offerRescue() {
-    const clean = ({ id, name, basePath, voicePrefix, poses: list }: CharacterData): CharacterData => ({
-        id, name, basePath, voicePrefix: voicePrefix ?? '',
-        poses: (list ?? []).filter((pose) => pose?.alias && pose.file).map((pose) => ({ alias: pose!.alias, file: pose!.file })),
-    });
-    const stored = (await db.characters.toArray()).map(clean);
-    const different = stored.filter((old) => {
-        // Entonces no había fichas: no cuentan como diferencia, ni se pierden al recuperar.
-        const current = project.characters.find(({ id }) => id === old.id);
-        return !current || JSON.stringify(old) !== JSON.stringify(clean(current));
-    });
-    const notice = byId('rescue');
-    notice.hidden = different.length === 0;
-    if (!different.length) return;
-    const finish = async () => { await db.characters.clear(); notice.hidden = true; renderList(); };
-    notice.replaceChildren(
-        h('p', {}, `En este navegador hay versiones antiguas que no están en el proyecto: ${different.map(({ name }) => name).join(', ')}.`),
-        h('button', { type: 'button', class: 'btn btn--primary', on: { click: async () => {
-            const kept = project.characters.map((item) => ({ ...item, ...different.find(({ id }) => id === item.id) }));
-            const added = different.filter(({ id }) => !project.characters.some((item) => item.id === id));
-            if (await store([...kept, ...added])) await finish();
-        } } }, 'Pasarlos al proyecto'),
-        h('button', { type: 'button', class: 'btn', on: { click: async () => {
-            if (await ask({ title: '¿Descartar las versiones antiguas?', message: 'Se borran de este navegador y no se pueden recuperar. Los personajes del proyecto quedan como están.',
-                actions: [{ value: 'ok', label: 'Descartar', danger: true }] })) await finish();
-        } } }, 'Descartar'));
-}
-
 try {
     await reload();
     renderList();
-    await offerRescue();
     // Desde el guion se llega con el formulario abierto.
     const query = new URLSearchParams(location.search);
     if (location.search) history.replaceState(null, '', location.pathname);

@@ -50,7 +50,7 @@ Motor propio de novela visual (misterio, aventura, mundo fantástico). **Dramatu
 | Idiomas: `t()` / qué campos se traducen / interfaz en inglés / página (`/dev/languages.html`) y sus reglas | `src/core/i18n.ts`, `src/ui/language.ts` / `src/core/texts.ts`, `src/modules/puzzle/texts.ts` / `src/ui/lang/en.ts` / `dev/languages.ts`, `dev/languages/rules.ts` |
 | Interfaz de la novela: datos y menús / tema / pantalla de paneles / página (`/dev/interface.html`) y sus reglas | `public/interface.json`, `src/core/interface.ts`, `src/ui/components/menu.ts` / `src/ui/theme.ts` / `src/ui/screens/panel/` / `dev/interface.ts`, `dev/interface/rules.ts` |
 | Aplicación de escritorio (`npm run desktop:build`, necesita Rust) | `src-tauri/`, «Escritorio» en `ARQUITECTURA.md` |
-| Jugar sin conexión / lista de archivos con su huella | `public/sw.js` / `dev/server/fileList.js` |
+| Jugar sin conexión / lista de archivos con su huella | `public/sw.js` / `dev/server/fileList.ts` |
 | Esferas y barrido / fondo vivo y parallax | `src/modules/stage/veils.ts` / `ambient.ts` |
 | Música, sonidos y voz: mezcla, fundidos y bucles / volúmenes y tiempos por defecto | `src/modules/Audio.ts` / `src/core/audio.ts` |
 | Personajes, fondo, cámara / cuadro de texto y fundidos | `src/modules/stage/` / `src/modules/Renderer.ts`, `Typewriter.ts` |

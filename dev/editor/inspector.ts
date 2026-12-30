@@ -12,7 +12,7 @@ import { styleOf } from '../characters/rules.ts';
 import { groupBackgrounds } from '../places/rules.ts';
 import { pickedLabel, pickScene } from '../scenes/picker.ts';
 import { toName } from '../shared/drop.ts';
-import { escapeHtml } from '../shared/shell.js';
+import { escapeHtml } from '../shared/shell.ts';
 import { optionsOf } from './editing.ts';
 import { commandIcon } from './toolbar.ts';
 import { pickTransition } from './transitions.ts';

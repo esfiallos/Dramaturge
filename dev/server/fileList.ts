@@ -1,5 +1,5 @@
 // @ts-nocheck — corre en Node; el proyecto no incluye sus tipos.
-// dev/server/fileList.js — plugin de Vite, solo en el build: escribe dist/files.json con la huella de cada
+// dev/server/fileList.ts — plugin de Vite, solo en el build: escribe dist/files.json con la huella de cada
 // archivo. Lo lee el service worker (public/sw.js) para saber qué guardar y qué ha cambiado.
 
 import { createHash } from 'node:crypto';
@@ -9,7 +9,7 @@ import { join, relative, sep } from 'node:path';
 /** El service worker, la propia lista y la página, que se guarda aparte. */
 const SKIPPED = /^(?:sw\.js|files\.json|.*\.html)$/;
 
-/** @param {string} folder @returns {Promise<Record<string, string>>} de la ruta a su huella */
+/** De cada ruta a su huella. */
 export async function listFiles(folder) {
     const entries = await readdir(folder, { recursive: true, withFileTypes: true });
     const files = entries.filter((entry) => entry.isFile())

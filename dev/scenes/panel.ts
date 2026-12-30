@@ -6,7 +6,7 @@ import { icon } from '../../src/ui/icons.ts';
 import { ask } from '../editor/dialog.ts';
 import { menuButton } from '../editor/toolbar.ts';
 import { deleteScene, loadScripts, openEndings, openScene, openSceneList, openStory, openTitles, ProjectError, renameScene, saveSceneList } from '../project.ts';
-import { toast } from '../shared/shell.js';
+import { toast } from '../shared/shell.ts';
 import { recentScenes } from './picker.ts';
 import { editScene, FOLDER, folderOf, groupScenes, mergeScenes, moveScene, pathFor, sceneName, sceneUses, shortName, STATUSES, statusLabel, type SceneInfo } from './rules.ts';
 

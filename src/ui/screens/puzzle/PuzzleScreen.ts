@@ -114,7 +114,7 @@ export class PuzzleScreen implements Screen {
         const monedas = coinsText(coins, this.#coins);
         this.#hints.replaceChildren(
             h('ol', {}, ...hints.slice(0, opened).map((hint) => h('li', {}, hint))),
-            price && opened < hints.length ? h('p', { class: 'puzzle__caption' }, isShort ? t('Tienes {monedas}: no te alcanza.', { monedas }) : t('Tienes {monedas}.', { monedas })) : null,
+            price && opened < hints.length ? h('p', { class: 'puzzle__caption' }, isShort ? t('Tienes {monedas}: no te alcanza.', { monedas }) : t('Tienes {monedas}.', { monedas })) : '',
             opened < hints.length
                 ? h('button', { type: 'button', class: 'ticket ticket--gold', disabled: isShort, on: { click: () => {
                     onHint();

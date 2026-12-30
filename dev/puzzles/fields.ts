@@ -6,7 +6,7 @@ import { type AnswerOf, type Cipher, CIPHER_METHODS, type Zone } from '../../src
 import { h } from '../../src/ui/dom.ts';
 import { icon } from '../../src/ui/icons.ts';
 import { type Project, uploadImage } from '../project.ts';
-import { toast } from '../shared/shell.js';
+import { toast } from '../shared/shell.ts';
 
 export interface FormContext {
     project: Project;

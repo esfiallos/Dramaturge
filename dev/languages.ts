@@ -8,7 +8,7 @@ import { ask } from './editor/dialog.ts';
 import { collectTexts, progress, sortTexts, textProblem, type TextEntry, type TextGroup, type Texts, unusedTexts } from './languages/rules.ts';
 import { loadProject, loadScripts, openInterface, openLanguages, openStory, openTexts, openTitles, ProjectError, saveLanguages, saveTexts } from './project.ts';
 import { sceneName } from './scenes/rules.ts';
-import { toast } from './shared/shell.js';
+import { toast } from './shared/shell.ts';
 
 const byId = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const picker = byId<HTMLSelectElement>('language');

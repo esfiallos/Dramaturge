@@ -6,7 +6,7 @@ import { icon, type IconName } from '../src/ui/icons.ts';
 import { buildMap, editorLink, type Decision, type Path, type Ref, type SceneNode, type StoryMap } from './branches/map.ts';
 import { loadScripts, openEndings, openSceneList, openStory, openTitles } from './project.ts';
 import { sceneName, type SceneInfo } from './scenes/rules.ts';
-import { toast } from './shared/shell.js';
+import { toast } from './shared/shell.ts';
 
 const byId = (id: string) => document.getElementById(id)!;
 const KINDS: Record<Decision['kind'], { icon: IconName; one: string; many: string }> = {

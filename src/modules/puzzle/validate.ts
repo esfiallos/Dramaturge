@@ -44,7 +44,7 @@ export function validatePuzzle(data: unknown): Problem[] {
     else checkAnswer(puzzle.answer, (message, severity = 'error') => report(severity, 'answer', message));
 
     if (puzzle.hints !== undefined && !isTexts(puzzle.hints)) report('error', 'hints', 'Las pistas deben ser textos.');
-    else if (puzzle.hints?.length > MAX_HINTS) report('error', 'hints', `Como mucho ${MAX_HINTS} pistas.`);
+    else if ((puzzle.hints?.length ?? 0) > MAX_HINTS) report('error', 'hints', `Como mucho ${MAX_HINTS} pistas.`);
     else if (puzzle.hints?.some((hint) => !hint.trim())) report('warning', 'hints', 'Hay una pista vacía.');
 
     if (isBadNumber(puzzle.score)) report('error', 'score', 'Los puntos deben ser un número entero, 0 o más.');
@@ -55,7 +55,7 @@ export function validatePuzzle(data: unknown): Problem[] {
     if (isBadNumber(puzzle.hintCost)) report('error', 'hintCost', 'El coste de la pista debe ser un número entero, 0 o más.');
     if (puzzle.attempts !== undefined && (isBadNumber(puzzle.attempts) || puzzle.attempts < 1)) report('error', 'attempts', 'Hace falta al menos un intento.');
     const { host } = puzzle;
-    if (host !== undefined && !(isText(host?.character) && host.poses && ['thinking', 'pass', 'fail'].every((pose) => isText(host.poses[pose])))) {
+    if (host !== undefined && !(isText(host?.character) && host.poses && (['thinking', 'pass', 'fail'] as const).every((pose) => isText(host.poses[pose])))) {
         report('error', 'host', 'Falta el personaje que acompaña o alguna de sus poses.');
     }
     return problems;

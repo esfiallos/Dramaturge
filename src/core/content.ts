@@ -2,7 +2,6 @@
 //
 // Los personajes y los lugares son archivos del proyecto: `public/characters.json`,
 // que se edita en /dev/characters.html, y `public/places.json`, en /dev/places.html.
-// La tabla `characters` de la DB ya no se usa.
 
 import { t } from './i18n.ts';
 import { mapCharacter, mapPlace } from './texts.ts';

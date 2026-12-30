@@ -17,7 +17,7 @@ import { Character } from '../core/models/Character.ts';
 import { currentFile, type MovedScenes } from '../core/moved.ts';
 import { openReadProgress } from '../core/ReadProgress.ts';
 import type { SaveManager } from '../core/SaveManager.ts';
-import type { SceneManager } from '../core/SceneManager.js';
+import type { SceneManager } from '../core/SceneManager.ts';
 import type { AudioSettings, GameState, SaveSlotId } from '../core/State.ts';
 import { loadSeen, saveSeen, tapestry, type StoryMoment } from '../core/story.ts';
 import { conditionMet, pickTitle, type TitleCondition, type TitleProgress, type TitleVersion } from '../core/titles.ts';

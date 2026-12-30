@@ -3,7 +3,7 @@
 //   - Página, guiones y datos: de la red; sin conexión, lo guardado.
 //   - Imágenes, audio y código: lo guardado, mientras su huella sea la misma.
 //
-// `files.json` lo escribe el build (vite.config.js) con la huella de cada archivo. Cambiar
+// `files.json` lo escribe el build (vite.config.ts) con la huella de cada archivo. Cambiar
 // una imagen sin cambiarle el nombre cambia su huella, así que se vuelve a descargar.
 // No hace falta tocar CACHE_NAME en cada entrega: solo si cambia cómo se guarda.
 

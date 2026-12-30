@@ -85,7 +85,7 @@ Node.js 22.12+ o 24 (requisito de Vitest 5). Sin otras dependencias de sistema.
 
 | Archivo | Clase / Módulo | Responsabilidad |
 |---|---|---|
-| `src/main.js` | — | Bootstrap · crea los servicios y arranca `App` |
+| `src/main.ts` | — | Bootstrap · crea los servicios y arranca `App` |
 | `src/novel.ts` | `NOVEL` | Datos de la novela: título, primera escena, acompañante de los acertijos |
 | `src/ui/PuzzleFlow.ts` | `PuzzleFlow` | Pantallas de acertijo y resolución |
 | `src/ui/App.ts` | `App` | Flujo entre pantallas · teclado · guardar y cargar |
@@ -97,7 +97,7 @@ Node.js 22.12+ o 24 (requisito de Vitest 5). Sin otras dependencias de sistema.
 | `src/core/InstructionExecutor.ts` | `InstructionExecutor` | Ejecución de cada instrucción (CÓMO) · condiciones · backlog |
 | `src/core/State.ts` | `GameState` | Tipos del save (`GameStateSnapshot`, `SaveData`, `SaveSlotId`) · flags · inventario · `highWaterMark` · `visualState` |
 | `src/core/SaveManager.ts` | `SaveManager` | Lectura/escritura a Dexie · export/import JSON |
-| `src/core/SceneManager.js` | `SceneManager` | Fetch de `.dan` · caché de instrucciones · goto vs continuar |
+| `src/core/SceneManager.ts` | `SceneManager` | Fetch de `.dan` · caché de instrucciones · goto vs continuar |
 | `src/core/models/Character.ts` | `Character` | Modelo de actor cargado en memoria |
 | `src/core/parser/Instruction.ts` | — | Tipos de las instrucciones: unión discriminada `Instruction` + `InstructionHandlers` |
 | `src/core/parser/Grammar.ts` | — | Regex nombrados por tipo de instrucción Koedan |
@@ -138,8 +138,8 @@ Node.js 22.12+ o 24 (requisito de Vitest 5). Sin otras dependencias de sistema.
 | `title.html` / `title.ts` | `/dev/title.html` | Pantalla de título: portadas, su condición, su aspecto y vista previa |
 | `interface.html` / `interface.ts` | `/dev/interface.html` | Interfaz: colores, letras, marcos, menús, paneles propios y CSS |
 | `languages.html` / `languages.ts` | `/dev/languages.html` | Idiomas: traducir la novela y ver qué falta |
-| `canvas.html` / `canvas.js` | `/dev/canvas.html` | Vista previa de una escena; la usa el editor y se puede abrir aparte |
-| `debug.html` / `debug.js` | `/dev/debug.html` | Consola de estado del engine en tiempo real |
+| `canvas.html` / `canvas.ts` | `/dev/canvas.html` | Vista previa de una escena; la usa el editor y se puede abrir aparte |
+| `debug.html` / `debug.ts` | `/dev/debug.html` | Consola de estado del engine en tiempo real |
 
 ### Configuración y entrada
 
@@ -148,7 +148,7 @@ Node.js 22.12+ o 24 (requisito de Vitest 5). Sin otras dependencias de sistema.
 | `index.html` | Contenedor del juego (`#stage`) · meta PWA |
 | `public/manifest.json` | PWA · `orientation: landscape` · `display: standalone` |
 | `public/sw.js` | Service Worker: red primero para guiones y datos, caché por huella para lo demás |
-| `vite.config.js` | Config Vite MPA mode |
+| `vite.config.ts` | Config Vite MPA mode |
 | `package.json` | Dependencias: `pixi.js ^8`, `dexie ^4`, `howler ^2` · dev: `vite`, `vitest` |
 | `tests/integration.test.js` | Tests de integración Engine + Executor + Parser (Vitest) |
 
@@ -159,7 +159,7 @@ Node.js 22.12+ o 24 (requisito de Vitest 5). Sin otras dependencias de sistema.
 ```
 /
 ├── index.html
-├── vite.config.js
+├── vite.config.ts
 ├── package.json
 ├── README.md · CONTRIBUTING.md
 ├── .github/                      ← CI (tests + build), deploy a Pages, plantillas
@@ -184,11 +184,11 @@ Node.js 22.12+ o 24 (requisito de Vitest 5). Sin otras dependencias de sistema.
 │           ├── se/               ← Efectos  (mp3)
 │           └── voice/            ← Voces  {voicePrefix}{id}.mp3
 ├── src/
-│   ├── main.js · novel.ts · globals.d.ts
+│   ├── main.ts · novel.ts · globals.d.ts
 │   ├── config/slots.js
 │   ├── core/
 │   │   ├── Engine.ts · InstructionExecutor.ts · EngineHooks.ts · State.ts
-│   │   ├── SaveManager.ts · SceneManager.js
+│   │   ├── SaveManager.ts · SceneManager.ts
 │   │   ├── models/Character.ts
 │   │   ├── parser/Instruction.ts · Grammar.ts · Parser.ts
 │   │   ├── lang/commands.ts · format.ts · content.ts · startAt.ts
@@ -203,10 +203,10 @@ Node.js 22.12+ o 24 (requisito de Vitest 5). Sin otras dependencias de sistema.
 │       └── styles/      ← tokens.css · base.css · components.css · art/
 └── dev/
     ├── editor.html · editor.ts · editor/ · project.ts
-    ├── server/projectFiles.js   ← guardar escenas; solo en npm run dev
+    ├── server/projectFiles.ts   ← guardar escenas; solo en npm run dev
     ├── characters.html · characters.js
-    ├── canvas.html · canvas.js
-    └── debug.html · debug.js
+    ├── canvas.html · canvas.ts
+    └── debug.html · debug.ts
 ```
 
 ---
@@ -354,7 +354,7 @@ Para activar Pages:
 
 El juego quedará disponible en `https://tu-usuario.github.io/dramaturge/`.
 
-Si el repo tiene un nombre distinto de `dramaturge`, cambiar `VITE_BASE` en `vite.config.js` o añadir un secreto de repositorio `VITE_BASE` con el nombre correcto.
+Si el repo tiene un nombre distinto de `dramaturge`, cambiar `VITE_BASE` en `vite.config.ts` o añadir un secreto de repositorio `VITE_BASE` con el nombre correcto.
 
 ### Discussions
 

@@ -7,7 +7,7 @@ import { idFrom } from './characters/rules.ts';
 import { ask } from './editor/dialog.ts';
 import { groupBackgrounds, moveBackground, type BackgroundGroup } from './places/rules.ts';
 import { loadProject, openPlaces, placeUses, ProjectError, savePlaces, type Project } from './project.ts';
-import { toast } from './shared/shell.js';
+import { toast } from './shared/shell.ts';
 
 const list = document.getElementById('place-list')!;
 const DRAG = 'text/x-dramaturge-bg';
@@ -97,7 +97,7 @@ function header(place: PlaceData): HTMLElement {
             change((all) => all.map((item) => {
                 if (item.id !== place.id) return item;
                 const { [key]: _old, ...rest } = item;
-                return { id: item.id, name: item.name, ...rest, ...(value && { [key]: value }) } as PlaceData;
+                return { ...rest, ...(value && { [key]: value }) } as PlaceData;
             }), 'Lugar guardado');
         });
         return h('label', {}, label, input);

@@ -5,7 +5,7 @@
 ## Diagrama de módulos
 
 ```
-main.js
+main.ts
 ├── Renderer          → lo que se ve en la escena
 │   ├── Director      → reproduce, completa y cancela todas las animaciones
 │   ├── Stage         → Pixi: cámara → (fondo, personajes)
@@ -190,7 +190,7 @@ teclado, botones, ficha
   └─ dev/editor/editing.ts      funciones puras: (texto, instrucciones, cursor) → cambio
        └─ src/core/lang/        commands.ts (qué hay) · format.ts (cómo se escribe)
   └─ dev/editor/document.ts     CodeMirror: aplica el cambio y dibuja etiquetas encima
-  └─ dev/editor/files.ts        → /__taller (dev/server/projectFiles.js) → public/scripts/
+  └─ dev/editor/files.ts        → /__taller (dev/server/projectFiles.ts) → public/scripts/
 ```
 
 - El documento de CodeMirror es siempre el texto del `.dan`. El modo Escritura solo oculta
@@ -416,7 +416,7 @@ el taller apunta el nombre antiguo en `public/moved.json`, y ninguna otra puede 
 
 `public/sw.js` pide primero a la red la página, los guiones y los JSON; sin conexión usa lo guardado.
 Lo demás lo sirve de la caché, por su huella: el build escribe `dist/files.json`
-(`dev/server/fileList.js`) y un archivo solo se vuelve a descargar si su huella cambia.
+(`dev/server/fileList.ts`) y un archivo solo se vuelve a descargar si su huella cambia.
 
 Si una escena no se puede leer, `SceneManager.goto` no toca nada y el jugador elige reintentar o
 quedarse. El handler devuelve `'retry'`: la instrucción se repetirá al avanzar.
@@ -493,7 +493,7 @@ El parser compila `choice … endchoice` a una sola instrucción `CHOICE` con el
 al que salta cada opción; al final de cada una, un `JUMP` lleva tras `endchoice`.
 
 El executor filtra las opciones por su condición y espera a `engine.choiceResolver`,
-que inyectan `main.js` (vía `App.choose`) y la vista previa. Las dos usan `ChoicePanel`.
+que inyectan `main.ts` (vía `App.choose`) y la vista previa. Las dos usan `ChoicePanel`.
 Devuelve la posición **entre las ofrecidas**, no la del guion.
 
 Al guardar en una elección se apunta la frase anterior, si era justo la pregunta:
@@ -547,12 +547,13 @@ confirmación, que usa la capa superior del navegador.
 
 ---
 
-## DramaturgeDB — Schema Dexie v3
+## DramaturgeDB — Schema Dexie v4
 
 ```js
 db.version(1).stores({ characters: 'id, name', puzzles: 'puzzleId, type', inventory: 'itemKey' });
 db.version(2).stores({ ...v1, saves: 'slotId, savedAt' });
 db.version(3).stores({ ...v2, gallery: 'id, unlockedAt' });
+db.version(4).stores({ characters: null, puzzles: null, inventory: null, saves: 'slotId, savedAt', gallery: 'id, unlockedAt' });
 ```
 
 Regla: nunca modificar una versión ya publicada. Siempre añadir `version(N+1)`.
@@ -560,4 +561,4 @@ Regla: nunca modificar una versión ya publicada. Siempre añadir `version(N+1)`
 Solo se declaran como índices los campos usados en `.where()` o `.get()`.
 El resto se guarda automáticamente sin declararlos.
 
-La tabla `puzzles` ya no se usa: los acertijos son archivos. Se retirará con DRM-022.
+Solo guarda lo del jugador. La versión 4 retira las tablas de cuando los personajes y los acertijos vivían aquí.

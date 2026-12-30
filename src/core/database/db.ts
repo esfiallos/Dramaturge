@@ -1,7 +1,6 @@
 // src/core/database/db.ts
 
 import Dexie, { type Table } from 'dexie';
-import type { CharacterData } from '../models/Character.ts';
 import type { SaveData, SaveSlotId } from '../State.ts';
 
 // ─── Filas de cada tabla ──────────────────────────────────────────────────────
@@ -14,22 +13,14 @@ export interface CgEntry {
     unlockedAt: number;
 }
 
-/** Tabla heredada de la versión 1; el inventario vive en el save. */
-export interface LegacyInventoryRow {
-    itemKey: string;
-}
-
 // ─── DramaturgeDB ─────────────────────────────────────────────────────────────
 
 /**
- * Base de datos local del motor. Usa Dexie v4 sobre IndexedDB.
+ * Base de datos local: solo guarda lo del jugador. Usa Dexie v4 sobre IndexedDB.
  *
  * Tablas:
- * - `characters` — sin uso: los personajes son `public/characters.json`. El panel la lee para rescatar los antiguos.
- * - `puzzles`    — sin uso: cada acertijo es un archivo de `public/puzzles/`. Se retira en DRM-022.
  * - `saves`      — partidas guardadas (autosave + 3 slots manuales).
  * - `gallery`    — CGs desbloqueados. Meta-progreso: sobrevive a nuevas partidas.
- * - `inventory`  — heredada de la versión 1, sin uso.
  *
  * Regla de migración:
  *   Nunca modificar una versión ya publicada.
@@ -40,10 +31,8 @@ export interface LegacyInventoryRow {
  * El resto de los campos se almacenan automáticamente sin declararlos.
  */
 export type DramaturgeDB = Dexie & {
-    characters: Table<CharacterData, string>;
-    inventory:  Table<LegacyInventoryRow, string>;
-    saves:      Table<SaveData, SaveSlotId>;
-    gallery:    Table<CgEntry, string>;
+    saves:   Table<SaveData, SaveSlotId>;
+    gallery: Table<CgEntry, string>;
 };
 
 export const db = new Dexie('DramaturgeDB') as DramaturgeDB;
@@ -65,6 +54,15 @@ db.version(3).stores({
     characters: 'id, name',
     puzzles:    'puzzleId, type',
     inventory:  'itemKey',
+    saves:      'slotId, savedAt',
+    gallery:    'id, unlockedAt',
+});
+
+// Personajes y acertijos son archivos del proyecto, y el inventario va en la partida.
+db.version(4).stores({
+    characters: null,
+    puzzles:    null,
+    inventory:  null,
     saves:      'slotId, savedAt',
     gallery:    'id, unlockedAt',
 });

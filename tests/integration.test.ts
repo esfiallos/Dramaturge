@@ -1,4 +1,4 @@
-// tests/integration.test.js
+// tests/integration.test.ts
 //
 // Tests de integración — Engine + InstructionExecutor + Parser juntos.
 //
@@ -136,7 +136,7 @@ const parser = new KParser();
 
 /**
  * Crea un engine completamente configurado para tests de integración.
- * @returns {{ engine: Dramaturge, renderer: object, audio: object, db: object }}
+ * @returns el motor y sus piezas de mentira
  */
 function createTestEngine() {
     const renderer = createMockRenderer();
@@ -144,7 +144,7 @@ function createTestEngine() {
     const db       = createMockDb();
     const state    = new GameState();
 
-    const engine = new Dramaturge(/** @type {any} */ (db), /** @type {any} */ (renderer), /** @type {any} */ (audio), state, null);
+    const engine = new Dramaturge(db as any, renderer as any, audio as any, state, null);
 
     // puzzleResolver mockeado — devuelve pass o fail según el ID
     engine.puzzleResolver = vi.fn().mockResolvedValue(true); // PASS por defecto
@@ -162,11 +162,10 @@ function createTestEngine() {
  * lo que desbloquea el engine), llamamos next() para simular el clic.
  * Esto continúa hasta que no hay más instrucciones.
  *
- * @param {Dramaturge} engine
- * @param {string}     script — contenido .dan
- * @param {number}     [maxSteps=200] - límite de seguridad para evitar loops
+ * @param script   contenido .dan
+ * @param maxSteps límite de seguridad para evitar loops
  */
-async function runScript(engine, script, maxSteps = 200) {
+async function runScript(engine: Dramaturge, script: string, maxSteps = 200) {
     const instructions = parser.parse(script);
     await engine.loadScript(instructions);
     await engine.next();
@@ -602,7 +601,7 @@ describe('Integración — efectos de pantalla', () => {
 // DRM-003 y DRM-091 — lo leído y el modo skip
 // ─────────────────────────────────────────────────────────────────────────────
 
-const wait = (ms) => new Promise(resolve => setTimeout(resolve, ms));
+const wait = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
 
 describe('DRM-003 — skip y lo leído', () => {
 
@@ -656,8 +655,8 @@ narrate "No leída."
         engine.stopAllReadingModes();
         await engine.saveToSlot('slot_1');
         const saved = GameState.fromJSON(JSON.parse(JSON.stringify(engine.state.toJSON())));
-        const textAt = (game) => /** @type {any} */ (game.instructions[game.currentIndex]).text;
-        const reading = /** @type {any} */ (engine.instructions[saved.currentIndex]).text;
+        const textAt = (game: { instructions: unknown[]; currentIndex: number }) => (game.instructions[game.currentIndex] as any).text;
+        const reading = (engine.instructions[saved.currentIndex] as any).text;
         const { currentIndex } = saved;
 
         const next = createTestEngine().engine;
@@ -865,7 +864,7 @@ endif`;
     it('una partida guardada con la pregunta abierta vuelve a hacerla', async () => {
         const { renderer, audio, db } = createTestEngine();
         const save = vi.fn().mockResolvedValue(undefined);
-        const engine = new Dramaturge(/** @type {any} */ (db), /** @type {any} */ (renderer), /** @type {any} */ (audio), new GameState(), /** @type {any} */ ({ save }));
+        const engine = new Dramaturge(db as any, renderer as any, audio as any, new GameState(), { save } as any);
         engine.textResolver = () => new Promise(() => {});
         await engine.loadScript(parser.parse(`set flag.a += 1\n${SCRIPT}`));
         void engine.next();
@@ -886,7 +885,7 @@ endif`;
     it('la página conserva lo que se leyó aunque el dato cambie', async () => {
         const { engine, renderer } = createTestEngine();
         await runScript(engine, 'mode nvl\nset flag.x = 1\nnarrate "Van {flag.x}."\nset flag.x += 1\nnarrate "Van {flag.x}."');
-        expect(renderer.typeOnPage.mock.calls.at(-1)[0].map(({ text }) => text)).toEqual(['Van 1.', 'Van 2.']);
+        expect(renderer.typeOnPage.mock.calls.at(-1)![0].map(({ text }: { text: string }) => text)).toEqual(['Van 1.', 'Van 2.']);
     });
 });
 

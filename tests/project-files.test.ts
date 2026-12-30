@@ -4,7 +4,7 @@ import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, expect, it } from 'vitest';
-import { createHandler } from '../dev/server/projectFiles.js';
+import { createHandler } from '../dev/server/projectFiles.ts';
 
 let folder, server, base;
 beforeAll(async () => {

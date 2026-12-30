@@ -1,5 +1,5 @@
 // @ts-nocheck — corre en Node; el proyecto no incluye sus tipos.
-// dev/server/projectFiles.js — plugin de Vite, solo en `npm run dev`:
+// dev/server/projectFiles.ts — plugin de Vite, solo en `npm run dev`:
 // el editor lista, abre y guarda escenas en public/scripts/, acertijos en public/puzzles/
 // guarda los personajes, los lugares, las portadas, la galería, el tapiz y los finales en public/characters.json, places.json, title.json, gallery.json, story.json y endings.json, los datos de las escenas en scenes.json y sus nombres antiguos en moved.json, y sube imágenes y voces a public/assets/.
 
@@ -125,7 +125,6 @@ function assertSameOrigin({ headers }) {
     if (foreign) throw new RequestError(403, 'Petición de otro origen.');
 }
 
-/** @param {string} publicDir */
 export function createHandler(publicDir) {
     const scripts = resolve(publicDir, 'scripts');
     const puzzles = resolve(publicDir, 'puzzles');

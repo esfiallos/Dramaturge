@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { runInNewContext } from 'node:vm';
 import { afterAll, beforeEach, expect, it, vi } from 'vitest';
 
-import { listFiles } from '../dev/server/fileList.js';
+import { listFiles } from '../dev/server/fileList.ts';
 
 const code = readFileSync(new URL('../public/sw.js', import.meta.url), 'utf8');
 const ROOT = 'https://juego.test/Dramaturge/';

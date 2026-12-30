@@ -51,6 +51,9 @@ const change = (g: Groups) => ({
 type RuleType = Exclude<MatchedInstruction['type'], 'UNKNOWN'>;
 type MatchedOf<T extends RuleType> = Extract<MatchedInstruction, { type: T }>;
 type FieldsOf<T extends RuleType> = Omit<MatchedOf<T>, 'type' | 'line'>;
+/** Los campos que una instrucción lleva siempre: su regex no casa sin ellos. */
+type AlwaysIn<F> = { [K in keyof F]-?: undefined extends F[K] ? never : K }[keyof F] & string;
+type GroupsOf<T extends RuleType> = Groups & Record<AlwaysIn<FieldsOf<T>>, string>;
 
 interface ParseRule {
     type: RuleType;
@@ -133,12 +136,12 @@ function firstQuoteIndex(text: string): number {
 function rule<T extends RuleType>(
     type: T,
     regex: RegExp,
-    fields: (groups: Groups) => FieldsOf<T>,
+    fields: (groups: GroupsOf<T>) => FieldsOf<T>,
 ): ParseRule {
     return {
         type,
         regex,
-        build: (groups, line) => ({ type, ...fields(groups), line }) as unknown as MatchedOf<T>,
+        build: (groups, line) => ({ type, ...fields(groups as GroupsOf<T>), line }) as unknown as MatchedOf<T>,
     };
 }
 
@@ -568,31 +571,31 @@ export class KParser {
         const logicalLines: LogicalLine[] = [];
         let open: { parts: string[]; lineIndex: number; column: number } | null = null;
 
-        lines.forEach((rawLine, lineIndex) => {
+        for (const [lineIndex, rawLine] of lines.entries()) {
             const trimmedLine = rawLine.trim();
 
             if (open) {
                 if (trimmedLine) open.parts.push(trimmedLine);
                 const joined = open.parts.join(' ');
-                if (hasOpenQuote(joined)) return;
+                if (hasOpenQuote(joined)) continue;
                 logicalLines.push({ text: joined, lineIndex: open.lineIndex, endLineIndex: lineIndex, column: open.column, isUnterminated: false });
                 open = null;
-                return;
+                continue;
             }
 
-            if (!trimmedLine) return;
+            if (!trimmedLine) continue;
 
             const column = firstColumn(rawLine);
             if (trimmedLine.startsWith('#')) {
                 comments.push({ text: trimmedLine, lineIndex, endLineIndex: lineIndex, column, isUnterminated: false });
-                return;
+                continue;
             }
             if (hasOpenQuote(trimmedLine)) {
                 open = { parts: [trimmedLine], lineIndex, column };
-                return;
+                continue;
             }
             logicalLines.push({ text: trimmedLine, lineIndex, endLineIndex: lineIndex, column, isUnterminated: false });
-        });
+        }
 
         if (open) {
             logicalLines.push({ text: open.parts.join(' '), lineIndex: open.lineIndex, endLineIndex: lines.length - 1, column: open.column, isUnterminated: true });

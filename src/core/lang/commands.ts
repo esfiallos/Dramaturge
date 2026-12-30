@@ -377,7 +377,7 @@ export const COMMANDS: Command[] = [
             { key: 'name', label: 'Comando', kind: 'command', help: 'Se programan en src/extensions/.' },
             { key: 'args', label: 'Datos', kind: 'text', optional: true, help: 'Los que pide el comando, separados por espacios. Con espacios o # dentro, entre comillas.' },
         ],
-        initial: { name: '' }, summary: (v) => join(storyCommand(v.name)?.label ?? `Comando: ${v.name}`, v.args),
+        initial: { name: '' }, summary: (v) => join(storyCommand(v.name!)?.label ?? `Comando: ${v.name}`, v.args),
     },
     {
         id: 'cg', type: 'UNLOCK', group: 'scene', label: 'Desbloquear ilustración', help: 'La añade a la galería del jugador sin enseñarla.',

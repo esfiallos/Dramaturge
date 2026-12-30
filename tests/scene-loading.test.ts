@@ -3,7 +3,7 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { Dramaturge } from '../src/core/Engine.ts';
 import { KParser } from '../src/core/parser/Parser.ts';
-import { SceneManager } from '../src/core/SceneManager.js';
+import { SceneManager } from '../src/core/SceneManager.ts';
 import { GameState } from '../src/core/State.ts';
 
 afterEach(() => vi.unstubAllGlobals());

@@ -17,7 +17,7 @@ import {
 import { loadProject, openInterface, ProjectError, saveInterface, type Project, uploadUiImage } from './project.ts';
 import { sceneField } from './scenes/picker.ts';
 import { onChooseFiles, toName } from './shared/drop.ts';
-import { toast } from './shared/shell.js';
+import { toast } from './shared/shell.ts';
 import { editCondition } from './title/rules.ts';
 
 const byId = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;

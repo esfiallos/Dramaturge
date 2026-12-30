@@ -9,7 +9,7 @@
     <link rel="stylesheet" href="/src/ui/styles/tokens.css">
     <link rel="stylesheet" href="/dev/shared/dev.css">
     <link rel="stylesheet" href="/dev/characters.css">
-    <script type="module" src="./shared/shell.js" blocking="render"></script>
+    <script type="module" src="./shared/shell.ts" blocking="render"></script>
 </head>
 <body data-page="characters">
     <div class="toolbar">
@@ -17,7 +17,6 @@
         <span class="spacer"></span>
         <button type="button" class="btn btn--primary" data-icon="plus" id="btn-new">Nuevo personaje</button>
     </div>
-    <div id="rescue" class="notice" hidden></div>
     <main id="char-list"></main>
 
     <dialog id="form-dialog" class="character">

@@ -9,7 +9,7 @@ import { ask } from './editor/dialog.ts';
 import { loadProject, openTitles, ProjectError, saveTitles, type Project } from './project.ts';
 import { editItem, moveItem } from './shared/list.ts';
 import { sceneField } from './scenes/picker.ts';
-import { toast } from './shared/shell.js';
+import { toast } from './shared/shell.ts';
 import { editCondition, titleProblems, whenLabel } from './title/rules.ts';
 
 const list = document.getElementById('title-list')!;
