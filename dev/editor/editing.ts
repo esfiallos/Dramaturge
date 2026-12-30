@@ -5,6 +5,7 @@
 import { commandFor, COMMANDS, newCommandText, type Command } from '../../src/core/lang/commands.ts';
 import type { ProjectContent } from '../../src/core/lang/content.ts';
 import { EMPTY_TITLE, escapeText, formatInstruction, INDENT, titleSpan, valuesOf, type Values } from '../../src/core/lang/format.ts';
+import { storyCommands } from '../../src/core/storyCommands.ts';
 import { stageBefore } from '../../src/core/lang/stage.ts';
 import { isMark, parseMarkup, plainText as readable, replaceMarkup, sliceMarkup, toggleStyle, type TextStyle } from '../../src/core/markup.ts';
 import { KParser, type Statement } from '../../src/core/parser/Parser.ts';
@@ -472,9 +473,11 @@ export function initialValues(command: Command, before: Statement[], content: Pr
         else if (kind === 'music')  values[key] = pick(content.music);
         else if (kind === 'sound')  values[key] = pick(content.sounds);
         else if (kind === 'video')  values[key] = pick(content.videos ?? []);
+        else if (kind === 'command') values[key] = pick(storyCommands().map(({ name }) => name));
         else if (kind === 'puzzle') values[key] = pick(content.puzzles.map(({ id }) => id));
         else if (kind === 'scene')  values[key] = pick(content.scenes);
         else if (kind === 'place')  values[key] = pick((content.places ?? []).map(({ id }) => id));
+        else if (kind === 'item')   values[key] = pick((content.items ?? []).map(({ id }) => id));
         else if (kind === 'cg') {
             // La primera que la escena aún no enseñe ni desbloquee.
             const given = used.flatMap((i) => (i.type === 'UNLOCK' || i.type === 'CG_SHOW' ? [i.cgId] : []));

@@ -2,7 +2,7 @@
 
 import { openScene, ProjectError, saveScene } from '../project.ts';
 import { FOLDER, folderOf, pathFor } from '../scenes/rules.ts';
-import { toast } from '../shared/shell.js';
+import { toast } from '../shared/shell.ts';
 import { ask } from './dialog.ts';
 
 /** El borrador sobrevive a recargar la página; la vista previa lee `dan_script`. */

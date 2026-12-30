@@ -1,0 +1,23 @@
+{
+  "title": "Las luces de la trampilla",
+  "text": "Bajo la trampilla hay cuatro faroles y cuatro palancas. Ninguna mueve solo un farol.\n\nEnciéndelos todos.",
+  "pieces": [],
+  "answer": {
+    "type": "interruptores",
+    "lamps": 4,
+    "switches": [
+      "1, 2",
+      "2, 3",
+      "2, 3, 4",
+      "1, 4"
+    ],
+    "start": "3"
+  },
+  "hints": [
+    "Bajar dos veces la misma palanca es como no tocarla.",
+    "Hay una palanca que no hace falta."
+  ],
+  "score": 20,
+  "failCost": 0,
+  "hintCost": 5
+}

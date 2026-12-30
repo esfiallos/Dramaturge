@@ -12,7 +12,9 @@ import type { PuzzleResult } from '../core/EngineHooks.ts';
 import type { GameState } from '../core/State.ts';
 import { isCorrect } from './puzzle/answers.ts';
 import { t } from '../core/i18n.ts';
+import { type ItemData, lookUp } from '../core/items.ts';
 import { mapPuzzle } from './puzzle/texts.ts';
+import type { PuzzleTools } from './puzzle/plugins.ts';
 import { loadPuzzle } from './puzzle/load.ts';
 import { type PuzzleAnswer, type PuzzleData, type PuzzleHost, scoreWith } from './puzzle/types.ts';
 
@@ -29,13 +31,21 @@ export interface Verdict {
     worth?: number;
     /** Intentos que quedan tras un fallo; `Infinity` si no hay límite. */
     attemptsLeft: number;
-    /** Por qué era esa la respuesta; solo al acertar. */
+    /** Es de historia y no ha acertado: solo queda volver a intentarlo. */
+    mustRetry?: boolean;
+    /** Por qué era esa la respuesta o, al fallar, qué pasa con lo que presentó. */
     explanation?: string;
 }
 
 /** Lo que la pantalla necesita de la partida. */
 export interface PuzzleSession {
     inventory: string[];
+    /** Lo que lleva, con nombre e imagen. */
+    items: ItemData[];
+    /** Es de historia: no se puede dejar. */
+    mustSolve: boolean;
+    flags: PuzzleTools['flags'];
+    playSound: PuzzleTools['playSound'];
     host: HostSprites;
     hintsOpened: number;
     /** Fallos en este acertijo, en toda la partida. */
@@ -58,21 +68,36 @@ export interface PuzzleView {
     cancel(): void;
 }
 
+/** Pedir algo que no lleva lo dejaría encerrado para siempre: entonces se puede dejar. */
+function canSolve({ id, answer }: PuzzleData, state: GameState): boolean {
+    if (answer.type !== 'item' || state.hasItem(answer.item)) return true;
+    console.warn(`[PuzzleSystem] ${id} es de historia y pide "${answer.item}", que el jugador no lleva: se le deja seguir.`);
+    return false;
+}
+
+const replyTo = (spec: PuzzleData['answer'], answer: PuzzleAnswer): string | undefined =>
+    (spec.type === 'item' ? spec.replies?.find(({ item }) => item === answer)?.text : undefined);
+
 export class PuzzleSystem {
     readonly #characters: GameContent['characters'];
+    readonly #items: GameContent['items'];
     readonly #view: PuzzleView;
     readonly #defaultHost: PuzzleHost;
     readonly #getState: () => GameState;
+    readonly #playSound: PuzzleTools['playSound'];
     readonly #load: (id: string) => Promise<PuzzleData>;
     /** Cambia al cancelar: lo que estaba cargando ya no se abre. */
     #run = 0;
 
-    constructor({ characters }: Pick<GameContent, 'characters'>, view: PuzzleView, defaultHost: PuzzleHost, getState: () => GameState, load = loadPuzzle) {
+    constructor({ characters, items }: Pick<GameContent, 'characters' | 'items'>, view: PuzzleView, defaultHost: PuzzleHost, getState: () => GameState, load = loadPuzzle,
+        playSound: PuzzleTools['playSound'] = () => {}) {
         this.#characters = characters;
+        this.#items = items;
         this.#view = view;
         this.#defaultHost = defaultHost;
         this.#getState = getState;
         this.#load = load;
+        this.#playSound = playSound;
     }
 
     /** Se inyecta como `engine.puzzleResolver`. */
@@ -86,10 +111,11 @@ export class PuzzleSystem {
             console.error('[PuzzleSystem]', (error as Error).message);
             return { passed: false, score: 0 };
         }
-        const host = await this.#loadHost(puzzle);
+        const [host, items] = await Promise.all([this.#loadHost(puzzle), lookUp(state.inventory, this.#items)]);
         if (run !== this.#run) return { passed: false, score: 0 };
 
-        let attemptsLeft = Math.max(1, puzzle.attempts ?? Infinity);
+        const mustSolve = Boolean(puzzle.required) && canSolve(puzzle, state);
+        let attemptsLeft = mustSolve ? Infinity : Math.max(1, puzzle.attempts ?? Infinity);
         let passed = false;
         let score = 0;
         let retry = false;
@@ -97,7 +123,7 @@ export class PuzzleSystem {
 
         do {
             const answer = await this.#view.ask(puzzle, {
-                inventory: [...state.inventory], host, retry,
+                inventory: [...state.inventory], items, mustSolve, flags: { ...state.flags }, playSound: this.#playSound, host, retry,
                 hintsOpened: state.hintsOpened[puzzleId] ?? 0,
                 fails: state.puzzleFails[puzzleId] ?? 0,
                 coins: state.coins,
@@ -113,11 +139,13 @@ export class PuzzleSystem {
             if (!passed && answer !== null) state.puzzleFails[puzzleId] = (state.puzzleFails[puzzleId] ?? 0) + 1;
             // Rendirse cierra el acertijo: no tiene sentido ofrecer otro intento.
             attemptsLeft = passed || answer === null ? 0 : attemptsLeft - 1;
+            const explanation = passed ? puzzle.explanation : replyTo(puzzle.answer, answer);
             retry = await this.#view.showVerdict(
                 {
                     passed, score, total: state.score + score, attemptsLeft,
                     ...(worth() < before && { worth: worth() }),
-                    ...(passed && puzzle.explanation && { explanation: puzzle.explanation }),
+                    ...(!passed && mustSolve && { mustRetry: true }),
+                    ...(explanation && { explanation }),
                 }, host);
         } while (retry);
 

@@ -170,6 +170,9 @@ export function buildMap({ start, scenes, puzzles, titles, moments, endings }: S
     const paid = new Set(puzzles.filter(({ text }) => {
         try { return JSON.parse(text).hintCoins > 0; } catch { return false; }
     }).map(({ id }) => id));
+    const required = new Set(puzzles.filter(({ text }) => {
+        try { return JSON.parse(text).required === true; } catch { return false; }
+    }).map(({ id }) => id));
     const payers: { scene: string; line: number; puzzleId: string }[] = [];
     let givesCoins = false;
 
@@ -285,7 +288,7 @@ export function buildMap({ start, scenes, puzzles, titles, moments, endings }: S
                     if (paid.has(puzzleId)) payers.push({ scene, line, puzzleId });
                     used.add(puzzleId);
                     const id = `flag:${puzzleId}_result`;
-                    for (const value of ['true', 'false']) if (!fact(id).values.includes(value)) fact(id).values.push(value);
+                    for (const value of required.has(puzzleId) ? ['true'] : ['true', 'false']) if (!fact(id).values.includes(value)) fact(id).values.push(value);
                     fact(id).sets.push(ref(line));
                     fact('score').sets.push(ref(line));
                     node.decisions.push({ kind: 'puzzle', title: `Acertijo ${puzzleId}`, line, paths: [], fact: id });

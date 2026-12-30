@@ -3,8 +3,9 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { isCorrect, shuffled } from '../src/modules/puzzle/answers.ts';
 import { ANSWERS, createPuzzle, PIECES, TEMPLATES } from '../src/modules/puzzle/catalog.ts';
-import { ALPHABET, cipherProblem, countLetters, decrypt, encrypt, symbolSvg } from '../src/modules/puzzle/ciphers.ts';
+import { ALPHABET, cipherProblem, codeLines, countCodes, decrypt, encrypt, symbolSvg } from '../src/modules/puzzle/ciphers.ts';
 import { type AnswerSpec, type Cipher, type Piece, type PuzzleAnswer, type PuzzleFile, scoreWith } from '../src/modules/puzzle/types.ts';
+import '../src/extensions/index.ts'; // E06 usa una respuesta propia
 import { validatePuzzle } from '../src/modules/puzzle/validate.ts';
 
 describe('Cifrados', () => {
@@ -43,7 +44,16 @@ describe('Cifrados', () => {
     ])('avisa si %o no sirve', (cipher, message) => expect(cipherProblem(cipher, message)).toBeTruthy());
 
     it('cada letra tiene un símbolo distinto', () => expect(new Set(ALPHABET.map(symbolSvg)).size).toBe(27));
-    it('cuenta las letras de más a menos', () => expect(countLetters('Banana, ñ')).toEqual([['A', 3], ['N', 2], ['B', 1], ['Ñ', 1]]));
+    it('cuenta los signos de más a menos', () => {
+        expect(countCodes('Banana, ñ', { method: 'symbols' })).toEqual([['A', 3], ['N', 2], ['B', 1], ['Ñ', 1]]);
+        expect(countCodes('Ana', { method: 'polybius' })[0]).toEqual(['11', 2]);
+    });
+    it('separa el mensaje en signos y sabe cuáles ocultan una letra', () => {
+        const shape = (message: string, method: 'symbols' | 'polybius') =>
+            codeLines(message, { method }).map((line) => line.map((word) => word.map(({ text, isCode }) => (isCode ? text : `(${text})`)).join('')));
+        expect(shape('Ve, ya.\nNo', 'symbols')).toEqual([['VE(,)', 'YA(.)'], ['NO']]);
+        expect(shape('AB A', 'polybius')).toEqual([['1112', '(/)11']]);
+    });
 });
 
 describe('Respuestas', () => {
@@ -128,7 +138,7 @@ describe('Catálogo', () => {
 
 describe('Acertijos del proyecto', () => {
     const files = readdirSync('public/puzzles');
-    it.each(files)('%s no tiene errores', (name) => {
+    it.each(files as string[])('%s no tiene errores', (name) => {
         expect(name).toMatch(/^\w+\.json$/);
         const problems = validatePuzzle(JSON.parse(readFileSync(`public/puzzles/${name}`, 'utf8')));
         // Los avisos son consejos de diseño: se ven en el editor.

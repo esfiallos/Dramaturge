@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { Dramaturge } from '../src/core/Engine.ts';
 import { Character } from '../src/core/models/Character.ts';
 import { KParser } from '../src/core/parser/Parser.ts';
+import { registerCommand } from '../src/core/storyCommands.ts';
 import { startAt } from '../src/core/lang/startAt.ts';
 import { GameState } from '../src/core/State.ts';
 
@@ -25,6 +26,10 @@ function createStage(saveManager: object | null = null) {
         hidePicture: vi.fn((_effect?: string, _time?: string | number) => animate('cg fuera')),
         setFilter: vi.fn((layer: string, look: { kind: string } | null, _ms?: number) => animate(`filtro ${layer} ${look?.kind}`)),
         playVideo: vi.fn((path: string, _volume: number) => animate(`vídeo ${path}`)),
+        runOnLayer: vi.fn(async (run: (layer: object, signal: AbortSignal) => unknown, isCut?: boolean) => {
+            void run({}, isCut ? AbortSignal.abort() : new AbortController().signal);
+            return animate('propio');
+        }),
         uncover: vi.fn(async () => {}),
         renderSprite: vi.fn((actor: string, _path: string, _at: string, _options?: object) => animate(`show ${actor}`)),
         hideSprite: vi.fn((actor: string, _options?: object) => animate(`hide ${actor}`)),
@@ -479,6 +484,40 @@ describe('Ilustraciones, filtros y vídeo', () => {
         engine.skipMode = true;
         await start('video intro\nnarrate "Uno."');
         expect(renderer.playVideo).not.toHaveBeenCalled();
+    });
+
+    it('un comando propio detiene la historia, toca la partida y, si no existe, no la rompe', async () => {
+        const seen: unknown[] = [];
+        registerCommand('ensayo', { label: 'Ensayo', help: '', run(args, { signal, setFlag, getFlag, hasItem, playSound }) {
+            setFlag('visto', Number(getFlag('visto') ?? 0) + 1);
+            playSound('golpe', 0.3);
+            seen.push([args, signal.aborted, hasItem('llave')]);
+        } });
+        const { engine, audio, log, pending, start } = createStage();
+        engine.state.inventory.push('llave');
+        const script = 'run ensayo 3 "dos cosas"\nnarrate "Uno."';
+        await start(script);
+        expect(log).toEqual(['propio']);
+        pending.shift()!.end();
+        await flush();
+        expect(log.at(-1)).toBe('“Uno.”');
+        expect(audio.playSE).toHaveBeenCalledWith('golpe', 0.3);
+
+        vi.spyOn(engine.readLines, 'has').mockReturnValue(true);
+        vi.spyOn(engine.readLines, 'hasScene').mockReturnValue(true);
+        audio.playSE.mockClear();
+        engine.skipMode = true;
+        await start(script);
+        expect(seen).toEqual([[['3', 'dos cosas'], false, true], [['3', 'dos cosas'], true, true]]);
+        expect(engine.state.flags.visto).toBe(2);
+        expect(audio.playSE).not.toHaveBeenCalled();
+
+        const other = createStage();
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+        await other.start('run olvidado\nnarrate "Sigue."');
+        expect(other.log).toEqual(['“Sigue.”']);
+        expect(warn).toHaveBeenCalled();
+        warn.mockRestore();
     });
 
     it('se escriben mal y el aviso dice cómo', () => {

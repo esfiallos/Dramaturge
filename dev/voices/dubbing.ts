@@ -9,7 +9,7 @@ import type { ScriptEditor } from '../editor/document.ts';
 import { ask } from '../editor/dialog.ts';
 import { deleteVoice, uploadVoice, type Project } from '../project.ts';
 import { onChooseFiles, onDropFiles } from '../shared/drop.ts';
-import { download, toast } from '../shared/shell.js';
+import { download, toast } from '../shared/shell.ts';
 import { baseOf, dialogueNear, matchFiles, nextVoice, numberLines, spareTakes, voiceLines, voiceSheet, type VoiceLine, type VoiceState } from './lines.ts';
 import { recordLine } from './recorder.ts';
 

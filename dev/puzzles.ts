@@ -1,5 +1,6 @@
 // dev/puzzles.ts — arranque del editor de acertijos: une lista, fichas, vista previa, revisión y guardado.
 
+import '../src/extensions/index.ts';
 import { createPuzzle, TEMPLATES } from '../src/modules/puzzle/catalog.ts';
 import { PUZZLE_ID } from '../src/modules/puzzle/load.ts';
 import type { PuzzleFile } from '../src/modules/puzzle/types.ts';
@@ -9,7 +10,7 @@ import { ask } from './editor/dialog.ts';
 import { deletePuzzle, loadProject, openPuzzle, type Project, ProjectError, puzzleUses, savePuzzle } from './project.ts';
 import { review, serialize } from './puzzles/file.ts';
 import { createForm } from './puzzles/form.ts';
-import { toast } from './shared/shell.js';
+import { toast } from './shared/shell.ts';
 
 const byId = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const DRAFT = 'puzzle_draft';
@@ -78,9 +79,9 @@ function showStatus() {
 function showList() {
     const puzzles = [...project.puzzles];
     if (open?.version === null) puzzles.push({ id: open.id, title: open.puzzle.title || 'Nuevo' });
-    byId('puzzle-list').replaceChildren(...puzzles.map(({ id, title }) => h('li', {},
+    byId('puzzle-list').replaceChildren(...puzzles.map(({ id, title, required }) => h('li', {},
         h('button', { type: 'button', 'aria-current': id === open?.id && 'true', on: { click: () => id !== open?.id && load(id) } },
-            h('strong', {}, id), h('span', {}, title || 'Sin título')))));
+            h('strong', {}, id), h('span', {}, title || 'Sin título'), required ? h('small', { class: 'story-tag' }, 'De historia') : null))));
     if (!puzzles.length) byId('puzzle-list').replaceChildren(h('li', { class: 'blank' }, 'Todavía no hay ninguno.'));
 }
 

@@ -4,7 +4,9 @@
 import type { AnswerOf, AnswerType, CipherMethod, PieceOf, PieceType, PuzzleFile } from './types.ts';
 
 export type FieldKind =
-    | 'text' | 'textarea' | 'number' | 'toggle' | 'image' | 'item'
+    | 'text' | 'textarea' | 'number' | 'toggle' | 'image'
+    /** Un objeto del catálogo, y qué se lee al presentar otro. */
+    | 'item' | 'replies'
     /** Lista de textos. */
     | 'list'
     /** Método y clave juntos. */
@@ -69,15 +71,16 @@ export const PIECES: { [T in PieceType]: Entry<PieceOf<T>> } = {
         create: () => ({ type: 'keytable', method: 'symbols' }),
     },
     disk: {
-        label: 'Disco giratorio', help: 'Dos alfabetos que se giran hasta encajar. Para mensajes en César.',
-        fields: [], create: () => ({ type: 'disk' }),
+        label: 'Disco giratorio', help: 'Al girarlo, el mensaje se va leyendo. Para mensajes en César.',
+        fields: [{ key: 'byHand', label: 'Letra a letra', kind: 'toggle', optional: true, help: 'Más difícil: solo se leen las letras que el jugador toca.' }],
+        create: () => ({ type: 'disk' }),
     },
     count: {
         label: 'Recuento de letras', help: 'Cuántas veces sale cada letra en el mensaje cifrado.',
         fields: [], create: () => ({ type: 'count' }),
     },
     notebook: {
-        label: 'Cuaderno de pruebas', help: 'Se anota qué puede ser cada letra y se ve cómo queda el mensaje.',
+        label: 'Cuaderno de pruebas', help: 'Se toca un signo del mensaje, se le da una letra y se ve cómo queda todo.',
         fields: [], create: () => ({ type: 'notebook' }),
     },
 };
@@ -138,8 +141,11 @@ export const ANSWERS: { [T in AnswerType]: Entry<AnswerOf<T>> } = {
         create: () => ({ type: 'point', src: '', zones: [] }),
     },
     item: {
-        label: 'Usar un objeto', help: 'Se elige algo del inventario.',
-        fields: [{ key: 'item', label: 'Objeto', kind: 'item', help: 'Como en el guion: `set inventory.add llave_maestra`.' }],
+        label: 'Presentar un objeto', help: 'Se elige algo de lo que se lleva.',
+        fields: [
+            { key: 'item', label: 'Objeto correcto', kind: 'item', help: 'El jugador debe llevarlo: dáselo antes en el guion con «Dar objeto».' },
+            { key: 'replies', label: 'Si presenta otra cosa', kind: 'replies', optional: true, help: 'Lo que se lee con cada objeto equivocado. Con los demás, solo «No era eso».' },
+        ],
         create: () => ({ type: 'item', item: '' }),
     },
 };
@@ -157,7 +163,7 @@ export const TEMPLATES: PuzzleTemplate[] = [
     { id: 'order',   label: 'Ordenar',         help: 'Reconstruir una secuencia.',                 pieces: [], answer: 'order' },
     { id: 'grid',    label: 'Cuadrícula',      help: 'Completar los números que faltan.',          pieces: [], answer: 'grid' },
     { id: 'point',   label: 'Señalar',         help: 'Encontrar un detalle en una imagen.',        pieces: [], answer: 'point' },
-    { id: 'item',    label: 'Objeto',          help: 'Usar algo del inventario.',                  pieces: [], answer: 'item' },
+    { id: 'item',    label: 'Presentar',       help: 'Elegir el objeto que hace falta.',            pieces: [], answer: 'item' },
 ];
 
 export function createPuzzle({ pieces, answer }: PuzzleTemplate): PuzzleFile {

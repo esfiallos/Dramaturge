@@ -52,6 +52,7 @@ export class VerdictScreen implements Screen {
             this.#detail.textContent = this.#detailOf(verdict);
             this.#explanation.textContent = verdict.explanation ?? '';
             this.#retry.hidden = attemptsLeft === 0;
+            this.#next.hidden = Boolean(verdict.mustRetry);
             this.#next.textContent = attemptsLeft === 0 ? t('Continuar') : t('Dejarlo así');
             if (!this.root.inert) (attemptsLeft === 0 ? this.#next : this.#retry).focus({ preventScroll: true });
         };

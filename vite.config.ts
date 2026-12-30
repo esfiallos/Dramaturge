@@ -1,9 +1,9 @@
-// vite.config.js
+// vite.config.ts
 import { defineConfig } from 'vite';
 import { resolve }      from 'path';
 import pkg              from './package.json' with { type: 'json' };
-import { projectFiles } from './dev/server/projectFiles.js';
-import { fileList }     from './dev/server/fileList.js';
+import { projectFiles } from './dev/server/projectFiles.ts';
+import { fileList }     from './dev/server/fileList.ts';
 
 
 // En GitHub Pages el juego se sirve desde /Dramaturge/ (nombre del repo).

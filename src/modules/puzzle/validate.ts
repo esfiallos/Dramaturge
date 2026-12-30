@@ -3,6 +3,7 @@
 import { normalize, isBlank, toNumber, wheelSymbols } from './answers.ts';
 import { cipherProblem, encrypt, isLetter, plain, substitution } from './ciphers.ts';
 import { ANSWERS, CIPHERS, PIECES } from './catalog.ts';
+import { customAnswers, customPieces } from './plugins.ts';
 import { type AnswerSpec, MAX_HINTS, type Piece, type PieceOf, type PuzzleFile } from './types.ts';
 
 /** `error`: no se puede jugar. `warning`: se puede, pero conviene mirarlo. */
@@ -43,7 +44,7 @@ export function validatePuzzle(data: unknown): Problem[] {
     else checkAnswer(puzzle.answer, (message, severity = 'error') => report(severity, 'answer', message));
 
     if (puzzle.hints !== undefined && !isTexts(puzzle.hints)) report('error', 'hints', 'Las pistas deben ser textos.');
-    else if (puzzle.hints?.length > MAX_HINTS) report('error', 'hints', `Como mucho ${MAX_HINTS} pistas.`);
+    else if ((puzzle.hints?.length ?? 0) > MAX_HINTS) report('error', 'hints', `Como mucho ${MAX_HINTS} pistas.`);
     else if (puzzle.hints?.some((hint) => !hint.trim())) report('warning', 'hints', 'Hay una pista vacía.');
 
     if (isBadNumber(puzzle.score)) report('error', 'score', 'Los puntos deben ser un número entero, 0 o más.');
@@ -53,8 +54,10 @@ export function validatePuzzle(data: unknown): Problem[] {
     if (isBadNumber(puzzle.hintCoins)) report('error', 'hintCoins', 'Las monedas de la pista deben ser un número entero, 0 o más.');
     if (isBadNumber(puzzle.hintCost)) report('error', 'hintCost', 'El coste de la pista debe ser un número entero, 0 o más.');
     if (puzzle.attempts !== undefined && (isBadNumber(puzzle.attempts) || puzzle.attempts < 1)) report('error', 'attempts', 'Hace falta al menos un intento.');
+    if (puzzle.required && puzzle.attempts !== undefined) report('warning', 'attempts', 'Es de historia: se puede fallar sin límite, y el de intentos no se usa.');
+    if (puzzle.required && !puzzle.hints?.length) report('warning', 'hints', 'Es de historia y no tiene pistas: quien se atasque no podrá seguir.');
     const { host } = puzzle;
-    if (host !== undefined && !(isText(host?.character) && host.poses && ['thinking', 'pass', 'fail'].every((pose) => isText(host.poses[pose])))) {
+    if (host !== undefined && !(isText(host?.character) && host.poses && (['thinking', 'pass', 'fail'] as const).every((pose) => isText(host.poses[pose])))) {
         report('error', 'host', 'Falta el personaje que acompaña o alguna de sus poses.');
     }
     return problems;
@@ -94,8 +97,10 @@ function checkPiece(piece: Piece, all: Piece[], report: (severity: Problem['seve
         case 'count':
         case 'notebook':
             if (!cipher) report('error', 'Necesita un mensaje cifrado.');
-            else if (!substitution(cipher) || cipher.method === 'polybius') report('warning', 'Con ese cifrado no ayuda: no cambia una letra por otra.');
+            else if (!substitution(cipher)) report('warning', 'Con ese cifrado no ayuda: no cambia una letra por otra.');
             break;
+        default:
+            customPieces.get((piece as Piece).type)?.check?.(piece, (message, severity = 'error') => report(severity, message));
     }
 }
 
@@ -165,6 +170,12 @@ function checkAnswer(spec: AnswerSpec, report: (message: string, severity?: Prob
         case 'item':
             if (!isText(spec.item) || !spec.item.trim()) report('Falta el objeto.');
             else if (!/^[\p{L}\d_]+$/u.test(spec.item)) report('El objeto se escribe sin espacios: llave_maestra.');
+            for (const { item, text } of spec.replies ?? []) {
+                if (!item || !isText(text) || !text.trim()) report('Hay una respuesta a otro objeto sin terminar.', 'warning');
+                else if (item === spec.item) report('Hay una respuesta para el objeto correcto: no se leerá.', 'warning');
+            }
             break;
+        default:
+            customAnswers.get((spec as AnswerSpec).type)?.check?.(spec, report);
     }
 }

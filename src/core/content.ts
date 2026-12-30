@@ -2,13 +2,14 @@
 //
 // Los personajes y los lugares son archivos del proyecto: `public/characters.json`,
 // que se edita en /dev/characters.html, y `public/places.json`, en /dev/places.html.
-// La tabla `characters` de la DB ya no se usa.
+// Igual los objetos: `public/items.json`, en /dev/items.html.
 
 import { t } from './i18n.ts';
-import { mapCharacter, mapPlace } from './texts.ts';
+import { mapCharacter, mapItem, mapPlace } from './texts.ts';
 import { db, type DramaturgeDB } from './database/db.ts';
 import type { EndingData } from './endings.ts';
 import type { CgData } from './gallery.ts';
+import type { ItemData } from './items.ts';
 import type { CharacterData } from './models/Character.ts';
 
 /** Lugar que se puede presentar con `card place`. */
@@ -25,6 +26,8 @@ export interface PlaceData {
 export interface GameContent {
     characters: { get(id: string): Promise<CharacterData | undefined> };
     places: { get(id: string): Promise<PlaceData | undefined> };
+    /** Catálogo de objetos. */
+    items: { get(id: string): Promise<ItemData | undefined> };
     /** Catálogo de ilustraciones. */
     cgs: { get(id: string): Promise<CgData | undefined> };
     /** Finales, en el orden en que se miran. */
@@ -58,6 +61,7 @@ export function createContent(): GameContent {
     return {
         characters: table<CharacterData>(async () => (await readFile('characters.json')).map((character: CharacterData) => mapCharacter(character, t))),
         places:     table<PlaceData>(async () => (await readFile('places.json')).map((place: PlaceData) => mapPlace(place, t))),
+        items:      table<ItemData>(async () => (await readFile('items.json')).map((item: ItemData) => mapItem(item, t))),
         cgs:        table<CgData>(() => readFile('gallery.json')),
         endings:    table<EndingData>(() => readFile('endings.json')),
         gallery:    db.gallery,

@@ -1,4 +1,4 @@
-// src/main.js — arranque de producción: crea la interfaz, el motor y los conecta.
+// src/main.ts — arranque de producción: crea la interfaz, el motor y los conecta.
 
 import './ui/styles/tokens.css';
 import './ui/styles/base.css';
@@ -10,7 +10,7 @@ import { createContent }    from './core/content.ts';
 import { Dramaturge }       from './core/Engine.ts';
 import { KParser }          from './core/parser/Parser.ts';
 import { SaveManager }      from './core/SaveManager.ts';
-import { SceneManager }     from './core/SceneManager.js';
+import { SceneManager }     from './core/SceneManager.ts';
 import { GameState }        from './core/State.ts';
 import { t }                from './core/i18n.ts';
 import { loadInterface }    from './core/interface.ts';
@@ -22,6 +22,7 @@ import { loadTitles }       from './core/titles.ts';
 import { AudioManager }     from './modules/Audio.ts';
 import { PuzzleSystem }     from './modules/PuzzleSystem.ts';
 import { Renderer }         from './modules/Renderer.ts';
+import './extensions/index.ts';
 import { NOVEL }            from './novel.ts';
 import { App }              from './ui/App.ts';
 import { loadLanguage }     from './ui/language.ts';
@@ -36,9 +37,9 @@ async function start() {
     applyInterface(written);
     const ui = mapInterface(written, t);
     document.title = t(NOVEL.title);
-    document.querySelector('#rotate-hint p').textContent = t('Gira tu dispositivo para jugar');
+    document.querySelector('#rotate-hint p')!.textContent = t('Gira tu dispositivo para jugar');
     // La interfaz va primero: Renderer busca su DOM al construirse.
-    const app = new App(document.getElementById('stage'), NOVEL, { modal: new Modal(), toast: new Toast(), loading: new Loading(), languages, ui });
+    const app = new App(document.getElementById('stage')!, NOVEL, { modal: new Modal(), toast: new Toast(), loading: new Loading(), languages, ui });
 
     const renderer     = new Renderer();
     const audio        = new AudioManager();
@@ -46,7 +47,7 @@ async function start() {
     const content      = createContent();
     const engine       = new Dramaturge(content, renderer, audio, new GameState(), saveManager);
     const sceneManager = new SceneManager(engine, new KParser());
-    const puzzleSystem = new PuzzleSystem(content, app.puzzles, NOVEL.puzzleHost, () => engine.state);
+    const puzzleSystem = new PuzzleSystem(content, app.puzzles, NOVEL.puzzleHost, () => engine.state, undefined, (name, volume) => audio.playSE(name, volume));
 
     engine.sceneLoader    = (target, transition) => sceneManager.goto(target, transition);
     engine.puzzleResolver = (puzzleId) => puzzleSystem.open(puzzleId);

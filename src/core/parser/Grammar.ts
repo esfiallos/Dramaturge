@@ -19,6 +19,8 @@ const OPERATOR = '==|!=|>=|<=|>|<';
 /** Valor de un dato: `true`, `3`, `aldric` o `"Aldric Voss"`. */
 const VALUE = String.raw`-?\d+(?:\.\d+)?|\w+|"(?:[^"\\]|\\.)*"`;
 /** Nada más en la línea, salvo una nota. */
+/** Un trozo de los datos de `run`: algo entre comillas o un carácter suelto. */
+const ARG = String.raw`(?:"(?:[^"\\]|\\.)*"|[^"#\s])`;
 const LAST = String.raw`(?=\s*(?:#|$))`;
 /** Una condición entera, hasta la nota si la hay. */
 const WHEN = String.raw`(?<when>(?:[^\s#"]|"(?:[^"\\]|\\.)*")(?:(?:[^#"]|"(?:[^"\\]|\\.)*")*(?:[^\s#"]|"(?:[^"\\]|\\.)*"))?)`;
@@ -111,6 +113,9 @@ export const KDN_GRAMMAR = {
 
     // video intro  |  video intro 0.8
     VIDEO: new RegExp(String.raw`^video\s+(?<video>[a-zA-Z_]\w*)(?:\s+(?<vol>${NUM}))?${LAST}`),
+
+    // run latido  |  run latido 3 "#a8323e"
+    CUSTOM: new RegExp(String.raw`^run\s+(?<name>[a-zA-Z_]\w*)(?:\s+(?<args>${ARG}(?:\s*${ARG})*))?${LAST}`),
 
     // bg.motion drift  |  bg.motion sway  |  bg.motion off
     BG_MOTION: /^bg\.motion\s+(?<motion>drift|sway|off)$/,

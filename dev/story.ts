@@ -8,7 +8,7 @@ import { ask } from './editor/dialog.ts';
 import { loadProject, openStory, ProjectError, saveStory, type Project } from './project.ts';
 import { editItem, moveItem } from './shared/list.ts';
 import { sceneField } from './scenes/picker.ts';
-import { toast } from './shared/shell.js';
+import { toast } from './shared/shell.ts';
 import { momentProblems } from './story/rules.ts';
 import { editCondition, whenLabel } from './title/rules.ts';
 

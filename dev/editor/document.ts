@@ -49,7 +49,7 @@ type Labels = Names & { voice: (actor: string, vo?: string) => { name: string; r
 const setNames    = StateEffect.define<Labels>();
 const setProblems = StateEffect.define<Diagnostic[]>();
 
-const rawNames: Labels = { voice: (_actor, vo = '') => ({ name: vo, recorded: false }), carried: () => [], tone: () => 0, actor: (id) => id, puzzle: (id) => id, scene: (id) => id, place: (id) => id, fact: (_actor, id) => id, cg: (id) => id, ending: (id) => id };
+const rawNames: Labels = { voice: (_actor, vo = '') => ({ name: vo, recorded: false }), carried: () => [], tone: () => 0, actor: (id) => id, puzzle: (id) => id, scene: (id) => id, place: (id) => id, fact: (_actor, id) => id, cg: (id) => id, ending: (id) => id, item: (id) => id };
 
 const statementsField = StateField.define<Statement[]>({
     create: (state) => editing.outline(state.doc.toString()),
@@ -426,7 +426,7 @@ export type ScriptEditor = ReturnType<typeof createScriptEditor>;
 
 export function createScriptEditor({ parent, text, mode, onChange, onSelect, carried, onVoice, onTool }: Options) {
     const modeSlot = new Compartment();
-    let content: Pick<Project, 'actors' | 'puzzles' | 'scenes' | 'backgrounds' | 'music' | 'sounds'> & Partial<Pick<Project, 'cgs' | 'places' | 'videos'>> =
+    let content: Pick<Project, 'actors' | 'puzzles' | 'scenes' | 'backgrounds' | 'music' | 'sounds'> & Partial<Pick<Project, 'cgs' | 'places' | 'items' | 'videos'>> =
         { actors: [], puzzles: [], scenes: [], backgrounds: [], music: [], sounds: [] };
     let current = mode;
 
@@ -624,6 +624,7 @@ export function createScriptEditor({ parent, text, mode, onChange, onSelect, car
                 place:  (id) => label(next.places ?? [], id, 'name'),
                 fact:   (actor, id) => next.actors.find((item) => item.id === actor)?.facts?.find((fact) => fact.id === id)?.label || id,
                 cg:     (id) => label(next.cgs ?? [], id, 'title'),
+                item:   (id) => label(next.items ?? [], id, 'name'),
                 ending: (id) => label(next.endings ?? [], id, 'name'),
                 voice: (actor, vo) => {
                     const file = takeFor(actor, vo, next);

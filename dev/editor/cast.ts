@@ -6,7 +6,7 @@ import { icon } from '../../src/ui/icons.ts';
 import type { Project } from '../project.ts';
 import { createSprites } from '../shared/sprites.ts';
 import type { ScriptEditor } from './document.ts';
-import { toast } from '../shared/shell.js';
+import { toast } from '../shared/shell.ts';
 import { actorsIn, castNews, castOf, people } from './editing.ts';
 
 /** Con pocos personajes, un buscador solo estorba. */

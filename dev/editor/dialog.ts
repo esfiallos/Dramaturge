@@ -1,6 +1,6 @@
 // dev/editor/dialog.ts — preguntas al guionista.
 
-import { escapeHtml } from '../shared/shell.js';
+import { escapeHtml } from '../shared/shell.ts';
 
 interface Question {
     title: string;

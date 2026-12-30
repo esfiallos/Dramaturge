@@ -12,8 +12,9 @@
 
 **En `main`:** todo lo hecho hasta hoy. Lo último en entrar:
 
-- [Traducciones, interfaz propia, clima, página completa, releer y base de escritorio](https://github.com/esfiallos/Dramaturge/pull/53)
-- [Saltar solo lo leído, galería de finales, puntos y monedas de pista](https://github.com/esfiallos/Dramaturge/pull/54)
+- [Texto animado, ilustraciones, filtros y vídeo](https://github.com/esfiallos/Dramaturge/pull/58)
+
+**En una rama, sin fusionar** (`feat/extensiones`): extensiones, cifrados más cómodos, limpieza interna, acertijos de historia y objetos.
 
 **Por comprobar:** clima y transiciones en un móvil real; el instalador de escritorio, que necesita Rust.
 
@@ -25,12 +26,13 @@
 | ✅ 2 | **Lógica**, con la sintaxis ya aprobada en el [RFC](rfc/KOEDAN-2.0.md): sumar, `and`/`or`/`not`, `elif`, mostrar valores; y pedir texto al jugador | DRM-033, 034, parte de 037 |
 | ✅ 3 | **Comodidad del jugador:** tamaño del texto, más ranuras y con miniatura, exportar partidas, botones táctiles y deslizar | DRM-110 y por definir |
 | ✅ 4 | **Expresividad:** ilustraciones a pantalla completa, filtros, texto animado, pausas y vídeo | DRM-037, 054, 058 y 146 |
-| 5 | **Extensiones:** acertijos y comandos propios sin tocar el motor | DRM-070, 081 |
-| 6 | Capítulo demo. **Al terminarlo empieza la novela real** | DRM-121 a 125 |
+| ✅ 5 | **Extensiones:** acertijos y comandos propios sin tocar el motor; disco y cuaderno de cifrado más cómodos | DRM-070, 081 y 147 |
+| ✅ | **Limpieza y objetos:** todo en TypeScript estricto, base sin tablas viejas, acertijos de historia y de paso, inventario y presentar | DRM-005, 015, 018, 019, 022, 073 y 148 |
+| 6 | Capítulo demo, escrito por quien lleva la novela. **Al terminarlo empieza la novela real** | DRM-121 a 125 |
 
 El guion de la demo (DRM-120) se escribe **en paralelo desde el paso 1**: enseña qué falta de verdad.
 
-**Must sin paso asignado:** DRM-005, 015, 018, 019, 020, 022, 055, 073, 078, 104, 105 y 114, casi todas empezadas. Deshacer decisiones queda fuera por ahora. Entran si el guion de la demo las necesita.
+**Must sin paso asignado:** DRM-020, 055, 078, 104, 105 y 114, casi todas empezadas. Deshacer decisiones queda fuera por ahora. Entran si el guion de la demo las necesita.
 
 **Después del MVP:** páginas nuevas del taller, escritorio (112), sprites animados (059) y archivo de acertijos (080). También buscar dentro del guion y volver a jugar una escena desde el tapiz.
 
@@ -79,7 +81,7 @@ A 3 pts/semana, **el MVP (solo Must) son ~53 sprints ≈ 12–13 meses** (el edi
 | ✅ DRM-002 | CI ejecuta tests en cada PR | 1 | M | D1 | `ci.yml` corre `npm test` antes de `build`; un test que falla bloquea el PR. |
 | ✅ DRM-003 | Corregir `highWaterMark` entre escenas | 1 | M | D2 | `loadScript()` reinicia el progreso por escena; test de regresión: tras `goto`, el skip no salta líneas nuevas. (Solución provisional; la definitiva es DRM-091.) |
 | ✅ DRM-004 | Limpiar deriva documental | 1 | M | D8 | README sin roadmap duplicado (apunta a BACKLOG); audio = Howler; archivos renombrados a `KOEDAN.md`/`WORKFLOW.md` o enlaces corregidos; `ConditionEvaluator` descrito como es; TODO.md enlaza a BACKLOG. |
-| 🟡 DRM-005 | Limpiar ramas mergeadas y prototipos | 1 | M | D9 | Ramas mergeadas borradas (las remotas, con confirmación previa); `legacy novel/` e `intento de factorizacion novel/` archivados fuera del flujo de trabajo. **Falta borrar las ramas ya fusionadas.** |
+| ✅ DRM-005 | Limpiar ramas mergeadas y prototipos | 1 | M | D9 | Ramas mergeadas borradas (las remotas, con confirmación previa); `legacy novel/` e `intento de factorizacion novel/` archivados fuera del flujo de trabajo. |
 
 ## E1 — Migración gradual a TypeScript
 
@@ -92,11 +94,11 @@ A 3 pts/semana, **el MVP (solo Must) son ~53 sprints ≈ 12–13 meses** (el edi
 | ✅ DRM-012 | Migrar `Grammar` + `Parser`: `Instruction` como unión discriminada | 3 | M | Cada tipo de instrucción tiene interfaz propia; el `switch` de `dispatch()` pasa a un handler map tipado de forma exhaustiva (un tipo sin handler no compila). |
 | ✅ DRM-013 | Migrar `SaveManager` + `db` | 2 | M | Dexie tipado; API pública con tipos de dominio. |
 | ✅ DRM-014 | Migrar `Engine` + `InstructionExecutor` + `EngineHooks` | 3 | M | `EngineHooks` es una interfaz; tests de integración en verde. |
-| 🟡 DRM-015 | Migrar `SceneManager` + `Audio` | 2 | M | — **Falta `SceneManager.js`.** |
+| ✅ DRM-015 | Migrar `SceneManager` + `Audio` | 2 | M | — |
 | ✅ DRM-016 | Migrar `Renderer` (antes de E4) | 3 | M | API pública del renderer como interfaz; mocks de test tipados contra ella. |
 | ✅ DRM-017 | Migrar `MenuSystem` + paneles | 3 | M | — |
-| 🟡 DRM-018 | Migrar herramientas `/dev` (antes de E7) | 2 | M | — **Faltan `canvas.js`, `debug.js`, `shell.js` y `dev/server/`.** |
-| DRM-019 | Activar `strict`, quitar `allowJs` | 2 | M | Cero `.js` en `src/`; `strict: true`; CI en verde. |
+| ✅ DRM-018 | Migrar herramientas `/dev` (antes de E7) | 2 | M | — `dev/server/` queda sin comprobar tipos (`@ts-nocheck`): necesita `@types/node`. |
+| ✅ DRM-019 | Activar `strict`, quitar `allowJs` | 2 | M | Cero `.js` en `src/`; `strict: true`; CI en verde. |
 
 ## E2 — Contenido como datos
 
@@ -104,7 +106,7 @@ A 3 pts/semana, **el MVP (solo Must) son ~53 sprints ≈ 12–13 meses** (el edi
 |---|---|---|---|---|---|
 | 🟡 DRM-020 | Diseñar formato de contenido y validador de esquema | 2 | M | C1, C2 | Decisión documentada (JSON o bloques `.dan`); `characters`, `puzzles`, `cgs` y `endings` definidos; el validador da errores en español con ruta del campo. **Los acertijos tienen validador; falta revisar el resto del contenido.** |
 | ✅ DRM-021 | `ContentLoader`: el motor lee personajes/puzzles de archivos, no de la DB | 3 | M | C1 | `pawn` y `puzzle` funcionan con contenido de archivos; `seed.js` eliminado. |
-| 🟡 DRM-022 | Migración Dexie: la DB solo guarda datos del jugador | 2 | M | C3 | Nueva `version(N+1)` retira `characters`/`puzzles`/`inventory`; los saves y la galería existentes sobreviven (test). **Personajes y acertijos ya no se leen de la base; falta la versión que retira las tablas.** |
+| ✅ DRM-022 | Migración Dexie: la DB solo guarda datos del jugador | 2 | M | C3 | Nueva `version(N+1)` retira `characters`/`puzzles`/`inventory`; los saves y la galería existentes sobreviven (test). Hecho en la versión 4. |
 | ✅ DRM-023 | `/dev/characters.html` edita `characters.json` en disco | 3 | M | C4 | Guardar escribe el archivo vía el endpoint del dev server (depende de DRM-100). |
 | 🟡 DRM-024 | Manifiesto de assets generado en build | 2 | S | C5, D7 | `resolveAudioPath`/fondos usan el manifiesto; sin `fetch HEAD`; funciona offline con SW. **El build ya escribe `files.json` para jugar sin conexión; las imágenes aún prueban formatos.** |
 | ✅ DRM-025 | Saves robustos: `saveVersion` + anclaje estable de línea | 3 | M | §6 | Un save hecho antes de editar un `.dan` (añadir líneas arriba) reanuda en la línea correcta o avisa; saves antiguos migrados. Hecho con huellas de la escena (`src/core/anchor.ts`); también siguen a una escena renombrada. |
@@ -147,17 +149,19 @@ A 3 pts/semana, **el MVP (solo Must) son ~53 sprints ≈ 12–13 meses** (el edi
 
 | ID | Historia | Pts | Prio | Ref | Criterios de aceptación |
 |---|---|---|---|---|---|
-| DRM-070 | API de plugins de puzzle | 3 | M | P1 | `registerPuzzleType(type, plugin)`; `mount(container, config, ctx): Promise<PuzzleResult>`; `ctx` expone inventario, flags, audio y pistas, nada más. |
+| ✅ DRM-070 | API de plugins de puzzle | 3 | M | P1 | `registerAnswer` y `registerPiece`: solo ven inventario, flags y sonido. Pistas, puntos e intentos los lleva el motor. También `registerCommand`, para órdenes propias (`run`). |
 | ✅ DRM-071 | Portar MULTIPLE_CHOICE / FREE_TEXT / INVENTORY a plugins | 2 | M | P1 | Comportamiento idéntico; tests. |
 | ✅ DRM-072 | Layout común de pantalla de puzzle | 3 | M | P4 | Enunciado, área interactiva, botones Pista/Enviar/Salir, animación de correcto/incorrecto; táctil y ratón. |
-| 🟡 DRM-073 | Configuración por puzzle | 3 | M | P2 | Intentos, obligatorio/opcional, puntaje base y penalización, política al agotar intentos; definidos en `puzzles.json`. **Hechos los intentos, los puntos y lo que restan fallos y pistas. También se puede dejar sin resolver. Falta marcarlo como obligatorio u opcional.** |
+| ✅ DRM-073 | Configuración por puzzle | 3 | M | P2 | Intentos, obligatorio/opcional, puntaje base y penalización, política al agotar intentos; definidos en `puzzles.json`. De historia (obligatorio: fallar rebaja el premio, pero hay que resolverlo) o de paso (se puede dejar). |
 | ✅ DRM-074 | Monedas de pista | 3 | M | P3 | Se ganan con `coins +1` (o hotspots) y se gastan por pista con coste por pista; persisten en el save; UI de pistas con 3 niveles. |
 | ✅ DRM-079 | Puntaje acumulado (estilo *picarats*) | 1 | M | P7 | `PuzzleResult.score` se suma al estado; consultable en condiciones (`if score >= 100`). |
 | ✅ DRM-075 | Tipo: candado / combinación | 2 | M | P5 | Ruedas numéricas o de símbolos configurables. |
 | ✅ DRM-076 | Tipo: ordenar / arrastrar piezas | 3 | M | P5 | Arrastrar con ratón y táctil; validación del orden. |
 | ✅ DRM-077 | Tipo: hotspot sobre imagen | 2 | M | P5 | Regiones definidas en contenido; tolerancia configurable. |
-| 🟡 DRM-078 | Tipo: deducción / presentar evidencia / acusar | 3 | M | P6 | Elegir evidencia del inventario o un sospechoso de una lista; respuestas parciales con texto propio. **Se puede presentar un objeto del inventario; falta acusar y las respuestas parciales con texto propio.** |
-| DRM-081 | Guía "Cómo crear un puzzle custom" | 1 | M | P1 | Doc + plugin de ejemplo mínimo. |
+| 🟡 DRM-078 | Tipo: deducción / presentar evidencia / acusar | 3 | M | P6 | Elegir evidencia del inventario o un sospechoso de una lista; respuestas parciales con texto propio. **Se presenta un objeto, y cada equivocado puede tener su respuesta. Falta acusar: por ahora se hace con `choice`.** |
+| ✅ DRM-081 | Guía "Cómo crear un puzzle custom" | 1 | M | P1 | `EXTENSIONES.md`, con «Interruptores» y «Latido» de ejemplo. |
+| ✅ DRM-147 | Cifrados cómodos de jugar | 2 | S | — | El mensaje se lee al girar el disco; sus signos se tocan; el cuaderno tiene teclado propio y avisa de letras repetidas. |
+| ✅ DRM-148 | Objetos con nombre, imagen y descripción | 3 | M | — | Página «Objetos»; inventario en la barra, en Pausa y con la tecla `I`; se eligen de una lista en el guion y en los acertijos; aviso si uno no existe. |
 | DRM-080 | Archivo de puzzles en el menú | 3 | S | P8 | Lista de resueltos con su puntaje; rejugar sin afectar la partida. |
 
 ## E6 — Progresión y finales

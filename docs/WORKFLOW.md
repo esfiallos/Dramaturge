@@ -85,6 +85,14 @@ Las imágenes nuevas se dejan en `public/assets/bg/` y aparecen en **Sin lugar**
 
 ---
 
+## Objetos
+
+En `/dev/items.html` cada objeto tiene su nombre, su imagen y lo que se lee al mirarlo. La imagen se elige o se suelta encima, y se copia a `public/assets/items/`; mejor con fondo transparente. Se guarda solo, en `public/items.json`.
+
+En el guion se dan con **Dar objeto** y se quitan con **Quitar objeto**. En un acertijo se piden con **Presentar un objeto**. Dónde sale el botón **Objetos** del jugador se elige en `/dev/interface.html`.
+
+---
+
 ## Personajes
 
 Están en `public/characters.json`, que viaja con el proyecto. Se editan en `/dev/characters.html`; no hay que tocar el archivo ni exportar nada.
@@ -172,5 +180,6 @@ El archivo no existe en `public/assets/bg/` o el nombre difiere (mayúsculas, ex
 | `/dev/editor.html` | Editor de scripts con preview, exportador de VO |
 | `/dev/characters.html` | Gestión de personajes |
 | `/dev/places.html` | Lugares y sus fondos |
+| `/dev/items.html` | Objetos del jugador |
 | `/dev/canvas.html` | Vista del renderer PixiJS con HUD de prueba |
 | `/dev/debug.html` | Consola de estado del engine en tiempo real |

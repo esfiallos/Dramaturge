@@ -85,7 +85,7 @@ Node.js 22.12+ o 24 (requisito de Vitest 5). Sin otras dependencias de sistema.
 
 | Archivo | Clase / Módulo | Responsabilidad |
 |---|---|---|
-| `src/main.js` | — | Bootstrap · crea los servicios y arranca `App` |
+| `src/main.ts` | — | Bootstrap · crea los servicios y arranca `App` |
 | `src/novel.ts` | `NOVEL` | Datos de la novela: título, primera escena, acompañante de los acertijos |
 | `src/ui/PuzzleFlow.ts` | `PuzzleFlow` | Pantallas de acertijo y resolución |
 | `src/ui/App.ts` | `App` | Flujo entre pantallas · teclado · guardar y cargar |
@@ -97,15 +97,16 @@ Node.js 22.12+ o 24 (requisito de Vitest 5). Sin otras dependencias de sistema.
 | `src/core/InstructionExecutor.ts` | `InstructionExecutor` | Ejecución de cada instrucción (CÓMO) · condiciones · backlog |
 | `src/core/State.ts` | `GameState` | Tipos del save (`GameStateSnapshot`, `SaveData`, `SaveSlotId`) · flags · inventario · `highWaterMark` · `visualState` |
 | `src/core/SaveManager.ts` | `SaveManager` | Lectura/escritura a Dexie · export/import JSON |
-| `src/core/SceneManager.js` | `SceneManager` | Fetch de `.dan` · caché de instrucciones · goto vs continuar |
+| `src/core/SceneManager.ts` | `SceneManager` | Fetch de `.dan` · caché de instrucciones · goto vs continuar |
 | `src/core/models/Character.ts` | `Character` | Modelo de actor cargado en memoria |
 | `src/core/parser/Instruction.ts` | — | Tipos de las instrucciones: unión discriminada `Instruction` + `InstructionHandlers` |
 | `src/core/parser/Grammar.ts` | — | Regex nombrados por tipo de instrucción Koedan |
 | `src/core/parser/Parser.ts` | `KParser` | Table-Driven · 3 pases: match, `parallel`, if/else/endif → COND_JUMP/JUMP · `outline()` para el editor |
 | `src/core/lang/` | — | Catálogo de comandos · formato canónico · avisos de contenido inexistente · «Probar desde aquí» |
-| `src/core/database/db.ts` | `db` | Schema Dexie v3 tipado (`CgEntry`…) · tablas: characters · saves · gallery |
+| `src/core/database/db.ts` | `db` | Schema Dexie v4 tipado (`CgEntry`…) · tablas: saves · gallery |
 | `public/characters.json` | — | Personajes y sus poses · se edita en `/dev/characters.html` · lo lee `src/core/content.ts` |
 | `public/places.json` | — | Lugares, sus fondos y su tarjeta (`card place`) · se editan en `/dev/places.html` |
+| `public/items.json` | — | Objetos del jugador: nombre, imagen y descripción · se editan en `/dev/items.html` · los busca `src/core/items.ts` |
 | `public/gallery.json` | — | Ilustraciones desbloqueables, su orden y su pista · se editan en `/dev/gallery.html` |
 | `public/story.json` | — | Momentos del tapiz · se editan en `/dev/story.html` · los decide `src/core/story.ts` |
 | `public/endings.json` | — | Finales y sus reglas · se editan en `/dev/endings.html` · elige `src/core/endings.ts` |
@@ -131,6 +132,7 @@ Node.js 22.12+ o 24 (requisito de Vitest 5). Sin otras dependencias de sistema.
 | `editor.html` / `editor.ts`, `editor/` | `/dev/editor.html` | Editor de guiones: escritura visual o código · fichas · menú `/` · guarda en `public/scripts/` · revisión · vista previa · guion de voces (CSV) |
 | `characters.html` / `characters.ts` | `/dev/characters.html` | Personajes: subir imágenes, elegir poses, revisión de errores y guardado en el proyecto |
 | `places.html` / `places.ts` | `/dev/places.html` | Lugares: nombre, frase de su tarjeta y fondos de cada uno |
+| `items.html` / `items.ts` | `/dev/items.html` | Objetos que el jugador puede llevar y presentar |
 | `gallery.html` / `gallery.ts` | `/dev/gallery.html` | Galería: ilustraciones que se desbloquean, su pista y dónde se consiguen |
 | `branches.html` / `branches.ts` | `/dev/branches.html` | Ramas: mapa de escenas, qué cambia cada elección y avisos. Sale de los guiones |
 | `story.html` / `story.ts` | `/dev/story.html` | Tapiz de la historia: momentos, cuándo se tejen y vista previa |
@@ -138,8 +140,8 @@ Node.js 22.12+ o 24 (requisito de Vitest 5). Sin otras dependencias de sistema.
 | `title.html` / `title.ts` | `/dev/title.html` | Pantalla de título: portadas, su condición, su aspecto y vista previa |
 | `interface.html` / `interface.ts` | `/dev/interface.html` | Interfaz: colores, letras, marcos, menús, paneles propios y CSS |
 | `languages.html` / `languages.ts` | `/dev/languages.html` | Idiomas: traducir la novela y ver qué falta |
-| `canvas.html` / `canvas.js` | `/dev/canvas.html` | Vista previa de una escena; la usa el editor y se puede abrir aparte |
-| `debug.html` / `debug.js` | `/dev/debug.html` | Consola de estado del engine en tiempo real |
+| `canvas.html` / `canvas.ts` | `/dev/canvas.html` | Vista previa de una escena; la usa el editor y se puede abrir aparte |
+| `debug.html` / `debug.ts` | `/dev/debug.html` | Consola de estado del engine en tiempo real |
 
 ### Configuración y entrada
 
@@ -148,7 +150,7 @@ Node.js 22.12+ o 24 (requisito de Vitest 5). Sin otras dependencias de sistema.
 | `index.html` | Contenedor del juego (`#stage`) · meta PWA |
 | `public/manifest.json` | PWA · `orientation: landscape` · `display: standalone` |
 | `public/sw.js` | Service Worker: red primero para guiones y datos, caché por huella para lo demás |
-| `vite.config.js` | Config Vite MPA mode |
+| `vite.config.ts` | Config Vite MPA mode |
 | `package.json` | Dependencias: `pixi.js ^8`, `dexie ^4`, `howler ^2` · dev: `vite`, `vitest` |
 | `tests/integration.test.js` | Tests de integración Engine + Executor + Parser (Vitest) |
 
@@ -159,7 +161,7 @@ Node.js 22.12+ o 24 (requisito de Vitest 5). Sin otras dependencias de sistema.
 ```
 /
 ├── index.html
-├── vite.config.js
+├── vite.config.ts
 ├── package.json
 ├── README.md · CONTRIBUTING.md
 ├── .github/                      ← CI (tests + build), deploy a Pages, plantillas
@@ -184,11 +186,11 @@ Node.js 22.12+ o 24 (requisito de Vitest 5). Sin otras dependencias de sistema.
 │           ├── se/               ← Efectos  (mp3)
 │           └── voice/            ← Voces  {voicePrefix}{id}.mp3
 ├── src/
-│   ├── main.js · novel.ts · globals.d.ts
+│   ├── main.ts · novel.ts · globals.d.ts
 │   ├── config/slots.js
 │   ├── core/
 │   │   ├── Engine.ts · InstructionExecutor.ts · EngineHooks.ts · State.ts
-│   │   ├── SaveManager.ts · SceneManager.js
+│   │   ├── SaveManager.ts · SceneManager.ts
 │   │   ├── models/Character.ts
 │   │   ├── parser/Instruction.ts · Grammar.ts · Parser.ts
 │   │   ├── lang/commands.ts · format.ts · content.ts · startAt.ts
@@ -203,10 +205,10 @@ Node.js 22.12+ o 24 (requisito de Vitest 5). Sin otras dependencias de sistema.
 │       └── styles/      ← tokens.css · base.css · components.css · art/
 └── dev/
     ├── editor.html · editor.ts · editor/ · project.ts
-    ├── server/projectFiles.js   ← guardar escenas; solo en npm run dev
+    ├── server/projectFiles.ts   ← guardar escenas; solo en npm run dev
     ├── characters.html · characters.js
-    ├── canvas.html · canvas.js
-    └── debug.html · debug.js
+    ├── canvas.html · canvas.ts
+    └── debug.html · debug.ts
 ```
 
 ---
@@ -287,6 +289,7 @@ Ver [`docs/ARQUITECTURA.md`](docs/ARQUITECTURA.md) para el schema completo y reg
 - Modo automático — avanza solo a velocidad configurable
 - Modo skip — salta hasta el punto de mayor progreso y para solo
 - Backlog — historial de diálogos estilo Umineko (tecla `L`, máx 80 entradas)
+- Objetos — lo que lleva el jugador, con imagen y descripción (tecla `I`)
 
 **Audio:**
 - 3 canales independientes: BGM · voces · efectos
@@ -320,6 +323,7 @@ Ver [`docs/ARQUITECTURA.md`](docs/ARQUITECTURA.md) para el schema completo y reg
 | `/dev/editor.html` | Editor de scripts `.dan` con vista previa, revisión y guion de voces (CSV) |
 | `/dev/characters.html` | Personajes: subir imágenes, elegir poses, revisión de errores y guardado en el proyecto |
 | `/dev/places.html` | Lugares y los fondos de cada uno |
+| `/dev/items.html` | Objetos del jugador |
 | `/dev/gallery.html` | Galería: ilustraciones que se desbloquean |
 | `/dev/branches.html` | Ramas: mapa de la historia, decisiones y avisos |
 | `/dev/story.html` | Historia: tapiz con los momentos importantes |
@@ -354,7 +358,7 @@ Para activar Pages:
 
 El juego quedará disponible en `https://tu-usuario.github.io/dramaturge/`.
 
-Si el repo tiene un nombre distinto de `dramaturge`, cambiar `VITE_BASE` en `vite.config.js` o añadir un secreto de repositorio `VITE_BASE` con el nombre correcto.
+Si el repo tiene un nombre distinto de `dramaturge`, cambiar `VITE_BASE` en `vite.config.ts` o añadir un secreto de repositorio `VITE_BASE` con el nombre correcto.
 
 ### Discussions
 

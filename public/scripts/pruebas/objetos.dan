@@ -1,0 +1,12 @@
+# Ensayo de objetos: conseguirlos, mirarlos y presentar uno en un acertijo de historia.
+pawn valeria
+bg.set forest fade
+show valeria:neutral at center
+set inventory.add llave_maestra
+set inventory.add piedra_lisa
+set inventory.add llave_del_farolero
+valeria:neutral "Mira lo que llevas antes de seguir."
+puzzle E07 pass:"La cerradura cede." fail:"No se lee nunca: este acertijo hay que resolverlo."
+set inventory.remove llave_del_farolero
+valeria:neutral "La llave se ha quedado dentro."
+narrate "Fin del ensayo."

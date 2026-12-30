@@ -51,6 +51,9 @@ const change = (g: Groups) => ({
 type RuleType = Exclude<MatchedInstruction['type'], 'UNKNOWN'>;
 type MatchedOf<T extends RuleType> = Extract<MatchedInstruction, { type: T }>;
 type FieldsOf<T extends RuleType> = Omit<MatchedOf<T>, 'type' | 'line'>;
+/** Los campos que una instrucción lleva siempre: su regex no casa sin ellos. */
+type AlwaysIn<F> = { [K in keyof F]-?: undefined extends F[K] ? never : K }[keyof F] & string;
+type GroupsOf<T extends RuleType> = Groups & Record<AlwaysIn<FieldsOf<T>>, string>;
 
 interface ParseRule {
     type: RuleType;
@@ -133,12 +136,12 @@ function firstQuoteIndex(text: string): number {
 function rule<T extends RuleType>(
     type: T,
     regex: RegExp,
-    fields: (groups: Groups) => FieldsOf<T>,
+    fields: (groups: GroupsOf<T>) => FieldsOf<T>,
 ): ParseRule {
     return {
         type,
         regex,
-        build: (groups, line) => ({ type, ...fields(groups), line }) as unknown as MatchedOf<T>,
+        build: (groups, line) => ({ type, ...fields(groups as GroupsOf<T>), line }) as unknown as MatchedOf<T>,
     };
 }
 
@@ -300,6 +303,7 @@ const PARSE_RULES: ParseRule[] = [
         // `all` es lo mismo que no decir capa.
         ...(g.layer && g.layer !== 'all' && { layer: g.layer as FilterLayer }), ...(g.time && { time: g.time }),
     })),
+    rule('CUSTOM', KDN_GRAMMAR.CUSTOM, g => ({ name: g.name, ...(g.args && { args: g.args }) })),
     rule('VIDEO', KDN_GRAMMAR.VIDEO, g => ({ video: g.video, ...(g.vol && { vol: g.vol }) })),
     rule('BG_MOTION', KDN_GRAMMAR.BG_MOTION, g => ({ motion: g.motion as 'drift' | 'sway' | 'off' })),
     rule('FRAME', KDN_GRAMMAR.FRAME, g => ({ style: g.style as FrameStyle | 'off', ...(g.time && { time: g.time }) })),
@@ -380,7 +384,7 @@ const PARSE_RULES: ParseRule[] = [
 const PARALLEL_CHILDREN: ReadonlySet<string> = new Set<ParallelChild['type']>([
     'SPRITE_SHOW', 'SPRITE_HIDE', 'SPRITE_MOVE', 'BG_CHANGE', 'BG_MOTION', 'AUDIO', 'AUDIO_STOP',
     'CAMERA_ZOOM', 'CAMERA_PAN', 'CAMERA_ROLL', 'CAMERA_SHAKE', 'CAMERA_RESET',
-    'FX_SHAKE', 'FX_FLASH', 'FX_VIGNETTE', 'FX_SPLAT', 'FRAME', 'MOOD', 'WEATHER', 'CARD', 'CARD_PLACE', 'CG_SHOW', 'CG_HIDE', 'FILTER', 'VIDEO',
+    'FX_SHAKE', 'FX_FLASH', 'FX_VIGNETTE', 'FX_SPLAT', 'FRAME', 'MOOD', 'WEATHER', 'CARD', 'CARD_PLACE', 'CG_SHOW', 'CG_HIDE', 'FILTER', 'VIDEO', 'CUSTOM',
 ]);
 
 // ─── KParser ──────────────────────────────────────────────────────────────────
@@ -567,31 +571,31 @@ export class KParser {
         const logicalLines: LogicalLine[] = [];
         let open: { parts: string[]; lineIndex: number; column: number } | null = null;
 
-        lines.forEach((rawLine, lineIndex) => {
+        for (const [lineIndex, rawLine] of lines.entries()) {
             const trimmedLine = rawLine.trim();
 
             if (open) {
                 if (trimmedLine) open.parts.push(trimmedLine);
                 const joined = open.parts.join(' ');
-                if (hasOpenQuote(joined)) return;
+                if (hasOpenQuote(joined)) continue;
                 logicalLines.push({ text: joined, lineIndex: open.lineIndex, endLineIndex: lineIndex, column: open.column, isUnterminated: false });
                 open = null;
-                return;
+                continue;
             }
 
-            if (!trimmedLine) return;
+            if (!trimmedLine) continue;
 
             const column = firstColumn(rawLine);
             if (trimmedLine.startsWith('#')) {
                 comments.push({ text: trimmedLine, lineIndex, endLineIndex: lineIndex, column, isUnterminated: false });
-                return;
+                continue;
             }
             if (hasOpenQuote(trimmedLine)) {
                 open = { parts: [trimmedLine], lineIndex, column };
-                return;
+                continue;
             }
             logicalLines.push({ text: trimmedLine, lineIndex, endLineIndex: lineIndex, column, isUnterminated: false });
-        });
+        }
 
         if (open) {
             logicalLines.push({ text: open.parts.join(' '), lineIndex: open.lineIndex, endLineIndex: lines.length - 1, column: open.column, isUnterminated: true });

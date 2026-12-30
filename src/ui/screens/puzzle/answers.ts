@@ -4,24 +4,21 @@
 import { t } from '../../../core/i18n.ts';
 import { isBlank, shuffled, wheelSymbols } from '../../../modules/puzzle/answers.ts';
 import { isLetter, plain } from '../../../modules/puzzle/ciphers.ts';
+import type { ItemData } from '../../../core/items.ts';
+import { itemPicture } from '../../itemPicture.ts';
+import { customAnswers, type PuzzleTools } from '../../../modules/puzzle/plugins.ts';
 import type { AnswerOf, AnswerSpec, AnswerType, PuzzleAnswer } from '../../../modules/puzzle/types.ts';
 import { h } from '../../dom.ts';
 import { icon } from '../../icons.ts';
 import { assetUrl } from './pieces.ts';
 
-interface AnswerContext {
-    inventory: string[];
+interface AnswerContext extends PuzzleTools {
+    items: ItemData[];
     /** Respuesta provisional, o null si aún no está completa. */
     set: (answer: PuzzleAnswer) => void;
 }
 
 type AnswerRenderer<T extends AnswerType> = (spec: AnswerOf<T>, context: AnswerContext) => HTMLElement;
-
-/** 'llave_maestra' → 'Llave maestra' */
-export function itemLabel(itemKey: string): string {
-    const text = itemKey.replace(/_/g, ' ');
-    return text.charAt(0).toUpperCase() + text.slice(1);
-}
 
 /** Botones que se marcan; con `multiple`, varios a la vez. */
 function pick<T>(className: string, options: { value: T; content: (Node | string)[] }[], multiple: boolean, onPick: (values: T[]) => void): HTMLElement {
@@ -309,12 +306,15 @@ const RENDERERS: { [T in AnswerType]: AnswerRenderer<T> } = {
         return h('div', { class: 'puzzle__point-frame' }, picture);
     },
 
-    item: (_spec, { inventory, set }) => inventory.length === 0
-        ? h('p', { class: 'puzzle__empty' }, t('No llevas ningún objeto que puedas usar.'))
-        : pick('puzzle__items', inventory.map((value) => ({
-            value, content: [h('span', { class: 'puzzle__item-icon', html: icon(/llave/.test(value) ? 'key' : 'bag') }), t(itemLabel(value))],
-        })), false, ([value]) => set(value)),
+    item: (_spec, { items, set }) => {
+        if (!items.length) return h('p', { class: 'puzzle__empty' }, t('No llevas ningún objeto que puedas usar.'));
+        const about = h('p', { class: 'puzzle__caption puzzle__about', 'aria-live': 'polite' }, t('Toca un objeto para mirarlo.'));
+        return h('div', { class: 'puzzle__present' }, pick('puzzle__items', items.map((value) => ({ value, content: [itemPicture(value), value.name] })), false, ([item]) => {
+            about.textContent = item.text ?? '';
+            set(item.id);
+        }), about);
+    },
 };
 
 export const renderAnswer = (spec: AnswerSpec, context: AnswerContext): HTMLElement =>
-    (RENDERERS[spec.type] as AnswerRenderer<AnswerType>)(spec, context);
+    (customAnswers.get(spec.type)?.draw ?? RENDERERS[spec.type] as AnswerRenderer<AnswerType>)(spec, context);

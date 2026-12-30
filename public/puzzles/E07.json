@@ -1,0 +1,27 @@
+{
+  "title": "¿Con qué se abre?",
+  "text": "La cerradura está negra de hollín y tiene un farol grabado.\n\nPresenta el objeto que la abre.",
+  "required": true,
+  "pieces": [],
+  "answer": {
+    "type": "item",
+    "item": "llave_del_farolero",
+    "replies": [
+      {
+        "item": "llave_maestra",
+        "text": "Entra, pero no gira. Se parece, y no es."
+      },
+      {
+        "item": "piedra_lisa",
+        "text": "¿Vas a llamar a la puerta con una piedra?"
+      }
+    ]
+  },
+  "hints": [
+    "Mira tus objetos con calma. ¿Cuál tiene algo que ver con un farol?"
+  ],
+  "score": 20,
+  "failCost": 5,
+  "minScore": 5,
+  "hintCost": 0
+}

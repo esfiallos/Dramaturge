@@ -21,7 +21,7 @@ describe('Menús', () => {
     });
 
     it('respeta el orden y coloca en su sitio lo que la novela no nombra', () => {
-        expect(ids('hud', { menus: { hud: [{ id: 'pause' }, { id: 'back' }] } })).toEqual(['pause', 'back', 'backlog', 'auto', 'skip', 'save']);
+        expect(ids('hud', { menus: { hud: [{ id: 'pause' }, { id: 'back' }] } })).toEqual(['pause', 'back', 'backlog', 'inventory', 'auto', 'skip', 'save']);
     });
 
     it('ignora lo que no existe o se repite, y no deja ocultar lo imprescindible', () => {

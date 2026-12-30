@@ -30,9 +30,19 @@ Lo que se deja a medias se recupera al volver a abrir el editor.
 | Tabla | Horarios, listas, medidas |
 | Mensaje cifrado | Se escribe normal; el juego lo muestra cifrado |
 | Tabla de claves | Qué signo es cada letra |
-| Disco giratorio | Ayuda para César |
-| Recuento de letras | Cuántas veces sale cada signo |
-| Cuaderno de pruebas | El jugador prueba qué letra es cada signo |
+| Disco giratorio | Para César: al girarlo, el mensaje se va leyendo |
+| Recuento de letras | Cuántas veces sale cada signo. Tocar uno lo señala en el mensaje |
+| Cuaderno de pruebas | Se toca un signo, se le da una letra y se ve cómo queda todo |
+
+**El mensaje y sus ayudas van unidos.** Con disco, cuaderno, recuento o tabla de claves, los signos
+del primer mensaje cifrado se tocan, y lo señalado se marca en todas las piezas. El mensaje se queda
+a la vista al bajar por la página.
+
+- **Disco:** se arrastra, o se gira con los botones y las flechas. Tocar una letra de fuera la señala;
+  tocar una de dentro la lleva hasta la señalada.
+- **«Letra a letra»**, en la ficha del disco, lo hace más difícil: solo se leen las letras que se tocan.
+- **Cuaderno:** también se escribe con el teclado sobre el mensaje. Una letra dada a dos signos sale en rojo.
+  Sirve también para coordenadas.
 
 **Cifrados:** César, Atbash, Polibio, al revés, por columnas, alfabeto con palabra clave y
 símbolos. Alfabeto de 27 letras con Ñ; las tildes se quitan al cifrar.
@@ -50,7 +60,25 @@ símbolos. Alfabeto de 27 letras con Ñ; las tildes se quitan al cifrar.
 | Emparejar | `match` | Quién llevaba qué. Admite elementos que sobran |
 | Cuadrícula | `grid` | Cuadros mágicos, crucigramas numéricos |
 | Señalar en una imagen | `point` | Buscar un detalle. Las zonas se dibujan sobre la imagen |
-| Usar un objeto | `item` | Algo del inventario |
+| Presentar un objeto | `item` | Elegir, de lo que se lleva, lo que hace falta. Cada objeto equivocado puede tener su respuesta |
+
+## De historia o de paso
+
+Se elige en la ficha, en **Tipo**:
+
+| Tipo | En el archivo | Qué pasa |
+|---|---|---|
+| **De paso** | nada | Se puede dejar sin resolver. No da premio y la historia sigue con el texto de `fail` |
+| **De historia** | `"required": true` | Hay que resolverlo para seguir. Se falla sin límite; el premio baja, pero no se salta |
+
+- Ponle pistas a los de historia: quien se atasque no tiene otra salida. La revisión avisa si no hay ninguna, y conviene que no todas cuesten monedas.
+- En uno de historia el texto de `fail` del guion no se lee nunca, aunque hay que escribirlo.
+- Si pide un objeto que el jugador no lleva, se puede dejar: así nadie queda encerrado. Dáselo antes en el guion.
+
+## Presentar un objeto
+
+Los objetos se crean en `/dev/items.html` y se dan con `set inventory.add`. El jugador los ve con su nombre, su imagen y lo que se lee al mirarlos.
+En **Si presenta otra cosa** (`replies`) se escribe lo que se lee con cada objeto equivocado; con los demás solo sale «No era eso».
 
 ## Pistas, puntos e intentos
 
@@ -72,6 +100,9 @@ Un personaje piensa, y reacciona al resultado. Si no se elige, es `puzzleHost` d
 
 ## Añadir un tipo nuevo
 
+Si es solo para tu novela, hazlo como extensión, sin tocar el motor: [`EXTENSIONES.md`](EXTENSIONES.md).
+Para añadirlo al motor:
+
 1. `src/modules/puzzle/types.ts`: su forma.
 2. `catalog.ts`: nombre, ayuda y campos. Con eso ya aparece en el editor.
 3. `validate.ts`: qué puede estar mal. Si es una respuesta, también `answers.ts`: cuándo es correcta.
@@ -83,3 +114,4 @@ Un personaje piensa, y reacciona al resultado. Si no se elige, es `puzzleHost` d
 
 `public/scripts/pruebas/acertijos.dan` pasa por E01 a E05. En el editor de guion, **Jugar escena**
 la abre en el juego completo.
+`pruebas/objetos.dan` pasa por E07: de historia, y con respuesta propia para cada objeto equivocado.

@@ -283,6 +283,14 @@ Un vídeo a pantalla completa. El nombre es el archivo sin extensión en `/asset
 
 La historia sigue cuando acaba. Un clic avisa y otro lo salta. Al terminar, la pantalla se queda en negro hasta lo siguiente que se muestre, así que después va el `bg.set` de la escena nueva. La música no se para sola: si estorba, `audio.bgm stop` antes. Al saltar texto leído no se ve. Si el archivo no existe, la historia sigue.
 
+### Comandos propios
+
+```
+run latido 3 "#a8323e"
+```
+
+Ejecuta algo que esta novela añade al motor. Después del nombre van sus datos, separados por espacios; lo que lleve espacios o `#`, entre comillas. La historia espera a que acabe, y un clic lo corta. Cómo se programan: [`EXTENSIONES.md`](EXTENSIONES.md).
+
 ### Fondo vivo
 
 ```
@@ -469,7 +477,7 @@ Abre el acertijo con ese ID: el archivo `public/puzzles/P01.json`, que se crea e
 
 Si tiene puntos, resolverlo los suma al **puntaje acumulado** de la partida, menos lo que resten los fallos y las pistas abiertas. Fallarlo no suma nada. El puntaje se guarda en el save y se consulta con `if score` (ver Condicionales).
 
-El acertijo ocupa su propia pantalla. Al responder se pasa a la de resolución, donde un personaje piensa y reacciona según el resultado; después la escena sigue con el texto de `pass` o `fail`. Dejarlo sin resolver cuenta como fallo.
+El acertijo ocupa su propia pantalla. Al responder se pasa a la de resolución, donde un personaje piensa y reacciona según el resultado; después la escena sigue con el texto de `pass` o `fail`. Dejarlo sin resolver cuenta como fallo. Uno **de historia** no se puede dejar: `fail` hay que escribirlo, pero no se lee.
 
 Tipos, piezas, pistas y acompañante: [`ACERTIJOS.md`](ACERTIJOS.md).
 
@@ -515,7 +523,11 @@ set inventory.add    llave_maestra
 set inventory.remove llave_maestra
 ```
 
-El inventario es un array de strings sin duplicados. Persiste en el save.
+El jugador ve un aviso al conseguir algo nuevo. Lo que lleva está en **Objetos**: en la barra, en Pausa o con la tecla `I`.
+
+El nombre, la imagen y la descripción se escriben en `/dev/items.html`. Un objeto que no esté allí también funciona: se ve con su ID (`llave_maestra` → «Llave maestra») y el editor avisa.
+
+No hay duplicados y se guarda en la partida.
 
 ### Monedas de pista
 

@@ -23,6 +23,7 @@ export type EngineRenderer = Pick<Renderer,
     | 'hidePicture'
     | 'setFilter'
     | 'playVideo'
+    | 'runOnLayer'
     | 'uncover'
     | 'renderSprite'
     | 'hideSprite'

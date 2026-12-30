@@ -5,6 +5,7 @@ import type { EndingData } from '../src/core/endings.ts';
 import type { CgData } from '../src/core/gallery.ts';
 import type { InterfaceData } from '../src/core/interface.ts';
 import type { ProjectContent } from '../src/core/lang/content.ts';
+import type { ItemData } from '../src/core/items.ts';
 import type { CharacterData } from '../src/core/models/Character.ts';
 import type { StoryMoment } from '../src/core/story.ts';
 import type { TitleVersion } from '../src/core/titles.ts';
@@ -20,6 +21,7 @@ export interface Project extends ProjectContent {
     /** Las escenas con su nombre y estado, en orden. */
     sceneList: SceneInfo[];
     places: PlaceData[];
+    items: ItemData[];
     /** Ilustraciones de la galería. */
     cgs: CgData[];
     endings: EndingData[];
@@ -57,10 +59,11 @@ async function request<T>(path: string, options?: RequestInit): Promise<T> {
 }
 
 export async function loadProject(): Promise<Project> {
-    const [files, { characters }, { places }, { cgs }, { endings }, { scenes }] = await Promise.all([
-        request<Omit<Project, 'actors' | 'voicePrefixes' | 'characters' | 'places' | 'cgs' | 'endings' | 'sceneList'>>('/content'),
+    const [files, { characters }, { places }, { items }, { cgs }, { endings }, { scenes }] = await Promise.all([
+        request<Omit<Project, 'actors' | 'voicePrefixes' | 'characters' | 'places' | 'items' | 'cgs' | 'endings' | 'sceneList'>>('/content'),
         openCharacters(),
         openPlaces(),
+        openItems(),
         openGallery(),
         openEndings(),
         openSceneList(),
@@ -72,10 +75,11 @@ export async function loadProject(): Promise<Project> {
         scenes: sceneList.map(({ scene }) => scene),
         characters,
         places,
+        items,
         cgs,
         endings,
         actors: characters.map(({ id, name, poses, facts }) => ({
-            id, name, facts, poses: (poses ?? []).filter((pose) => pose?.alias && pose.file).map(({ alias }) => alias),
+            id, name, facts, poses: (poses ?? []).flatMap((pose) => (pose?.alias && pose.file ? [pose.alias] : [])),
         })),
         voicePrefixes: Object.fromEntries(characters.map(({ id, voicePrefix }) => [id, voicePrefix ?? ''])),
     };
@@ -132,6 +136,17 @@ export const savePlaces = (places: PlaceData[], version: string | null) =>
     request<{ version: string }>('/places', json('PUT', { text: `${JSON.stringify(places, null, 4)}\n`, version }));
 /** Escenas que presentan el lugar. */
 export const placeUses = async (id: string) => (await request<{ scenes: string[] }>(at('place-uses', id))).scenes;
+/** `public/items.json`. */
+export async function openItems(): Promise<{ items: ItemData[]; version: string | null }> {
+    const { text, version } = await request<{ text: string; version: string | null }>('/items');
+    return { items: JSON.parse(text), version };
+}
+export const saveItems = (items: ItemData[], version: string | null) =>
+    request<{ version: string }>('/items', json('PUT', { text: `${JSON.stringify(items, null, 4)}\n`, version }));
+/** Escenas y acertijos que nombran el objeto. */
+export const itemUses = (id: string) => request<{ scenes: string[]; puzzles: string[] }>(at('item-uses', id));
+export const uploadItem = async (name: string, file: Blob) =>
+    (await request<{ src: string }>(at('item-image', name), { method: 'PUT', body: file })).src;
 /** `public/title.json`. */
 export async function openTitles(): Promise<{ titles: TitleVersion[]; version: string | null }> {
     const { text, version } = await request<{ text: string; version: string | null }>('/titles');

@@ -79,6 +79,7 @@ export const MENUS: Record<MenuName, MenuButton[]> = {
         { id: 'resume', label: 'Continuar', icon: 'play', style: 'primary', required: true },
         { id: 'save', label: 'Guardar partida', icon: 'save' },
         { id: 'load', label: 'Cargar partida', icon: 'folder' },
+        { id: 'inventory', label: 'Objetos', icon: 'bag' },
         { id: 'cast', label: 'Personajes', icon: 'people' },
         { id: 'story', label: 'Historia', icon: 'tapestry' },
         { id: 'backlog', label: 'Historial', icon: 'book' },
@@ -88,6 +89,7 @@ export const MENUS: Record<MenuName, MenuButton[]> = {
     hud: [
         { id: 'back', label: 'Atrás', icon: 'prev' },
         { id: 'backlog', label: 'Historial', icon: 'book' },
+        { id: 'inventory', label: 'Objetos', icon: 'bag' },
         { id: 'auto', label: 'Auto', icon: 'auto' },
         { id: 'skip', label: 'Saltar', icon: 'skip' },
         { id: 'save', label: 'Guardar', icon: 'save' },

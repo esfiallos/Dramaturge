@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="icon" type="image/svg+xml" href="/assets/icons/favicon.svg">
+    <title>Objetos · Dramaturge</title>
+    <!-- Estilos aquí y no en el JS: así la página nunca se ve a medio vestir. -->
+    <link rel="stylesheet" href="/src/ui/styles/tokens.css">
+    <link rel="stylesheet" href="/dev/shared/dev.css">
+    <link rel="stylesheet" href="/dev/items.css">
+    <script type="module" src="./shared/shell.ts" blocking="render"></script>
+</head>
+<body data-page="items">
+    <div class="toolbar">
+        <strong id="item-count"></strong>
+        <span class="muted">Lo que el jugador puede llevar y presentar. Se guarda solo.</span>
+        <span class="spacer"></span>
+        <button type="button" class="btn btn--primary" data-icon="plus" id="btn-new">Nuevo objeto</button>
+    </div>
+    <main id="item-list"></main>
+    <script type="module" src="./items.ts"></script>
+</body>
+</html>

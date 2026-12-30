@@ -1,4 +1,4 @@
-// tests/parser.test.js
+// tests/parser.test.ts
 //
 // Tests unitarios del Parser de Koedan (sin Engine).
 
@@ -6,8 +6,8 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { KParser } from '../src/core/parser/Parser.ts';
 
 const parser = new KParser();
-/** @type {(script: string) => any[]} — los tests leen campos de tipos concretos */
-const parse  = (script) => parser.parse(script);
+/** Los tests leen campos de tipos concretos. */
+const parse  = (script: string): any[] => parser.parse(script);
 
 beforeEach(() => {
     vi.spyOn(console, 'log').mockImplementation(() => {});
@@ -168,8 +168,8 @@ describe('DRM-079 — if score', () => {
 // ─────────────────────────────────────────────────────────────────────────────
 
 describe('Puesta en escena', () => {
-    const analyze = (script) => new KParser().analyze(script);
-    const one = (line) => {
+    const analyze = (script: string) => new KParser().analyze(script);
+    const one = (line: string) => {
         const { instructions, diagnostics } = analyze(line);
         expect(diagnostics).toEqual([]);
         expect(instructions).toHaveLength(1);

@@ -5,6 +5,7 @@ import type { PlaceData } from './content.ts';
 import type { InterfaceData, PanelBlock } from './interface.ts';
 import type { EndingData } from './endings.ts';
 import type { CgData } from './gallery.ts';
+import type { ItemData } from './items.ts';
 import type { CharacterData } from './models/Character.ts';
 import type { StoryMoment } from './story.ts';
 import type { TitleVersion } from './titles.ts';
@@ -24,6 +25,7 @@ export const mapCharacter = (character: CharacterData, map: TextMap): CharacterD
     ...(character.facts && { facts: character.facts.map((fact) => edit(fact, ['label', 'text'], map)) }),
 });
 export const mapPlace  = (place: PlaceData, map: TextMap): PlaceData => edit(place, ['name', 'caption'], map);
+export const mapItem   = (item: ItemData, map: TextMap): ItemData => edit(item, ['name', 'text'], map);
 export const mapTitle  = (title: TitleVersion, map: TextMap): TitleVersion => edit(title, ['title', 'subtitle'], map);
 export const mapEnding = (ending: EndingData, map: TextMap): EndingData => edit(ending, ['name', 'hint', 'text'], map);
 export const mapCg     = (cg: CgData, map: TextMap): CgData => edit(cg, ['title', 'hint', 'text', 'note'], map);

@@ -1,6 +1,7 @@
 // src/modules/puzzle/answers.ts — ¿es correcta la respuesta?
 
 import { ALPHABET, plain } from './ciphers.ts';
+import { customAnswers } from './plugins.ts';
 import type { AnswerOf, AnswerSpec, PuzzleAnswer } from './types.ts';
 
 /** Ignora mayúsculas, tildes, signos de los extremos y espacios de más. */
@@ -36,6 +37,7 @@ export function isCorrect(spec: AnswerSpec, answer: PuzzleAnswer): boolean {
             return spec.zones.some((zone) => x >= zone.x && x <= zone.x + zone.w && y >= zone.y && y <= zone.y + zone.h);
         }
         case 'item':    return answer === spec.item;
+        default:        return customAnswers.get((spec as AnswerSpec).type)?.isCorrect(spec, answer) ?? false;
     }
 }
 

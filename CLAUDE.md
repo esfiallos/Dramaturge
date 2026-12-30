@@ -1,11 +1,11 @@
 # Dramaturge
 
-Motor propio de novela visual (misterio, aventura, mundo fantástico). **Dramaturge es solo el motor**: la historia de Valeria y Miki es contenido de prueba y la novela real se hará con él. No meter en `src/core`, `src/modules` ni `src/ui` nada propio de una historia; eso va en `src/novel.ts`, `public/`. TypeScript/JS sin frameworks, Vite, PixiJS, Dexie, Howler. Textos de UI, docs y commits en español.
+Motor propio de novela visual (misterio, aventura, mundo fantástico). **Dramaturge es solo el motor**: la historia de Valeria y Miki es contenido de prueba y la novela real se hará con él. No meter en `src/core`, `src/modules` ni `src/ui` nada propio de una historia; eso va en `src/novel.ts`, `src/extensions/`, `public/`. TypeScript/JS sin frameworks, Vite, PixiJS, Dexie, Howler. Textos de UI, docs y commits en español.
 
 ## Comandos
 
 - `npm run dev` (editor en `/dev/editor.html`, juego en `/`) · `npm test` · `npm run typecheck` · `npm run build` (tarda más de 1 min)
-- Un solo test: `npx vitest run tests/parser.test.js`
+- Un solo test: `npx vitest run tests/parser.test.ts`
 
 ## Dónde está cada cosa
 
@@ -14,6 +14,8 @@ Motor propio de novela visual (misterio, aventura, mundo fantástico). **Dramatu
 | Una pantalla del juego | `src/ui/screens/<nombre>/` (su `.ts` y su `.css`, nada más) |
 | Título, primera escena y personaje de los acertijos | `src/novel.ts` |
 | Acertijos: contenido / tipos, cifrados y revisión / ciclo / pantallas | `public/puzzles/<ID>.json` / `src/modules/puzzle/` / `PuzzleSystem.ts` / `src/ui/PuzzleFlow.ts`, `screens/puzzle`, `screens/verdict` |
+| Mensajes cifrados en pantalla: lo que comparten / disco / cuaderno / signos que se tocan | `src/ui/screens/puzzle/desk.ts` / `disk.ts` / `notebook.ts` / `letters.ts` |
+| Extensiones de la novela: los archivos / acertijos propios / comandos propios (`run`) | `src/extensions/` / `src/modules/puzzle/plugins.ts` / `src/core/storyCommands.ts` (guía: `docs/EXTENSIONES.md`) |
 | Editor de acertijos (`/dev/puzzles.html`) | `dev/puzzles.ts`, `dev/puzzles/` (fichas a partir de `catalog.ts`) |
 | Personajes: datos / panel y sus reglas (`/dev/characters.html`) | `public/characters.json` / `dev/characters.ts`, `dev/characters/rules.ts` |
 | Doblaje: reglas / panel, ficha y grabadora | `dev/voices/lines.ts` / `dubbing.ts`, `recorder.ts` |
@@ -35,6 +37,7 @@ Motor propio de novela visual (misterio, aventura, mundo fantástico). **Dramatu
 | Manchas / emociones / pasar la página | `src/modules/stage/splats.ts` / `moods.ts` / `paper.ts` (CSS en `overlays.css`) |
 | Fichas: pantalla / datos | `src/ui/screens/cast/` / `public/characters.json` |
 | Lugares y sus fondos: datos / página (`/dev/places.html`) y sus reglas | `public/places.json` / `dev/places.ts`, `dev/places/rules.ts` |
+| Objetos del jugador: datos / buscarlos / pantalla / página (`/dev/items.html`) | `public/items.json` / `src/core/items.ts` / `src/ui/screens/inventory/`, `src/ui/itemPicture.ts` / `dev/items.ts` |
 | Portadas y cuándo sale cada una: datos / página (`/dev/title.html`) y sus reglas / cuál toca | `public/title.json` / `dev/title.ts`, `dev/title/rules.ts` / `src/core/titles.ts` |
 | Mapa de ramas y avisos (`/dev/branches.html`): análisis de los guiones / página | `dev/branches/map.ts` (puro, con tests) / `dev/branches.ts` |
 | Finales: datos / página (`/dev/endings.html`) y sus reglas / cuál toca / evaluador de condiciones (también `if`) | `public/endings.json` / `dev/endings.ts`, `dev/endings/rules.ts` / `src/core/endings.ts` / `src/core/conditions.ts` |
@@ -48,7 +51,7 @@ Motor propio de novela visual (misterio, aventura, mundo fantástico). **Dramatu
 | Idiomas: `t()` / qué campos se traducen / interfaz en inglés / página (`/dev/languages.html`) y sus reglas | `src/core/i18n.ts`, `src/ui/language.ts` / `src/core/texts.ts`, `src/modules/puzzle/texts.ts` / `src/ui/lang/en.ts` / `dev/languages.ts`, `dev/languages/rules.ts` |
 | Interfaz de la novela: datos y menús / tema / pantalla de paneles / página (`/dev/interface.html`) y sus reglas | `public/interface.json`, `src/core/interface.ts`, `src/ui/components/menu.ts` / `src/ui/theme.ts` / `src/ui/screens/panel/` / `dev/interface.ts`, `dev/interface/rules.ts` |
 | Aplicación de escritorio (`npm run desktop:build`, necesita Rust) | `src-tauri/`, «Escritorio» en `ARQUITECTURA.md` |
-| Jugar sin conexión / lista de archivos con su huella | `public/sw.js` / `dev/server/fileList.js` |
+| Jugar sin conexión / lista de archivos con su huella | `public/sw.js` / `dev/server/fileList.ts` |
 | Esferas y barrido / fondo vivo y parallax | `src/modules/stage/veils.ts` / `ambient.ts` |
 | Música, sonidos y voz: mezcla, fundidos y bucles / volúmenes y tiempos por defecto | `src/modules/Audio.ts` / `src/core/audio.ts` |
 | Personajes, fondo, cámara / cuadro de texto y fundidos | `src/modules/stage/` / `src/modules/Renderer.ts`, `Typewriter.ts` |
@@ -71,4 +74,4 @@ Motor propio de novela visual (misterio, aventura, mundo fantástico). **Dramatu
 
 - No leer `dist/`, `node_modules/`, `package-lock.json`, `public/assets/` ni `docs/SINTAXIS.md` (obsoleto).
 - Los docs son largos: buscar la sección con grep y leer solo esa. `ARQUITECTURA.md` (motor), `KOEDAN.md` (lenguaje), `ACERTIJOS.md` (crear acertijos y añadir tipos), `BACKLOG.md` (historias `DRM-xxx`), `PRD.md` (producto), `rfc/KOEDAN-2.0.md`.
-- `InstructionExecutor.ts`, `Engine.ts` y `tests/integration.test.js` son grandes: leer por rangos.
+- `InstructionExecutor.ts`, `Engine.ts` y `tests/integration.test.ts` son grandes: leer por rangos.
