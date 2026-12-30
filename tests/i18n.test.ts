@@ -63,7 +63,7 @@ describe('La historia', () => {
         useLanguage('en', { 'Uno.': 'One.', 'Dos.': 'Two.', 'Sí': 'Yes' });
         const shown: string[] = [];
         const renderer = {
-            isSkipLocked: false, hideTextBox: async () => {},
+            isSkipLocked: false, hideTextBox: async () => {}, uncover: async () => {},
             typewriter: async (_name: string, text: string, done: () => void) => { shown.push(text); done(); },
             typeOnPage: async (lines: { text: string }[], done: () => void) => { shown.push(lines.map(({ text }) => text).join(' ')); done(); },
         };

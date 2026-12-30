@@ -35,6 +35,7 @@ function create() {
         },
         showLine: (line: Line, isPast: boolean) => { screen = `${isPast ? '« ' : ''}${line?.page ? page(line.page as never) : line?.text ?? '(vacío)'}`; },
         skipTypewriter: () => { typed?.(); typed = null; },
+        uncover: async () => {},
         hideTextBox: async () => { screen = '(vacío)'; },
         fxShake: async () => ({ finished: Promise.resolve() }),
         setWeather: vi.fn(async () => ({ finished: Promise.resolve() })),

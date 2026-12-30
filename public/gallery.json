@@ -1,1 +1,8 @@
-[]
+[
+  {
+    "id": "ensayo",
+    "title": "El bosque (ensayo)",
+    "image": "bg/forest.jpg",
+    "hint": "Se consigue en la escena de ensayo."
+  }
+]

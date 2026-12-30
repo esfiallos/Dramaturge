@@ -6,3 +6,21 @@
 .rich--i { font-style: italic; }
 /* Donde todo va en cursiva, destacar es ponerlo recto. */
 :is(.narration-mode, .backlog__narration, .choice__prompt) .rich--i { font-style: normal; }
+
+/* Letras que se mueven. Cada una va a su aire según su puesto; el retraso es negativo para que no arranquen a la vez.
+   Con «reducir movimiento» se quedan quietas: base.css apaga todas las animaciones. */
+.rich__word { white-space: nowrap; }
+.rich__word > span { display: inline-block; }
+.rich--temblor .rich__word > span { animation: rich-shake .32s linear infinite; animation-delay: calc(var(--letter) * -.13s); }
+.rich--onda    .rich__word > span { animation: rich-wave 1.6s ease-in-out infinite; animation-delay: calc(var(--letter) * .09s - 20s); }
+@keyframes rich-shake {
+    0%, 100% { transform: translate(0, 0); }
+    20% { transform: translate(.035em, -.05em); }
+    40% { transform: translate(-.04em, .03em); }
+    60% { transform: translate(.02em, .055em); }
+    80% { transform: translate(-.03em, -.035em); }
+}
+@keyframes rich-wave {
+    0%, 100% { transform: translateY(-.12em); }
+    50% { transform: translateY(.12em); }
+}

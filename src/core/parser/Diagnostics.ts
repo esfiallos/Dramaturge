@@ -3,7 +3,7 @@
 // Diagnósticos del parser para el guionista (DRM-030).
 // Todo mensaje está en español, con ubicación y, si se puede, una sugerencia.
 
-import { TEXT_COLORS, type MarkupProblem } from '../markup.ts';
+import { TEXT_COLORS, TEXT_MOTIONS, type MarkupProblem } from '../markup.ts';
 
 export type DiagnosticSeverity = 'error' | 'warning';
 
@@ -42,6 +42,9 @@ export const KEYWORD_USAGE: Readonly<Record<string, string>> = {
     'frame':      '`frame lace`, `frame ornate`, `frame torn`, `frame cinema` o `frame off`',
     'mood':       '`mood joy`, `mood sadness`, `mood anxiety` o `mood off`, con duración si quieres: `mood sadness 3s`',
     'weather':    '`weather rain`, `weather fog`, `weather snow` o `weather embers`, con intensidad de 0 a 1 y duración si quieres: `weather rain 0.6 3s`; y `weather off`',
+    'cg':         '`cg show ilustración [transición] [tiempo]`, por ejemplo `cg show reunion iris 1s`, o `cg hide fade 1s`',
+    'filter':     '`filter sepia`, `filter desaturate`, `filter tint #304080` o `filter glitch`, con la capa (`bg`, `chars` o `all`) y la duración si quieres: `filter sepia bg 1s`; y `filter off`',
+    'video':      '`video intro`, con volumen de 0 a 1 si quieres: `video intro 0.8`',
     'mode':       '`mode nvl`, para acumular el texto en una página, o `mode adv`, para volver al cuadro',
     'nvl':        '`nvl clear`, para empezar una página en blanco',
     'card':       '`card valeria` o `card place mansion`, con duración si quieres: `card valeria 4s`',
@@ -173,11 +176,12 @@ export function diagnoseMarkup({ tag, kind }: MarkupProblem, line: number, colum
     const where = { line, column, endColumn: column + tag.length, severity: 'warning' as const };
     const name = tag.replace(/[{}/]/g, '');
     if (kind === 'unknown') {
-        const known = closest(name, [...TEXT_COLORS, 'b', 'i']);
+        const known = closest(name, [...TEXT_COLORS, ...TEXT_MOTIONS, 'lento', 'b', 'i', 'br']);
         return {
             ...where, message: `La etiqueta \`${tag}\` no existe: se verá tal cual.`,
             suggestion: name.length > 1 && known ? `¿Quisiste decir \`{${known}}\`?`
-                : 'Hay `{rojo}`, `{azul}`, `{dorado}`, `{color #a04040}`, `{b}` y `{i}`; y `{flag.nombre}`, `{score}` o `{coins}` para mostrar un valor. Para escribir una llave, `\\{`.',
+                : /^p\b/.test(name) ? 'Una pausa lleva los segundos: `{p 0.5}`.'
+                : 'Hay `{rojo}`, `{azul}`, `{dorado}`, `{color #a04040}`, `{b}`, `{i}`, `{temblor}`, `{onda}` y `{lento}`; `{p 0.5}` para una pausa y `{br}` para otra línea; y `{flag.nombre}`, `{score}` o `{coins}` para mostrar un valor. Para escribir una llave, `\\{`.',
         };
     }
     return kind === 'unclosed'

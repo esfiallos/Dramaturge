@@ -19,6 +19,8 @@ export interface ProjectContent {
     backgrounds: string[];
     music: string[];
     sounds: string[];
+    /** Vídeos de `public/assets/video/`, sin extensión. */
+    videos?: string[];
     /** Personajes que pueden seguir en pantalla desde la escena anterior. */
     carried?: string[];
 }
@@ -96,6 +98,10 @@ export function checkContent(source: string, statements: Statement[], content: P
             case 'AUDIO_STOP':
                 if (instruction.param) check('param', instruction.param.replace(AUDIO_EXTENSION, ''), content.sounds, 'El sonido');
                 break;
+            case 'VIDEO':
+                check('video', instruction.video, content.videos ?? [], 'El vídeo');
+                break;
+            case 'CG_SHOW':
             case 'UNLOCK':
                 check('cgId', instruction.cgId, (content.cgs ?? []).map(({ id }) => id), 'En la galería, la ilustración');
                 break;

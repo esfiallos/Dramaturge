@@ -121,6 +121,11 @@
 [data-mode="writing"] .cm-dialogue:not(.cm-continued) { padding-top: 2.35rem; }
 [data-mode="writing"] .cm-dialogue::after { content: ''; position: absolute; left: calc(2.3rem + var(--depth) * var(--step)); top: 0; bottom: 0; width: 2px; background: var(--ink-of); opacity: .45; }
 [data-mode="writing"] .cm-dialogue:not(.cm-continued)::after { top: .85rem; bottom: .3rem; }
+/* Lo que se mueve o va despacio no se ve en el papel: se subraya. */
+.cm-content .rich--temblor { text-decoration: underline wavy 1px var(--teal-ink); text-underline-offset: .22em; }
+.cm-content .rich--onda { text-decoration: underline double 1px var(--teal-ink); text-underline-offset: .22em; }
+.cm-content .rich--lento { text-decoration: underline dotted 2px var(--teal-ink); text-underline-offset: .22em; }
+.cm-mark { margin-inline: .15em; padding: 0 .35em; font: 600 .72em/1.5 var(--font-ui); color: var(--ink-soft); background: var(--teal-wash); border-radius: .4em; vertical-align: .1em; cursor: pointer; }
 .cm-speaker { position: absolute; top: .6rem; display: flex; align-items: baseline; gap: .6rem; line-height: 1.7rem; white-space: nowrap; cursor: pointer; }
 .cm-speaker strong { font: 700 1.2rem/1 var(--font-display); letter-spacing: .02em; color: var(--ink-of); }
 .cm-speaker em { font: italic 400 1rem/1 var(--font-body); color: var(--ink-soft); }

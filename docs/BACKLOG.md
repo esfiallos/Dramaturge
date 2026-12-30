@@ -24,7 +24,7 @@
 | ✅ 1 | **Audio:** parar, fundir, bucles y varios sonidos a la vez | DRM-145 |
 | ✅ 2 | **Lógica**, con la sintaxis ya aprobada en el [RFC](rfc/KOEDAN-2.0.md): sumar, `and`/`or`/`not`, `elif`, mostrar valores; y pedir texto al jugador | DRM-033, 034, parte de 037 |
 | ✅ 3 | **Comodidad del jugador:** tamaño del texto, más ranuras y con miniatura, exportar partidas, botones táctiles y deslizar | DRM-110 y por definir |
-| 4 | **Expresividad:** ilustraciones a pantalla completa, filtros, texto animado, pausas y vídeo | DRM-054, 058, 037 y por definir |
+| ✅ 4 | **Expresividad:** ilustraciones a pantalla completa, filtros, texto animado, pausas y vídeo | DRM-037, 054, 058 y 146 |
 | 5 | **Extensiones:** acertijos y comandos propios sin tocar el motor | DRM-070, 081 |
 | 6 | Capítulo demo. **Al terminarlo empieza la novela real** | DRM-121 a 125 |
 
@@ -120,7 +120,7 @@ A 3 pts/semana, **el MVP (solo Must) son ~53 sprints ≈ 12–13 meses** (el edi
 | ✅ DRM-034 | Condiciones compuestas `and`/`or`/`not` | 2 | M | K4 | Precedencia documentada; evaluador puro (`conditions.ts`) con tests de tabla. Incluye `elif` y paréntesis (RFC §6). |
 | ✅ DRM-035 | Comillas escapadas y texto multilínea | 1 | S | K9 | `\"` y continuación de línea; tests. |
 | ✅ DRM-036 | Marcado de texto: colores y estilos | 3 | M | K5 | Rojo/azul/dorado, negrita y cursiva dentro del typewriter y del backlog. |
-| 🟡 DRM-037 | Marcado de texto: animación y pausas | 3 | M | K5 | Temblor, onda, aparición lenta y `{p 0.5}`; el skip y el modo instantáneo los respetan. Incluye `{br}`. Hecho: mostrar valores, `{flag.x}`, `{score}`, `{coins}` (RFC §4.2). |
+| ✅ DRM-037 | Marcado de texto: animación y pausas | 3 | M | K5 | Temblor, onda, aparición lenta y `{p 0.5}`; el skip y el modo instantáneo los respetan. Incluye `{br}`. Hecho: mostrar valores, `{flag.x}`, `{score}`, `{coins}` (RFC §4.2). |
 | ✅ DRM-038 | Modo NVL (texto a pantalla completa) | 3 | M | K6 | `mode nvl`/`mode adv`; acumulación de párrafos, limpiar página; se restaura desde el save. |
 | ✅ DRM-039 | `act` y `ending` | 2 | M | K7 | `act` registra el acto actual (visible en el slot de guardado); `ending` dispara el flujo de finales (E6). |
 | ✅ DRM-040 | Menú de elecciones `choice` … `endchoice` | 3 | S | K8 | Opciones con efectos sobre flags y variables; se integra con skip y rollback-safe. |
@@ -135,11 +135,11 @@ A 3 pts/semana, **el MVP (solo Must) son ~53 sprints ≈ 12–13 meses** (el edi
 | ✅ DRM-051 | Cambio de pose con fundido cruzado | 2 | M | SC2 | Sin parpadeo entre poses; duración configurable. |
 | ✅ DRM-052 | Entradas/salidas: slide por cualquier lado, zoom, disolución, silueta | 3 | M | SC2 | Cada efecto disponible en `show`/`hide`; restauración correcta desde el save. |
 | ✅ DRM-053 | `move`: posiciones libres, orden z, escala, voltear | 3 | M | SC3 | `move valeria to 0.7 0.6s easeOut`; el resize mantiene posiciones relativas. |
-| DRM-054 | CG a pantalla completa con dissolve/wipe | 2 | M | SC4 | `cg show`/`cg hide`; desbloqueo automático en galería; restauración desde el save. |
+| ✅ DRM-054 | CG a pantalla completa con dissolve/wipe | 2 | M | SC4 | `cg show`/`cg hide`; desbloqueo automático en galería; restauración desde el save. |
 | 🟡 DRM-055 | Transiciones con máscara (imagen de escala de grises) | 2 | M | SC4 | Usable en `bg`, `cg` y `goto`; máscaras en `assets/masks/`. Hechas sin imagen, en `bg.set` y `goto`: `iris`, `wipe`, `clock`, `burn`, `slash`, `shards`, `lines`, `eyes` y `whip`. Ideas para después: pétalos, pincelada de tinta, franjas diagonales. **Falta decidir si aún hace falta la máscara con imagen.** |
 | ✅ DRM-056 | Cámara: zoom, paneo, enfoque, shake generalizado | 3 | M | SC5 | Afecta fondo y sprites (no la UI); `camera reset`. |
 | ✅ DRM-057 | Partículas: lluvia, niebla, nieve, brasas | 3 | M | SC6 | `weather rain on/off` con intensidad; 60 fps en móvil medio. Falta medirlo en un móvil real. |
-| DRM-058 | Filtros de color: sepia, desaturar, tinte, glitch | 2 | M | SC6 | Por capa (fondo / personajes / todo); con transición. |
+| ✅ DRM-058 | Filtros de color: sepia, desaturar, tinte, glitch | 2 | M | SC6 | Por capa (fondo / personajes / todo); con transición. |
 | DRM-059 | Sprites animados: parpadeo y boca al hablar | 3 | S | SC7 | Spritesheet o capas declaradas en el contenido; boca sincronizada con el typewriter/voz. |
 | 🟡 DRM-060 | Parallax de fondos | 2 | S | SC8 | Fondos por capas con desplazamiento ligado a la cámara. **El fondo se mueve con profundidad según la cámara; faltan fondos por capas.** |
 
@@ -220,6 +220,7 @@ A 3 pts/semana, **el MVP (solo Must) son ~53 sprints ≈ 12–13 meses** (el edi
 | ID | Historia | Pts | Prio | Criterios de aceptación |
 |---|---|---|---|---|
 | ✅ DRM-145 | Audio completo | 3 | M | Módulo en TypeScript; parar y fundir la música; sonidos en bucle y varios a la vez; la partida guarda los bucles; el volumen del jugador se respeta siempre; fichas en el editor. |
+| ✅ DRM-146 | Vídeo a pantalla completa | 2 | S | `video nombre [volumen]`, WebM o MP4; se salta con dos clics; se detiene en las pausas; si falta el archivo, la historia sigue. |
 
 ---
 

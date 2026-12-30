@@ -33,6 +33,7 @@ import type {
     Instruction,
     InstructionHandlers,
     InstructionOf,
+    FilterLayer,
     ParallelChild,
     StageInstruction,
     Timing,
@@ -60,7 +61,7 @@ function buildAssetUrl(relativePath: string): string {
 // ─── InstructionExecutor ──────────────────────────────────────────────────────
 
 /** Se posan mientras la historia sigue. */
-const AMBIENT: ReadonlySet<string> = new Set<ParallelChild['type']>(['AUDIO', 'AUDIO_STOP', 'FX_VIGNETTE', 'FX_SPLAT', 'BG_MOTION', 'FRAME', 'MOOD', 'WEATHER']);
+const AMBIENT: ReadonlySet<string> = new Set<ParallelChild['type']>(['AUDIO', 'AUDIO_STOP', 'FX_VIGNETTE', 'FX_SPLAT', 'BG_MOTION', 'FRAME', 'MOOD', 'WEATHER', 'FILTER']);
 
 /** Altura de la cara si el Renderer no la conoce. */
 const USUAL_FACE_HEIGHT = 0.6;
@@ -197,6 +198,10 @@ export class InstructionExecutor {
         FRAME:       (instruction) => this.#perform(instruction),
         MOOD:        (instruction) => this.#perform(instruction),
         WEATHER:     (instruction) => this.#perform(instruction),
+        CG_SHOW:     (instruction) => this.#perform(instruction),
+        CG_HIDE:     (instruction) => this.#perform(instruction),
+        FILTER:      (instruction) => this.#perform(instruction),
+        VIDEO:       (instruction) => this.#perform(instruction),
         CARD:        (instruction) => this.#perform(instruction),
         CARD_PLACE:  (instruction) => this.#perform(instruction),
         PARALLEL:    (instruction) => this.#perform(...instruction.children),
@@ -299,7 +304,7 @@ export class InstructionExecutor {
         },
 
         UNLOCK: async (instruction) => {
-            await this.#unlockGalleryCg(instruction);
+            await this.#unlockGalleryCg(instruction.cgId, instruction.title);
             return 'next';
         },
 
@@ -390,6 +395,22 @@ export class InstructionExecutor {
                     instruction.target, instruction.effect, this.#hooks.getSkipMode() ? 0 : instruction.time,
                     { side: instruction.side, at: instruction.at });
 
+            case 'CG_SHOW':
+                return this.#showPicture(instruction);
+
+            case 'CG_HIDE':
+                delete visualState.cg;
+                return this.#renderer.hidePicture(instruction.effect, this.#hooks.getSkipMode() ? 0 : instruction.time, { side: instruction.side, at: instruction.at });
+
+            case 'FILTER':
+                return this.#setFilter(instruction);
+
+            case 'VIDEO':
+                // Al saltar texto leído ya se vio.
+                if (this.#hooks.getSkipMode()) return;
+                return this.#renderer.playVideo(buildAssetUrl(`assets/video/${instruction.video}`),
+                    Number(instruction.vol ?? 1) * this.#hooks.getState().audioSettings.sfxVolume);
+
             case 'BG_MOTION':
                 visualState.motion = instruction.motion === 'off' ? undefined : instruction.motion;
                 return this.#renderer.setBackgroundMotion(visualState.motion ?? null, this.#hooks.getSkipMode());
@@ -451,6 +472,44 @@ export class InstructionExecutor {
                 return this.#renderer.showCard({ kind: 'place', title: place.name, detail: place.caption ?? '' }, this.#ms(instruction.time));
             }
         }
+    }
+
+    /** Dónde está la imagen, sin extensión: la del catálogo o `cg/<id>`. */
+    async #findPicture(id: string): Promise<{ path: string; title?: string }> {
+        const cg = await this.#content.cgs?.get(id);
+        return { path: buildAssetUrl(`assets/${cg?.image?.replace(/\.\w+$/, '') ?? `cg/${id}`}`), title: cg?.title };
+    }
+
+    async #showPicture({ cgId, effect, side, at, time }: InstructionOf<'CG_SHOW'>): Promise<Started> {
+        const epoch = this.#epoch;
+        this.#hooks.getState().visualState.cg = cgId;
+        const { path, title } = await this.#findPicture(cgId);
+        if (epoch !== this.#epoch) return;
+        void this.#unlockGalleryCg(cgId, title).catch((error) => console.error('[Executor] No se pudo guardar la ilustración en la galería:', error));
+        return this.#renderer.showPicture(path, effect, this.#hooks.getSkipMode() ? 0 : time, { side, at });
+    }
+
+    /** La ilustración que se veía al guardar. Llamar al cargar la partida. */
+    async restorePicture(id: string): Promise<void> {
+        const epoch = this.#epoch;
+        const { path } = await this.#findPicture(id);
+        if (epoch === this.#epoch) await this.#renderer.showPicture(path, 'none');
+    }
+
+    /** `all` es una capa más, encima de las otras; quitarlo de `all` las limpia todas. */
+    #setFilter({ kind, color, layer = 'all', time }: InstructionOf<'FILTER'>): void {
+        const { visualState } = this.#hooks.getState();
+        const filters = { ...visualState.filters };
+        const ms = this.#ms(time);
+        if (kind !== 'off') {
+            filters[layer] = { kind, ...(color && { color }) };
+            void this.#renderer.setFilter(layer, filters[layer], ms);
+        } else for (const name of layer === 'all' ? Object.keys(filters) as FilterLayer[] : [layer]) {
+            delete filters[name];
+            void this.#renderer.setFilter(name, null, ms);
+        }
+        if (Object.keys(filters).length) visualState.filters = filters;
+        else delete visualState.filters;
     }
 
     async #presentCharacter(instruction: InstructionOf<'CARD'>): Promise<Started> {
@@ -736,6 +795,7 @@ export class InstructionExecutor {
 
     /** La narración y la página ocupan el centro, donde se responde: se retiran y se leen con la pregunta. */
     async #clearCenter(): Promise<string | null> {
+        await this.#renderer.uncover(); // tras un vídeo, la pantalla sigue en negro
         const { mode, page } = this.#hooks.getState().visualState;
         const prompt = mode === 'narrate' || page ? this.#line : null;
         if (prompt !== null) {
@@ -794,18 +854,18 @@ export class InstructionExecutor {
         return this.#navigateToScene({ type: 'GOTO', target: ending.scene, effect: 'black', line });
     }
 
-    async #unlockGalleryCg(instruction: InstructionOf<'UNLOCK'>): Promise<void> {
-        const alreadyUnlocked = await this.#content.gallery?.get(instruction.cgId);
+    async #unlockGalleryCg(id: string, title = id): Promise<void> {
+        const alreadyUnlocked = await this.#content.gallery?.get(id);
         if (alreadyUnlocked) return;
 
-        const cgPath = `${DEPLOYMENT_BASE_URL}assets/cg/${instruction.cgId}`;
+        const cgPath = `${DEPLOYMENT_BASE_URL}assets/cg/${id}`;
         await this.#content.gallery?.put({
-            id:         instruction.cgId,
-            title:      instruction.title ?? instruction.cgId,
+            id,
+            title,
             path:       cgPath,
             unlockedAt: Date.now(),
         });
-        console.log(`[Executor] CG desbloqueado: "${instruction.cgId}"`);
+        console.log(`[Executor] CG desbloqueado: "${id}"`);
     }
 
     // ─────────────────────────────────────────────────────────────────────────

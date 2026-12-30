@@ -1,0 +1,18 @@
+# Ensayo: texto animado, pausas, ilustraciones y filtros. No es parte de la historia.
+pawn valeria
+bg.set forest fade
+show valeria:neutral at center
+valeria:neutral "Espera…{p 0.8} ¿lo has oído?{p 0.5}{br}{lento}Viene de abajo.{/lento}"
+valeria:triste "{temblor}No quiero bajar.{/temblor} Y esa canción, {onda}{azul}siempre la misma canción{/azul}{/onda}…"
+filter sepia bg 1s
+narrate "Solo el fondo se vuelve sepia, como en un recuerdo."
+filter tint #304080 all 1s
+valeria:neutral "Y ahora, de noche: el tinte va encima de lo demás."
+filter glitch chars
+valeria:neutral "Algo falla en la señal."
+filter off all 1s
+cg show ensayo iris at valeria
+narrate "Una ilustración a pantalla completa. Desde ahora está en la galería."
+camera shake 0.4s
+cg hide fade 1s
+valeria:neutral "Y la escena sigue donde estaba."

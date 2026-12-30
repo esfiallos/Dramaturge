@@ -538,6 +538,7 @@ Dentro de la pantalla de juego. Las demás pantallas no compiten por z-index:
 | 30 | `#click-zone` | Cuadro de texto + área de avance |
 | 32 | `.choice` | Opciones de una elección |
 | 35 | `#scene-transition` | Fundido entre escenas |
+| 36 | `.scene-video` | Vídeo a pantalla completa |
 | 50 | `.hud` | Botones en juego |
 
 Por encima de todas las pantallas: carga (90), avisos (100) y el `<dialog>` de

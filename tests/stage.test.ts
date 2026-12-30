@@ -9,6 +9,7 @@ import { heartbeat, moodLook, sparkAt } from '../src/modules/stage/moods.ts';
 import { pageFold } from '../src/modules/stage/paper.ts';
 import { blotAt, splatLayout } from '../src/modules/stage/splats.ts';
 import { dissolveEdge, orbAt } from '../src/modules/stage/veils.ts';
+import { colorParts, lookGoal } from '../src/modules/stage/looks.ts';
 import { positionToX } from '../src/core/stagePosition.ts';
 
 // Aquí solo se prueban cálculos. Pixi no arranca sin navegador (en Node 20 falta hasta `navigator`).
@@ -291,5 +292,16 @@ describe('Emociones', () => {
             const { y, alpha } = sparkAt(4, seconds);
             if (y > 104 || y < 11) expect(alpha).toBeLessThan(0.1);
         }
+    });
+});
+
+describe('filtros', () => {
+    it('cada uno deja los demás a cero, y quitarlo no cambia el color del tinte', () => {
+        expect(lookGoal({ kind: 'sepia' })).toEqual({ desaturate: 0, sepia: 1, tint: 0, glitch: 0 });
+        expect(lookGoal({ kind: 'tint', color: '#ff0000' })).toMatchObject({ tint: 1, r: 1, g: 0, b: 0 });
+        expect(lookGoal(null)).toEqual({ desaturate: 0, sepia: 0, tint: 0, glitch: 0 });
+    });
+    it('entiende los colores cortos', () => {
+        expect(colorParts('#f80')).toEqual(colorParts('#ff8800'));
     });
 });

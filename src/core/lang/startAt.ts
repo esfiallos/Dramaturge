@@ -5,7 +5,7 @@ import { formatInstruction, valuesOf, type Values, type WritableType } from './f
 
 /** Lo que deja huella en escena o en la partida. Lo demás no hace falta repetirlo. */
 const LASTING = new Set<string>([
-    'PAWN_LOAD', 'SPRITE_SHOW', 'SPRITE_HIDE', 'SPRITE_MOVE', 'BG_CHANGE', 'BG_MOTION', 'FX_VIGNETTE', 'FRAME', 'MOOD', 'WEATHER', 'TEXT_MODE',
+    'PAWN_LOAD', 'SPRITE_SHOW', 'SPRITE_HIDE', 'SPRITE_MOVE', 'BG_CHANGE', 'BG_MOTION', 'CG_SHOW', 'CG_HIDE', 'FILTER', 'FX_VIGNETTE', 'FRAME', 'MOOD', 'WEATHER', 'TEXT_MODE',
     'CARD', 'REVEAL', // abren la ficha; al preparar la escena la tarjeta no se ve
     'CAMERA_ZOOM', 'CAMERA_PAN', 'CAMERA_ROLL', 'CAMERA_RESET',
     'AUDIO_STOP', 'ACT', 'SET_FLAG', 'ADD_VALUE', 'INVENTORY_ADD', 'INVENTORY_REMOVE', 'COINS',

@@ -146,8 +146,21 @@ narrate "La carta decía {color #7a3fa0}{i}vuelve{/i}{/color}."
 | `{color #a04040}` … `{/color}` | Con cualquier color, en hexadecimal |
 | `{b}` | En negrita |
 | `{i}` | En cursiva. En la narración, que ya va en cursiva, se ve recto |
+| `{temblor}` | Con las letras temblando |
+| `{onda}` | Con las letras subiendo y bajando, como una ola |
+| `{lento}` | Escribiéndose más despacio |
 
 Pueden ir unas dentro de otras. Los tonos de los colores con nombre están en `src/ui/styles/tokens.css`. Para escribir una llave, `\{`.
+
+### Pausas y saltos de línea
+
+```
+valeria:neutral "Espera…{p 0.8} ¿lo has oído?{br}Viene de abajo."
+```
+
+`{p 0.8}` detiene la escritura ese tiempo, en segundos (30 como mucho). `{br}` empieza otra línea. No se cierran.
+
+Al completar la línea con un clic, al saltar y con el texto instantáneo, las pausas no cuentan. En el historial se conservan los estilos, pero las letras no se mueven. Si el jugador tiene activado «reducir movimiento» en su sistema, tampoco se mueven al leerlas. Ensayo: `pruebas/expresividad`.
 
 ### Valores en el texto
 
@@ -231,6 +244,44 @@ goto cap02/scene_01 whip right
 `at` recibe un personaje en escena (se centra en su cara), un sitio (`left`, `center`…) o una fracción (`0.3`). Sin él, el centro. El orden es siempre transición, lado o `at`, duración y, en `bg.set`, `nowait`.
 
 En `bg.set`, quien está en escena sigue en ella. Al saltar texto son instantáneas. Ensayo: `pruebas/transiciones` y `pruebas/transiciones_3`. En el editor, el campo «Transición» las enseña en movimiento.
+
+### Ilustración a pantalla completa
+
+```
+cg show reunion
+cg show reunion iris at valeria 1s
+cg hide fade 1s
+```
+
+Cubre la escena con una ilustración, por delante de los personajes, y la añade a la galería del jugador. El diálogo sigue encima. Debajo todo continúa como estaba, y `cg hide` lo devuelve a la vista; un `goto` con transición también la quita.
+
+Admite las mismas transiciones, tiempos y `nowait` que `bg.set`. La cámara no la encuadra, pero los temblores sí la mueven. Se guarda con la partida. La imagen y el título salen de la [galería](#desbloquear-cg); si no está allí, se usa la de `/assets/cg/` con el nombre del ID.
+
+### Filtros
+
+```
+filter sepia
+filter desaturate bg 2s
+filter tint #304080 all 1s
+filter glitch chars
+filter off bg
+filter off 1s
+```
+
+Cambia el color de la escena: `sepia`; `desaturate`, en blanco y negro; `tint`, teñida del color que se diga; `glitch`, con interferencias. Se aplica al fondo (`bg`), a los personajes (`chars`) o a todo (`all`, lo normal). El tiempo es lo que tarda en notarse; sin él, 0,8 s.
+
+Cada capa tiene un filtro y el de `all` se suma encima de los otros. `filter off bg` quita solo el del fondo; `filter off`, todos. No detiene la historia, no afecta al cuadro de texto ni al clima, y se guarda con la partida. Sigue hasta `off` o hasta un `goto` con transición.
+
+### Vídeo
+
+```
+video intro
+video intro 0.8
+```
+
+Un vídeo a pantalla completa. El nombre es el archivo sin extensión en `/assets/video/`, en WebM o MP4. El número es el volumen, de 0 a 1, y se ajusta con el de los efectos del jugador.
+
+La historia sigue cuando acaba. Un clic avisa y otro lo salta. Al terminar, la pantalla se queda en negro hasta lo siguiente que se muestre, así que después va el `bg.set` de la escena nueva. La música no se para sola: si estorba, `audio.bgm stop` antes. Al saltar texto leído no se ve. Si el archivo no existe, la historia sigue.
 
 ### Fondo vivo
 
@@ -484,7 +535,7 @@ Da monedas al jugador, que ve un aviso breve. `set coins += 1` hace lo mismo, y 
 unlock cg_01
 ```
 
-Desbloquea una imagen en la galería permanente. El CG queda disponible en la pantalla de Galería del menú principal y sobrevive a cualquier acción del jugador — nueva partida, borrar saves, cambiar de navegador no aplica (ver limitaciones de IndexedDB).
+Desbloquea una imagen en la galería permanente sin enseñarla; `cg show` la enseña y la desbloquea. El CG queda disponible en la pantalla de Galería del menú principal y sobrevive a cualquier acción del jugador — nueva partida, borrar saves, cambiar de navegador no aplica (ver limitaciones de IndexedDB).
 
 El título, la imagen, la pista y el orden de cada ilustración están en `public/gallery.json`, que se edita en `/dev/gallery.html`. El jugador ve un hueco con su pista por cada una que le falta.
 

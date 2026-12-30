@@ -46,6 +46,8 @@ function createMockRenderer() {
     return {
         typewriter,
         changeBackground:  vi.fn().mockResolvedValue(undefined),
+        showPicture:       vi.fn().mockResolvedValue(undefined),
+        uncover:           vi.fn().mockResolvedValue(undefined),
         renderSprite:      vi.fn().mockResolvedValue(undefined),
         hideSprite:        vi.fn().mockResolvedValue(undefined),
         updateSprite:      vi.fn().mockResolvedValue(undefined),

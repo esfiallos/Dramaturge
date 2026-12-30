@@ -123,6 +123,34 @@ export interface WeatherInstruction extends Base<'WEATHER'> {
     time?: string;
 }
 
+/** `cg show reunion iris 1s`: una ilustración a pantalla completa, hasta `cg hide`. La consigue el jugador. */
+export interface CgShowInstruction extends Base<'CG_SHOW'>, Pick<BgChangeInstruction, 'effect' | 'side' | 'at' | 'time' | 'nowait'> {
+    cgId: string;
+}
+
+/** `cg hide fade 1s` */
+export interface CgHideInstruction extends Base<'CG_HIDE'>, Pick<BgChangeInstruction, 'effect' | 'side' | 'at' | 'time' | 'nowait'> {}
+
+export type FilterKind = 'sepia' | 'desaturate' | 'tint' | 'glitch';
+export type FilterLayer = 'bg' | 'chars' | 'all';
+
+/** `filter tint #304080 bg 1s`: cómo se ve una capa, hasta `off`. */
+export interface FilterInstruction extends Base<'FILTER'> {
+    kind: FilterKind | 'off';
+    /** Del tinte: `#304080`. */
+    color?: string;
+    /** Sin ella, toda la escena. */
+    layer?: FilterLayer;
+    time?: string;
+}
+
+/** `video intro 0.8`: un vídeo a pantalla completa. La historia sigue cuando acaba. */
+export interface VideoInstruction extends Base<'VIDEO'> {
+    video: string;
+    /** De 0 a 1. */
+    vol?: string;
+}
+
 /** `mode nvl`: el texto se acumula en una página, hasta `mode adv`. */
 export interface TextModeInstruction extends Base<'TEXT_MODE'> {
     mode: 'nvl' | 'adv';
@@ -408,6 +436,10 @@ export type StageInstruction =
     | SpriteMoveInstruction
     | BgChangeInstruction
     | BgMotionInstruction
+    | CgShowInstruction
+    | CgHideInstruction
+    | FilterInstruction
+    | VideoInstruction
     | CameraZoomInstruction
     | CameraPanInstruction
     | CameraRollInstruction

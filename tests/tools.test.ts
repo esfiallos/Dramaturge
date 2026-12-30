@@ -16,7 +16,7 @@ describe('herramientas del editor', () => {
         expect(ids('dialogo')[0]).toBe('dialogue');
         expect(ids('zoo')[0]).toBe('zoom');
         expect(ids('decision')).toEqual(['choice']);
-        expect(ids('iris')).toEqual(['background', 'goto']);
+        expect(ids('iris')).toEqual(['background', 'picture', 'picture-hide', 'goto']);
         expect(ids('pantalla color')).toContain('flash');
         expect(ids('voz')[0]).toBe('voice');
         expect(ids('xyz')).toEqual([]);

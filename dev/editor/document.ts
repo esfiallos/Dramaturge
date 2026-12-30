@@ -13,7 +13,7 @@ import {
 import { commandFor, type Command, type Names } from '../../src/core/lang/commands.ts';
 import { INDENT, isRule, titleSpan, valuesOf } from '../../src/core/lang/format.ts';
 import { stageBefore } from '../../src/core/lang/stage.ts';
-import { isStyled, parseMarkup, sliceMarkup, type TextStyle } from '../../src/core/markup.ts';
+import { isMark, isStyled, parseMarkup, sliceMarkup, type TextStyle } from '../../src/core/markup.ts';
 import type { Diagnostic, Statement } from '../../src/core/parser/Parser.ts';
 import { richAttributes } from '../../src/modules/richText.ts';
 import { icon } from '../../src/ui/icons.ts';
@@ -143,6 +143,16 @@ class PlaceholderWidget extends WidgetType {
     }
 }
 
+/** Una pausa o un salto de línea dentro del texto. */
+class MarkWidget extends WidgetType {
+    constructor(readonly label: string, readonly title: string) { super(); }
+    override eq(other: MarkWidget) { return other.label === this.label; }
+    toDOM() {
+        return Object.assign(document.createElement('span'), { className: 'cm-mark', textContent: this.label, title: this.title });
+    }
+    override ignoreEvent() { return false; }
+}
+
 const hidden = Decoration.replace({});
 
 interface Drawing { decorations: DecorationSet; atomic: DecorationSet }
@@ -192,6 +202,14 @@ function draw(state: EditorState): Drawing {
             const markup = parseMarkup(source.slice(fields.text.from, fields.text.to));
             for (const tag of markup.tags) hide(fields.text.from + tag.from, fields.text.from + tag.to);
             for (const run of markup.runs) {
+                if (isMark(run)) {
+                    const widget = run.isBreak ? new MarkWidget('↵', 'Salto de línea')
+                        : new MarkWidget(`${String(run.pause).replace('.', ',')} s`, 'Pausa: el texto se detiene aquí');
+                    const chip = Decoration.replace({ widget }).range(fields.text.from + run.from, fields.text.from + run.to);
+                    marks.push(chip);
+                    atomic.push(chip);
+                    continue;
+                }
                 if (isStyled(run.style)) marks.push(Decoration.mark({ attributes: richAttributes(run.style) }).range(fields.text.from + run.from, fields.text.from + run.to));
             }
             // `\"` se ve como `"`, y se recorre y se borra entero.
@@ -408,7 +426,7 @@ export type ScriptEditor = ReturnType<typeof createScriptEditor>;
 
 export function createScriptEditor({ parent, text, mode, onChange, onSelect, carried, onVoice, onTool }: Options) {
     const modeSlot = new Compartment();
-    let content: Pick<Project, 'actors' | 'puzzles' | 'scenes' | 'backgrounds' | 'music' | 'sounds'> & Partial<Pick<Project, 'cgs' | 'places'>> =
+    let content: Pick<Project, 'actors' | 'puzzles' | 'scenes' | 'backgrounds' | 'music' | 'sounds'> & Partial<Pick<Project, 'cgs' | 'places' | 'videos'>> =
         { actors: [], puzzles: [], scenes: [], backgrounds: [], music: [], sounds: [] };
     let current = mode;
 
@@ -478,6 +496,15 @@ export function createScriptEditor({ parent, text, mode, onChange, onSelect, car
         return true;
     };
 
+    /** Pausa o salto de línea en el cursor. False si no hay texto. */
+    const mark = (tag: string): boolean => {
+        const edit = editing.insertMark(...context(view.state), view.state.selection.main.head, tag);
+        if (!edit) return false;
+        applyEdit(view, edit);
+        view.focus();
+        return true;
+    };
+
     const createState = (doc: string) =>
         EditorState.create({ doc, extensions: [modeSlot.of(current === 'writing' ? writing : code), base] });
 
@@ -487,7 +514,7 @@ export function createScriptEditor({ parent, text, mode, onChange, onSelect, car
 
     const statements = () => view.state.field(statementsField);
     return {
-        view, insert, statements, style,
+        view, insert, statements, style, mark,
         text: () => view.state.doc.toString(),
         /** La instrucción donde está el cursor. */
         selected: () => editing.statementAt(...context(view.state), view.state.selection.main.head) ?? null,

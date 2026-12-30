@@ -1,6 +1,6 @@
 // src/core/State.ts
 
-import type { FrameStyle, Mood, Weather } from './parser/Instruction.ts';
+import type { FilterKind, FilterLayer, FrameStyle, Mood, Weather } from './parser/Instruction.ts';
 
 // ─── Tipos ────────────────────────────────────────────────────────────────────
 
@@ -80,6 +80,10 @@ export interface VisualState {
     mood?: Mood;
     /** El tiempo que hace. Ausente = despejado. */
     weather?: { kind: Weather; intensity: number };
+    /** Ilustración a pantalla completa. Ausente = ninguna. */
+    cg?: string;
+    /** Cómo se ve cada capa. Ausente = tal cual. */
+    filters?: Partial<Record<FilterLayer, { kind: FilterKind; color?: string }>>;
     /** Lo escrito en la página, con el texto a página completa. Ausente = cuadro normal. */
     page?: PageLine[];
 }
@@ -269,6 +273,8 @@ export class GameState {
             ...(snapshot.visualState?.frame && { frame: snapshot.visualState.frame }),
             ...(snapshot.visualState?.mood && { mood: snapshot.visualState.mood }),
             ...(snapshot.visualState?.weather && { weather: { ...snapshot.visualState.weather } }),
+            ...(snapshot.visualState?.cg && { cg: snapshot.visualState.cg }),
+            ...(snapshot.visualState?.filters && { filters: { ...snapshot.visualState.filters } }),
             ...(snapshot.visualState?.page && { page: [...snapshot.visualState.page] }),
         };
     }
@@ -375,6 +381,8 @@ export class GameState {
                 ...(this.visualState.frame && { frame: this.visualState.frame }),
                 ...(this.visualState.mood && { mood: this.visualState.mood }),
                 ...(this.visualState.weather && { weather: { ...this.visualState.weather } }),
+                ...(this.visualState.cg && { cg: this.visualState.cg }),
+                ...(this.visualState.filters && { filters: { ...this.visualState.filters } }),
                 ...(this.visualState.page && { page: [...this.visualState.page] }),
             },
             savedAt:  this.savedAt,

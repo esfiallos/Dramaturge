@@ -15,7 +15,7 @@ import { t } from '../core/i18n.ts';
 import { Application, Assets, type Texture } from 'pixi.js';
 import { isScreenEffect } from '../core/parser/transitions.ts';
 import type { ShownLine } from '../core/EngineHooks.ts';
-import type { FrameStyle, Mood, SplatKind, Transition, TransitionEffect, Weather } from '../core/parser/Instruction.ts';
+import type { FilterLayer, FrameStyle, Mood, SplatKind, Transition, TransitionEffect, Weather } from '../core/parser/Instruction.ts';
 import { parseDuration } from '../core/duration.ts';
 import { positionToX } from '../core/stagePosition.ts';
 import { createFormatResolver } from './imageFormats.ts';
@@ -26,10 +26,12 @@ import { Card, cardMs, noticeOpacity, type CardContent } from './stage/cards.ts'
 import { CENTER, Curtain, isPicture, type Point } from './stage/curtain.ts';
 import { Director } from './stage/Director.ts';
 import { SceneFrame } from './stage/frames.ts';
+import type { Look } from './stage/looks.ts';
 import { MoodLayer } from './stage/moods.ts';
 import { NARRATION_SHADE, TIMING, type Ease } from './stage/presets.ts';
 import { Splat } from './stage/splats.ts';
 import { Stage, type Entrance, type Placement } from './stage/Stage.ts';
+import { Clip } from './stage/video.ts';
 import { WeatherLayer } from './stage/weather.ts';
 import { TEXT_SPEEDS, Typewriter, type TextSpeed } from './Typewriter.ts';
 
@@ -41,6 +43,12 @@ export interface Playing {
 export interface SpriteOptions extends Entrance {
     scale?: number;
     flip?: boolean;
+}
+
+/** Lo que cambia la imagen de toda la pantalla. Sin `load`, se quita la que haya. */
+interface ScreenChange {
+    load: (() => Promise<Texture | null>) | null;
+    put: (texture: Texture | null, ms: number) => Promise<void>;
 }
 
 /** Tras completar un texto con un clic, ignora los siguientes durante este tiempo. */
@@ -90,6 +98,8 @@ export class Renderer {
     readonly #notices    = document.createElement('div');
     readonly #indicator  = document.createElement('span');
 
+    /** El vídeo que se está viendo. */
+    #clip: Clip | null = null;
     #frame: SceneFrame | null = null;
     /** Marcos y tarjetas en pantalla, también los que están saliendo. */
     readonly #overlays = new Set<HTMLElement>();
@@ -138,6 +148,7 @@ export class Renderer {
 
     /** Lleva a su final todas las animaciones en marcha (clic del jugador). */
     finishAnimations(): void {
+        this.#clip?.press();
         this.#director.finishAll();
     }
 
@@ -153,6 +164,8 @@ export class Renderer {
     clearScene({ keepCover = false } = {}): void {
         this.#epoch++;
         this.#director.cancelAll();
+        this.#clip?.remove();
+        this.#clip = null;
         this.#stage.clear();
         this.#mood.clear();
         this.#weather.clear();
@@ -172,44 +185,64 @@ export class Renderer {
     // ── Fondo y personajes ─────────────────────────────────────────────────
 
     /** @param target nombre sin extensión en `assets/bg/` */
-    async changeBackground(target: string, effect = 'fade', time?: string | number, { side, at }: Omit<Transition, 'effect' | 'time'> = {}): Promise<Playing> {
-        if (isScreenEffect(effect)) return this.#passTo(target, { effect, side, at }, time);
+    changeBackground(target: string, effect?: string, time?: string | number, details?: Omit<Transition, 'effect' | 'time'>): Promise<Playing> {
+        return this.#change({
+            load: () => this.#load(`${import.meta.env.BASE_URL}assets/bg/${target}`, 'Fondo'),
+            put: (texture, ms) => this.#stage.setBackground(texture!, ms),
+        }, effect, time, details);
+    }
+
+    /** Una ilustración a pantalla completa, delante de los personajes. Admite lo mismo que un cambio de fondo. */
+    showPicture(path: string, effect?: string, time?: string | number, details?: Omit<Transition, 'effect' | 'time'>): Promise<Playing> {
+        return this.#change({
+            load: () => this.#load(path, 'Ilustración'),
+            put: (texture, ms) => this.#stage.setPicture(texture, ms),
+        }, effect, time, details);
+    }
+
+    hidePicture(effect?: string, time?: string | number, details?: Omit<Transition, 'effect' | 'time'>): Promise<Playing> {
+        return this.#change({ load: null, put: (_texture, ms) => this.#stage.setPicture(null, ms) }, effect, time, details);
+    }
+
+    /** Cambia lo que llena la pantalla con cualquiera de las transiciones. */
+    async #change(image: ScreenChange, effect = 'fade', time?: string | number, { side, at }: Omit<Transition, 'effect' | 'time'> = {}): Promise<Playing> {
+        if (isScreenEffect(effect)) return this.#passTo(image, { effect, side, at }, time);
         const turns = effect === 'page';
         const ms = turns || effect === 'fade' || effect === 'dissolve'
             ? parseDuration(time, (turns ? TIMING.page : TIMING.background) * this.#stage.drag) : 0;
         // Antes de cargar: así la página se lleva también a quien salga a la vez.
         const page = turns && ms > 0 && this.#cover.closed === 0 ? this.#stage.holdPage() : null;
-        const texture = await this.#load(`${import.meta.env.BASE_URL}assets/bg/${target}`, 'Fondo');
-        if (!texture) {
+        const texture = image.load && await image.load();
+        if (image.load && !texture) {
             page?.drop();
             return STILL;
         }
         if (page) {
-            await this.#stage.setBackground(texture, 0);
+            await image.put(texture, 0);
             return { finished: page.turn(ms) };
         }
 
-        // Con la pantalla cubierta, el fondo se coloca y es el telón quien lo descubre.
+        // Con la pantalla cubierta, la imagen se coloca y es el telón quien la descubre.
         if (this.#cover.closed > 0) {
-            await this.#stage.setBackground(texture, 0);
+            await image.put(texture, 0);
             return { finished: this.#reveal(time === 0 ? 0 : this.#isFade ? ms : undefined) };
         }
-        return { finished: this.#stage.setBackground(texture, ms) };
+        return { finished: image.put(texture, ms) };
     }
 
-    /** Cambia el fondo tras un telón de cine. Quien esté en escena sigue en ella. */
-    async #passTo(target: string, look: Transition, time?: string | number): Promise<Playing> {
-        const texture = await this.#load(`${import.meta.env.BASE_URL}assets/bg/${target}`, 'Fondo');
-        if (!texture) return STILL;
+    /** Cambia la imagen tras un telón de cine. Quien esté en escena sigue en ella. */
+    async #passTo(image: ScreenChange, look: Transition, time?: string | number): Promise<Playing> {
+        const texture = image.load && await image.load();
+        if (image.load && !texture) return STILL;
         if (time === 0 || this.#cover.closed > 0) {
-            await this.#stage.setBackground(texture, 0);
+            await image.put(texture, 0);
             return { finished: this.#reveal(time === 0 ? 0 : undefined) };
         }
         const epoch = this.#epoch;
         const pass = async () => {
             await this.coverScreen({ ...look, time: time === undefined ? undefined : String(time) });
             if (epoch !== this.#epoch) return;
-            await this.#stage.setBackground(texture, 0);
+            await image.put(texture, 0);
             await this.#reveal();
         };
         return { finished: pass() };
@@ -310,6 +343,45 @@ export class Renderer {
         return STILL;
     }
 
+    /** Cómo se ve el fondo, los personajes o toda la escena; null lo deja tal cual. */
+    async setFilter(layer: FilterLayer, look: Look | null, ms: number = TIMING.filter): Promise<Playing> {
+        return { finished: this.#stage.setLook(layer, look, ms) };
+    }
+
+    // ── Vídeo ──────────────────────────────────────────────────────────────
+
+    /**
+     * Un vídeo por encima de la escena. Al acabar, la pantalla se queda en negro
+     * y la descubre lo siguiente que se muestre, como en un cambio de escena.
+     * @param path sin extensión
+     */
+    async playVideo(path: string, volume: number): Promise<Playing> {
+        this.#clip?.remove();
+        const epoch = this.#epoch;
+        const clip  = new Clip(path, volume);
+        const veil  = new Veil(clip.element);
+        this.#clip = clip;
+        this.#viewport.append(clip.element);
+        const stop = this.#director.loop((seconds) => clip.follow(seconds));
+        const play = async () => {
+            void clip.play();
+            await Promise.all([this.#fade(veil, 1, TIMING.video, 'ease-in-out'), clip.ended]);
+            stop();
+            if (epoch !== this.#epoch) return;
+            const cover = this.#cover;
+            if (cover.closed === 0 && !clip.hasFailed) {
+                cover.dress({ effect: 'black' });
+                this.#coverMs = TIMING.sceneFade;
+                cover.closed = 1;
+                cover.apply();
+            }
+            await this.#fade(veil, 0, TIMING.video, 'ease-in-out');
+            clip.remove();
+            if (this.#clip === clip) this.#clip = null;
+        };
+        return { finished: play() };
+    }
+
     // ── Marcos, tarjetas y avisos ──────────────────────────────────────────
 
     /** Rodea la escena con un marco; el anterior se va a la vez. null lo quita. */
@@ -401,6 +473,11 @@ export class Renderer {
 
     get #isFade(): boolean {
         return isFade(this.#cover.effect);
+    }
+
+    /** Descubre la pantalla si está tapada, sin mostrar nada nuevo. */
+    uncover(): Promise<void> {
+        return this.#reveal();
     }
 
     async #reveal(ms: number = this.#coverMs): Promise<void> {
@@ -504,7 +581,7 @@ export class Renderer {
             return;
         }
         this.#nameEl.textContent = line.speaker ?? '';
-        this.#textEl.replaceChildren(...richText(line.text));
+        this.#textEl.replaceChildren(...richText(line.text, true));
     }
 
     /** Pinta la página y devuelve dónde va el texto de su última línea. */
@@ -518,7 +595,7 @@ export class Renderer {
                 line.append(name, ' ');
             }
             const body = document.createElement('span');
-            body.append(...richText(text));
+            body.append(...richText(text, true));
             line.append(body);
             return line;
         }));

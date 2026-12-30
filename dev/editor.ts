@@ -111,6 +111,7 @@ async function findTool() {
 const bar = createInsertBar(byId('insert-bar'), {
     onFind: findTool, onUse: useTool,
     onStyle: (style) => { if (!editor.style(style)) toast('Selecciona antes un trozo de diálogo o de narración', true); },
+    onMark: (tag) => { if (!editor.mark(tag)) toast('Pon antes el cursor dentro de un diálogo o de una narración', true); },
 });
 
 bar.render(favorites());

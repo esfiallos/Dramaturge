@@ -28,6 +28,7 @@ Se abre el editor de guion. La terminal debe seguir abierta; `Ctrl + C` apaga el
 | Transiciones de cine | <http://localhost:5173/?escena=pruebas/transiciones> |
 | Cuentas, condiciones y preguntas | <http://localhost:5173/?escena=pruebas/logica> |
 | Música y sonidos | <http://localhost:5173/?escena=pruebas/audio> |
+| Texto animado, ilustraciones y filtros | <http://localhost:5173/?escena=pruebas/expresividad> |
 | Estilos y elecciones | <http://localhost:5173/?escena=pruebas/elecciones> |
 
 `/?escena=<carpeta>/<escena>` abre el juego en esa escena. Solo existe en desarrollo. Empieza una
