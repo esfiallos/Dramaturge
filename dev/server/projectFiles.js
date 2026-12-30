@@ -21,12 +21,13 @@ const PUZZLE_ID = /^\w+$/;
 /** `en`, `pt-BR`. */
 const LANGUAGE = /^[a-z]{2,3}(?:-\w{2,8})?$/;
 const IMAGE_NAME = /^[\w-]+\.(png|jpg|jpeg|webp)$/;
-/** `unlock cg_01`: la ilustración que consigue el jugador. */
-const UNLOCK = /^[ \t]*unlock\s+(\w+)/gm;
+/** `unlock cg_01` o `cg show cg_01`: la ilustración que consigue el jugador. */
+const UNLOCK = /^[ \t]*(?:unlock|cg\s+show)\s+(\w+)/gm;
 
 const SPRITE_NAME = /^(?:[\w-]+\/)+[\w-]+\.(png|jpg|jpeg|webp)$/;
 const VOICE_NAME = /^(\w+)\.(mp3|ogg|wav|webm|m4a)$/;
 const IMAGES = ['.webp', '.png', '.jpg', '.jpeg'];
+const VIDEO = ['.webm', '.mp4'];
 const AUDIO = ['.mp3', '.ogg', '.wav', '.webm', '.m4a'];
 
 /** ¿El contenido es de verdad la imagen que dice el nombre? */
@@ -336,6 +337,7 @@ export function createHandler(publicDir) {
             backgrounds: await list(join(publicDir, 'assets/bg'), IMAGES),
             music:       await list(join(publicDir, 'assets/audio/bgm'), AUDIO),
             sounds:      await list(join(publicDir, 'assets/audio/se'), AUDIO),
+            videos:      await list(join(publicDir, 'assets/video'), VIDEO),
             // Las que puede mostrar un acertijo o la interfaz, desde public/assets/.
             images:      (await Promise.all(['puzzles', 'bg', 'cg', 'ui'].map(async (folder) =>
                 (await list(join(publicDir, 'assets', folder), IMAGES, true)).map((name) => `${folder}/${name}`)))).flat(),
@@ -345,7 +347,7 @@ export function createHandler(publicDir) {
             /** Qué voz nombra cada diálogo de cada escena. */
             voiceUses:   (await sceneTexts()).flatMap(({ scene, text }) =>
                 [...text.matchAll(VOICED_LINE)].map(([, actor, vo]) => ({ scene, actor, vo }))),
-            /** Qué ilustración desbloquea cada escena. */
+            /** Qué ilustración enseña o desbloquea cada escena. */
             unlocks:     (await sceneTexts()).flatMap(({ scene, text }) =>
                 [...new Set([...text.matchAll(UNLOCK)].map(([, cg]) => cg))].map((cg) => ({ scene, cg }))),
             moved:       await readMoved(),

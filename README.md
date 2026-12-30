@@ -253,7 +253,8 @@ Ver [`docs/KOEDAN.md`](docs/KOEDAN.md) — referencia completa de todas las inst
 | Tipo | Carpeta | En el script |
 |---|---|---|
 | Fondos | `public/assets/bg/` | `bg.set nombre` |
-| CGs | `public/assets/cg/` | `unlock nombre` |
+| CGs | `public/assets/cg/` | `cg show nombre` · `unlock nombre` |
+| Vídeos | `public/assets/video/` | `video nombre` (WebM o MP4) |
 | BGM | `public/assets/audio/bgm/` | `audio.bgm play[nombre]` · `audio.bgm stop` |
 | Efectos | `public/assets/audio/se/` | `audio.se play[nombre]` · `loop` · `stop` |
 | Voces | `public/assets/audio/voice/` | `[001]` al final del diálogo |

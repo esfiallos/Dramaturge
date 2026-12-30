@@ -8,6 +8,8 @@ import type {
     ChoiceInstruction,
     ComparisonOp,
     Condition,
+    FilterKind,
+    FilterLayer,
     CondJumpInstruction,
     Ease,
     FrameStyle,
@@ -40,6 +42,11 @@ export interface ParseResult {
  * del match llegan como `undefined`.
  */
 type Groups = Record<string, string | undefined>;
+
+/** Final de lo que cambia toda la imagen: transición, detalles y tiempo. */
+const change = (g: Groups) => ({
+    effect: g.effect, ...(g.side && { side: g.side as Side }), ...(g.at && { at: g.at }), time: g.time, ...(g.nowait && { nowait: true }),
+});
 
 type RuleType = Exclude<MatchedInstruction['type'], 'UNKNOWN'>;
 type MatchedOf<T extends RuleType> = Extract<MatchedInstruction, { type: T }>;
@@ -285,9 +292,15 @@ const PARSE_RULES: ParseRule[] = [
     rule('NVL_CLEAR', KDN_GRAMMAR.NVL_CLEAR, () => ({})),
 
     // ── Escena y audio ─────────────────────────────────────────────────────
-    rule('BG_CHANGE', KDN_GRAMMAR.BG_COMMAND, g => ({
-        target: g.target, effect: g.effect, ...(g.side && { side: g.side as Side }), ...(g.at && { at: g.at }), time: g.time, ...(g.nowait && { nowait: true }),
+    rule('BG_CHANGE', KDN_GRAMMAR.BG_COMMAND, g => ({ target: g.target, ...change(g) })),
+    rule('CG_SHOW', KDN_GRAMMAR.CG_SHOW, g => ({ cgId: g.cgId, ...change(g) })),
+    rule('CG_HIDE', KDN_GRAMMAR.CG_HIDE, g => change(g)),
+    rule('FILTER', KDN_GRAMMAR.FILTER, g => ({
+        kind: (g.kind ?? 'tint') as FilterKind | 'off', ...(g.color && { color: g.color.toLowerCase() }),
+        // `all` es lo mismo que no decir capa.
+        ...(g.layer && g.layer !== 'all' && { layer: g.layer as FilterLayer }), ...(g.time && { time: g.time }),
     })),
+    rule('VIDEO', KDN_GRAMMAR.VIDEO, g => ({ video: g.video, ...(g.vol && { vol: g.vol }) })),
     rule('BG_MOTION', KDN_GRAMMAR.BG_MOTION, g => ({ motion: g.motion as 'drift' | 'sway' | 'off' })),
     rule('FRAME', KDN_GRAMMAR.FRAME, g => ({ style: g.style as FrameStyle | 'off', ...(g.time && { time: g.time }) })),
     rule('MOOD', KDN_GRAMMAR.MOOD, g => ({ mood: g.mood as Mood | 'off', ...(g.time && { time: g.time }) })),
@@ -367,7 +380,7 @@ const PARSE_RULES: ParseRule[] = [
 const PARALLEL_CHILDREN: ReadonlySet<string> = new Set<ParallelChild['type']>([
     'SPRITE_SHOW', 'SPRITE_HIDE', 'SPRITE_MOVE', 'BG_CHANGE', 'BG_MOTION', 'AUDIO', 'AUDIO_STOP',
     'CAMERA_ZOOM', 'CAMERA_PAN', 'CAMERA_ROLL', 'CAMERA_SHAKE', 'CAMERA_RESET',
-    'FX_SHAKE', 'FX_FLASH', 'FX_VIGNETTE', 'FX_SPLAT', 'FRAME', 'MOOD', 'WEATHER', 'CARD', 'CARD_PLACE',
+    'FX_SHAKE', 'FX_FLASH', 'FX_VIGNETTE', 'FX_SPLAT', 'FRAME', 'MOOD', 'WEATHER', 'CARD', 'CARD_PLACE', 'CG_SHOW', 'CG_HIDE', 'FILTER', 'VIDEO',
 ]);
 
 // ─── KParser ──────────────────────────────────────────────────────────────────

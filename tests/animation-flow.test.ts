@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { Dramaturge } from '../src/core/Engine.ts';
 import { Character } from '../src/core/models/Character.ts';
 import { KParser } from '../src/core/parser/Parser.ts';
+import { startAt } from '../src/core/lang/startAt.ts';
 import { GameState } from '../src/core/State.ts';
 
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
@@ -20,6 +21,11 @@ function createStage(saveManager: object | null = null) {
     const renderer = {
         isSkipLocked: false,
         changeBackground: vi.fn((target: string, _effect?: string, _time?: string | number) => animate(`bg ${target}`)),
+        showPicture: vi.fn((path: string, _effect?: string, _time?: string | number, _details?: object) => animate(`cg ${path}`)),
+        hidePicture: vi.fn((_effect?: string, _time?: string | number) => animate('cg fuera')),
+        setFilter: vi.fn((layer: string, look: { kind: string } | null, _ms?: number) => animate(`filtro ${layer} ${look?.kind}`)),
+        playVideo: vi.fn((path: string, _volume: number) => animate(`vídeo ${path}`)),
+        uncover: vi.fn(async () => {}),
         renderSprite: vi.fn((actor: string, _path: string, _at: string, _options?: object) => animate(`show ${actor}`)),
         hideSprite: vi.fn((actor: string, _options?: object) => animate(`hide ${actor}`)),
         moveSprite: vi.fn((actor: string, ..._rest: unknown[]) => animate(`move ${actor}`)),
@@ -47,7 +53,10 @@ function createStage(saveManager: object | null = null) {
         applyNarrationMode: vi.fn(), activateInstantMode: vi.fn(), setTextSpeed: vi.fn(),
     };
     const character = (id: string) => ({ id, name: id, basePath: '/s/', voicePrefix: '', poses: [{ alias: 'neutral', file: id }], role: 'Guía', facts: [{ id: 'secreto', label: 'Su secreto', text: 'Fue ella.', secret: true }] });
+    const gallery = { get: vi.fn(async () => undefined), put: vi.fn(async (_entry: object) => {}) };
     const db = {
+        gallery,
+        cgs: { get: async (id: string) => (id === 'reunion' ? { id, title: 'La reunión', image: 'cg/juntos.png' } : undefined) },
         characters: { get: async (id: string) => character(id) },
         endings: { all: async () => [] },
         places: { get: async (id: string) => (id === 'faro' ? { id, name: 'El faro' } : undefined) },
@@ -59,7 +68,7 @@ function createStage(saveManager: object | null = null) {
         void engine.next();
         await flush();
     };
-    return { engine, renderer, audio, log, pending, start };
+    return { engine, renderer, gallery, audio, log, pending, start };
 }
 
 describe('Fondo vivo', () => {
@@ -402,4 +411,84 @@ describe('La voz va con su bloque', () => {
 it('un personaje puede tener más de ocho poses', () => {
     const poses = Array.from({ length: 12 }, (_, i) => ({ alias: `p${i}`, file: `f${i}` }));
     expect(new Character({ id: 'a', name: 'A', basePath: '/s/', voicePrefix: '', poses }).getSprite('p11')).toBe('/s/f11');
+});
+
+describe('Ilustraciones, filtros y vídeo', () => {
+    it('la ilustración se espera, se consigue sola y se guarda hasta que se quita', async () => {
+        const { engine, renderer, gallery, log, pending, start } = createStage();
+        await start('cg show reunion iris at valeria 1s\nnarrate "Uno."\ncg hide fade 1s\nnarrate "Dos."');
+        // La imagen es la del catálogo, sin extensión.
+        expect(renderer.showPicture).toHaveBeenCalledWith('/assets/cg/juntos', 'iris', '1s', { side: undefined, at: 'valeria' });
+        expect(gallery.put).toHaveBeenCalledWith(expect.objectContaining({ id: 'reunion', title: 'La reunión' }));
+        expect(log).toHaveLength(1);
+        pending.shift()!.end();
+        await flush();
+        expect(log.at(-1)).toBe('“Uno.”');
+        const saved = GameState.fromJSON(engine.state.toJSON());
+        expect(saved.visualState.cg).toBe('reunion');
+
+        void engine.next();
+        await flush();
+        expect(engine.state.toJSON().visualState).not.toHaveProperty('cg');
+
+        gallery.put.mockClear();
+        await engine.resumeFromState(saved);
+        expect(renderer.showPicture).toHaveBeenLastCalledWith('/assets/cg/juntos', 'none');
+        expect(gallery.put).not.toHaveBeenCalled();
+    });
+
+    it('sin catálogo la busca por su nombre', async () => {
+        const { renderer, gallery, start } = createStage();
+        await start('cg show otra nowait\nnarrate "Uno."');
+        expect(renderer.showPicture).toHaveBeenCalledWith('/assets/cg/otra', undefined, undefined, expect.anything());
+        expect(gallery.put).toHaveBeenCalledWith(expect.objectContaining({ id: 'otra', title: 'otra' }));
+    });
+
+    it('cada capa guarda su filtro, y quitarlo de todo las limpia', async () => {
+        const { engine, renderer, log, start } = createStage();
+        await start('filter tint #304080 bg 2s\nfilter sepia all\nnarrate "Uno."\nfilter off bg\nnarrate "Dos."\nfilter glitch chars\nfilter off 1s\nnarrate "Tres."');
+        expect(log.at(-1)).toBe('“Uno.”'); // no detienen la historia
+        expect(renderer.setFilter).toHaveBeenNthCalledWith(1, 'bg', { kind: 'tint', color: '#304080' }, 2000);
+        const saved = GameState.fromJSON(engine.state.toJSON());
+        expect(saved.visualState.filters).toEqual({ bg: { kind: 'tint', color: '#304080' }, all: { kind: 'sepia' } });
+        await engine.next();
+        await flush();
+        expect(engine.state.visualState.filters).toEqual({ all: { kind: 'sepia' } });
+        await engine.next();
+        await flush();
+        expect(renderer.setFilter).toHaveBeenLastCalledWith('chars', null, 1000);
+        expect(engine.state.toJSON().visualState).not.toHaveProperty('filters');
+
+        await engine.resumeFromState(saved);
+        expect(renderer.setFilter).toHaveBeenLastCalledWith('all', { kind: 'sepia' }, 0);
+    });
+
+    it('el vídeo detiene la historia y respeta el volumen de los efectos; al saltar texto no se ve', async () => {
+        const { engine, renderer, log, pending, start } = createStage();
+        engine.state.audioSettings.sfxVolume = 0.5;
+        await start('video intro 0.8\nnarrate "Uno."');
+        expect(renderer.playVideo).toHaveBeenCalledWith('/assets/video/intro', 0.4);
+        expect(log).toEqual(['vídeo /assets/video/intro']);
+        pending.shift()!.end();
+        await flush();
+        expect(log.at(-1)).toBe('“Uno.”');
+
+        vi.spyOn(engine.readLines, 'has').mockReturnValue(true);
+        vi.spyOn(engine.readLines, 'hasScene').mockReturnValue(true);
+        renderer.playVideo.mockClear();
+        engine.skipMode = true;
+        await start('video intro\nnarrate "Uno."');
+        expect(renderer.playVideo).not.toHaveBeenCalled();
+    });
+
+    it('se escriben mal y el aviso dice cómo', () => {
+        const parser = new KParser();
+        for (const source of ['cg reunion', 'filter azul', 'filter tint', 'filter sepia todo', 'video', 'video intro 1s']) {
+            expect(parser.analyze(source).diagnostics, source).toHaveLength(1);
+        }
+        for (const source of ['cg show a', 'cg hide', 'cg show a wipe left 2s nowait', 'filter tint #abc chars 0.3s # de noche', 'filter off', 'video intro .5']) {
+            expect(parser.analyze(source).diagnostics, source).toEqual([]);
+        }
+        expect(startAt(parser.outline('cg show a\nfilter sepia bg\nvideo intro\nnarrate "Uno."'), 3).prologue).toBe('cg show a\nfilter sepia bg');
+    });
 });

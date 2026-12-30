@@ -19,7 +19,7 @@ export type Group = 'text' | 'actor' | 'scene' | 'camera' | 'audio' | 'puzzle' |
 /** De dónde salen los valores posibles de un campo. */
 export type FieldKind =
     | 'actor' | 'pose' | 'background' | 'music' | 'sound' | 'puzzle' | 'scene' | 'transition'
-    | 'position' | 'target' | 'choice' | 'toggle' | 'duration' | 'number' | 'line' | 'text' | 'name' | 'voice' | 'cast' | 'place' | 'fact' | 'cg' | 'ending';
+    | 'position' | 'target' | 'choice' | 'toggle' | 'duration' | 'number' | 'line' | 'text' | 'name' | 'voice' | 'cast' | 'place' | 'fact' | 'cg' | 'ending' | 'video' | 'color';
 
 export interface Field {
     key: string;
@@ -83,6 +83,8 @@ const COLORS = { black: 'negro', white: 'blanco' } as const;
 const FRAMES = { lace: 'Encaje', ornate: 'Ornamentado', torn: 'Papel rasgado', cinema: 'Bandas de cine' } as const;
 const MOODS  = { joy: 'Felicidad', sadness: 'Tristeza', anxiety: 'Ansiedad' } as const;
 const WEATHERS = { rain: 'Lluvia', fog: 'Niebla', snow: 'Nieve', embers: 'Brasas' } as const;
+const LOOKS = { sepia: 'Sepia', desaturate: 'Sin color', tint: 'Teñido', glitch: 'Interferencias' } as const;
+const LAYERS = { bg: 'el fondo', chars: 'los personajes' } as const;
 const SPLATS = { ink: 'Tinta', blood: 'Sangre', mud: 'Barro', rain: 'Lluvia', petals: 'Pétalos' } as const;
 const OPERATORS = { '==': 'es igual a', '!=': 'no es', '>': 'es mayor que', '<': 'es menor que', '>=': 'es al menos', '<=': 'es como mucho' } as const;
 
@@ -148,6 +150,12 @@ const SCREEN_FIELDS: Field[] = [
     ...(Object.keys(TRANSITIONS) as ScreenEffect[]).map((name) => ({
         ...duration(TIMING[name]), ...(HALVES.includes(name) && { label: 'Cada mitad' }), when: ({ effect }: Values) => effect === name,
     })),
+];
+/** Transición, su duración y sus detalles, para lo que cambia toda la imagen. */
+const CHANGE_FIELDS: Field[] = [
+    { key: 'effect', label: 'Transición', kind: 'transition', optional: true, placeholder: 'Fundido', options: choice({ page: 'Pasar la página', ...SCREEN_EFFECTS, none: 'De golpe' }) },
+    { ...duration(TIMING.background), when: ({ effect }) => effect !== 'none' && effect !== 'page' && !isScreenEffect(effect) },
+    { ...duration(TIMING.page), when: ({ effect }) => effect === 'page' }, ...SCREEN_FIELDS, NOWAIT,
 ];
 const FLAG_KEY: Field = { key: 'key', label: 'Dato', kind: 'name', help: 'Un nombre para recordarlo, sin espacios: miki_confio.' };
 const FLAG_VALUE: Field = { key: 'value', label: 'Valor', kind: 'line', help: 'true (sí), false (no), un número o un texto.' };
@@ -266,10 +274,7 @@ export const COMMANDS: Command[] = [
     {
         id: 'background', type: 'BG_CHANGE', group: 'scene', label: 'Fondo', help: 'Cambia el lugar.',
         fields: [
-            { key: 'target', label: 'Fondo', kind: 'background' },
-            { key: 'effect', label: 'Transición', kind: 'transition', optional: true, placeholder: 'Fundido', options: choice({ page: 'Pasar la página', ...SCREEN_EFFECTS, none: 'De golpe' }) },
-            { ...duration(TIMING.background), when: ({ effect }) => effect !== 'none' && effect !== 'page' && !isScreenEffect(effect) },
-            { ...duration(TIMING.page), when: ({ effect }) => effect === 'page' }, ...SCREEN_FIELDS, NOWAIT,
+            { key: 'target', label: 'Fondo', kind: 'background' }, ...CHANGE_FIELDS,
         ],
         initial: { target: '' },
         summary: (v, names) => join(`Fondo: ${v.target}`, effect(v), centered(v, names), tail(v)),
@@ -335,7 +340,38 @@ export const COMMANDS: Command[] = [
         summary: (v) => (v.state === 'on' ? 'Bordes oscuros' : 'Quita los bordes oscuros'),
     },
     {
-        id: 'cg', type: 'UNLOCK', group: 'scene', label: 'Desbloquear ilustración', help: 'La añade a la galería del jugador.',
+        id: 'picture', type: 'CG_SHOW', group: 'scene', label: 'Ilustración', help: 'Llena la pantalla con una ilustración, delante de los personajes, y la añade a la galería del jugador.',
+        fields: [
+            { key: 'cgId', label: 'Ilustración', kind: 'cg', help: 'Las ilustraciones, con su título y su imagen, se añaden en «Galería».' }, ...CHANGE_FIELDS,
+        ],
+        initial: { cgId: '' }, summary: (v, names) => join(`Ilustración: ${names.cg(v.cgId!)}`, effect(v), centered(v, names), tail(v)),
+    },
+    {
+        id: 'picture-hide', type: 'CG_HIDE', group: 'scene', label: 'Quitar la ilustración', help: 'Vuelve a verse la escena que había detrás.',
+        fields: CHANGE_FIELDS, initial: {}, summary: (v, names) => join('Quita la ilustración', effect(v), centered(v, names), tail(v)),
+    },
+    {
+        id: 'filter', type: 'FILTER', group: 'scene', label: 'Filtro', help: 'Cambia el color del fondo, de los personajes o de todo: un recuerdo, la noche, una señal que falla.',
+        fields: [
+            { key: 'kind', label: 'Filtro', kind: 'choice', options: choice({ ...LOOKS, off: 'Quitar' }) },
+            { key: 'color', label: 'Color', kind: 'color', when: ({ kind }) => kind === 'tint' },
+            { key: 'layer', label: 'Se aplica a', kind: 'choice', optional: true, placeholder: 'Toda la escena', options: choice({ bg: 'El fondo', chars: 'Los personajes' }) },
+            { ...duration(TIMING.filter), label: 'Tarda en notarse' },
+        ],
+        initial: { kind: 'sepia' },
+        summary: (v) => join(v.kind === 'off' ? 'Quita el filtro' : `Filtro: ${LOOKS[v.kind as keyof typeof LOOKS]?.toLowerCase()}`, v.kind === 'tint' && v.color,
+            v.layer && `en ${LAYERS[v.layer as keyof typeof LAYERS]}`, time(v.time)),
+    },
+    {
+        id: 'video', type: 'VIDEO', group: 'scene', label: 'Vídeo', help: 'Un vídeo a pantalla completa. La historia sigue cuando acaba o cuando el jugador lo salta.',
+        fields: [
+            { key: 'video', label: 'Vídeo', kind: 'video', help: 'Los vídeos, en WebM o MP4, van en public/assets/video/.' },
+            { key: 'vol', label: 'Volumen', kind: 'number', optional: true, placeholder: 'Entero (1)', min: 0, max: 1, step: 0.1 },
+        ],
+        initial: { video: '' }, summary: (v) => join(`Vídeo: ${v.video}`, v.vol && `volumen ${v.vol.replace('.', ',')}`),
+    },
+    {
+        id: 'cg', type: 'UNLOCK', group: 'scene', label: 'Desbloquear ilustración', help: 'La añade a la galería del jugador sin enseñarla.',
         fields: [
             { key: 'cgId', label: 'Ilustración', kind: 'cg', help: 'Las ilustraciones, con su título y su imagen, se añaden en «Galería».' },
             // Forma antigua: ahora el título está en la galería.

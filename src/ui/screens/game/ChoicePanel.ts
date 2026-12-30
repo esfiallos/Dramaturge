@@ -27,7 +27,7 @@ export class ChoicePanel {
         this.root.replaceChildren(
             ...(prompt === null ? [] : [h('p', { class: 'choice__prompt' }, ...richText(prompt))]),
             ...options.map((text, index) => h('button', { class: 'choice__option', type: 'button', on: { click: () => this.#reply(index) } },
-                h('span', {}, ...richText(text)))));
+                h('span', {}, ...richText(text, true)))));
         this.root.classList.toggle('choice--centered', prompt !== null);
         return this.#open<number>();
     }

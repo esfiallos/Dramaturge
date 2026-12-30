@@ -79,6 +79,7 @@ export function createInspector(container: HTMLElement, { onChange, onRemove, vo
                     .map((option) => ({ ...option, group: groups.some((other) => other.place && other.backgrounds.length) ? place?.name ?? 'Sin lugar' : undefined })));
             case 'music':      return plain(project.music);
             case 'sound':      return plain(project.sounds);
+            case 'video':      return plain(project.videos ?? []);
             case 'puzzle':     return project.puzzles.map(({ id, title }) => ({ value: id, label: `${id}: ${title}` }));
             case 'place':      return (project.places ?? []).map(({ id, name }) => ({ value: id, label: name }));
             case 'cg':         return (project.cgs ?? []).map(({ id, title }) => ({ value: id, label: title }));
@@ -111,6 +112,8 @@ export function createInspector(container: HTMLElement, { onChange, onRemove, vo
             }
             case 'number':
                 return `<input type="number" value="${escapeHtml(value)}" min="${field.min ?? ''}" max="${field.max ?? ''}" step="${field.step ?? 'any'}" ${placeholder} ${attributes}>`;
+            case 'color':
+                return `<input type="color" value="${escapeHtml(value.length === 4 ? value.replace(/[^#]/g, '$&$&') : value)}" ${attributes}>`;
             case 'text':
                 return `<textarea rows="2" ${attributes}>${escapeHtml(value)}</textarea>`;
             case 'scene':
@@ -161,7 +164,7 @@ export function createInspector(container: HTMLElement, { onChange, onRemove, vo
     function dossierLink(command: string, { actor = '' }: Values): string {
         const link = (page: string, query: string, label: string) => `<div class="links"><a class="btn" target="dan-${page}" href="/dev/${page}.html${query}">${icon('pen')}${label}</a></div>`;
         if (command === 'place') return link('places', '', 'Editar los lugares');
-        if (command === 'cg') return link('gallery', '', 'Editar la galería');
+        if (command === 'cg' || command === 'picture') return link('gallery', '', 'Editar la galería');
         if (command === 'background') return link('places', '', 'Clasificar los fondos');
         return command === 'card' || command === 'reveal' ? link('characters', `?id=${encodeURIComponent(actor)}`, 'Editar su ficha') : '';
     }

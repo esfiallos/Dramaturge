@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { adaptEdit, applyStyle, backspace, enter, outline, type Edit } from '../dev/editor/editing.ts';
+import { adaptEdit, applyStyle, backspace, enter, insertMark, outline, type Edit } from '../dev/editor/editing.ts';
 import { parseMarkup, plainText, sliceMarkup, toggleStyle } from '../src/core/markup.ts';
 import { KParser } from '../src/core/parser/Parser.ts';
 
@@ -41,6 +41,34 @@ describe('marcado de texto', () => {
         expect(problem.suggestion).toContain('{rojo}');
         expect(new KParser().analyze('narrate "{rojo}a{/rojo}"').diagnostics).toEqual([]);
         expect(new KParser().analyze('puzzle P1 pass:"{b}a" fail:"b"').diagnostics).toHaveLength(1);
+    });
+});
+
+describe('pausas y texto animado', () => {
+    it('una pausa no se lee, y un salto de línea separa', () => {
+        expect(plainText('No.{p 0.5} Fui{br}yo.')).toBe('No. Fui\nyo.');
+        expect(parseMarkup('a{p 0.5}b').runs[1]).toMatchObject({ text: '', pause: 0.5, from: 1, to: 8 });
+        expect(kinds('{p}{p dos}{p 1}{br}')).toEqual(['unknown', 'unknown']);
+        expect(parseMarkup('{p 900}').runs[0].pause).toBe(30);
+    });
+    it('el movimiento y la lentitud son estilos, y se combinan', () => {
+        expect(runs('{temblor}{rojo}no{/rojo}{/temblor}')).toEqual([['no', { motion: 'temblor', color: 'rojo' }]]);
+        expect(toggleStyle('hola', 0, 4, { slow: true }).text).toBe('{lento}hola{/lento}');
+        expect(toggleStyle('{onda}hola{/onda}', 6, 10, { motion: 'temblor' }).text).toBe('{temblor}hola{/temblor}');
+    });
+    it('al editar, pausas y saltos no se pierden ni se parten', () => {
+        expect(toggleStyle('a{p 1}b', 0, 7, { bold: true }).text).toBe('{b}a{p 1}b{/b}');
+        expect(sliceMarkup('{rojo}a{p 1}b{/rojo}', 12)).toBe('{rojo}b{/rojo}');
+        expect(sliceMarkup('a{br}b', 0, 3)).toBe('a{br}');
+    });
+    it('desde el editor se insertan donde está el cursor y se borran enteros', () => {
+        const source = 'narrate "No fui."';
+        const edit = insertMark(source, outline(source), 11, '{p 0.5}')!;
+        expect(edit.insert).toBe('No{p 0.5} fui.');
+        expect(edit.cursor).toBe(18);
+        expect(insertMark('bg.set x', outline('bg.set x'), 2, '{br}')).toBeNull();
+        const styled = 'narrate "a{p 1}{b}c{/b}"';
+        expect(backspace(styled, outline(styled), styled.indexOf('c'))!.insert).toBe('a{b}c{/b}');
     });
 });
 

@@ -8,12 +8,15 @@
 // Las posiciones se guardan en fracciones de la pantalla y se traducen a
 // píxeles al pintar: cambiar el tamaño de la ventana no rompe un movimiento.
 
-import { Container, Rectangle, Sprite, type Application, type Texture } from 'pixi.js';
+import { Container, type Filter, Rectangle, Sprite, type Application, type Texture } from 'pixi.js';
 import { ambientView, farCamera, MOTION_FADE, MOTIONS, type Motion } from './ambient.ts';
 import { CAMERA_HOME, cameraView, type CameraState } from './camera.ts';
+import type { FilterLayer } from '../../core/parser/Instruction.ts';
 import type { Director } from './Director.ts';
 import { focusOf, nearestSide, offstageLook, ONSTAGE, paperFacing, paperLight, type OffstageLook, type Side } from './effects.ts';
 import { headroom } from './headroom.ts';
+import { LookFilter } from './lookFilter.ts';
+import { lookGoal, type Look } from './looks.ts';
 import { CALM, type Unrest } from './moods.ts';
 import { pageTurn } from './paper.ts';
 import { LISTENER_SHADE, SPEAKER_SIZE, TIMING, type Ease } from './presets.ts';
@@ -31,6 +34,9 @@ const BACKGROUND_BLEED = 0.03;
 
 /** Desplazamiento máximo de un temblor de intensidad 1, como fracción del alto. */
 const SHAKE_REACH = 0.03;
+
+/** Segundo de las interferencias en el que ninguna franja se desplaza (`lookFilter.ts`). */
+const CALM_GLITCH = 1.05;
 
 export interface Placement {
     x: number;
@@ -78,6 +84,12 @@ export class Stage {
     readonly #scenery    = new Container();
     readonly #background = new Container();
     readonly #actorLayer = new Container();
+    /** La ilustración a pantalla completa: delante de todos, y la cámara no la mueve. */
+    readonly #picture    = new Container();
+    /** Quietos en la pantalla aunque se mueva la cámara: ahí se ponen los filtros de cada capa. */
+    readonly #layers: Record<FilterLayer, Container>;
+    readonly #looks: Record<FilterLayer, LookFilter> = { bg: new LookFilter(), chars: new LookFilter(), all: new LookFilter() };
+    readonly #glitch     = { seconds: 0, stop: null as (() => void) | null };
     readonly #front      = new Container();
     readonly #veils      = new Set<Veil>();
     readonly #actors     = new Map<string, Actor>();
@@ -97,7 +109,10 @@ export class Stage {
         this.#director = director;
         this.#scenery.addChild(this.#background);
         this.#world.addChild(this.#actorLayer, this.#front);
-        app.stage.addChild(this.#scenery, this.#world);
+        this.#layers = { bg: new Container(), chars: new Container(), all: app.stage };
+        this.#layers.bg.addChild(this.#scenery);
+        this.#layers.chars.addChild(this.#world);
+        app.stage.addChild(this.#layers.bg, this.#layers.chars, this.#picture);
         app.renderer.on('resize', () => this.#layout());
         this.#applyCamera();
     }
@@ -105,18 +120,81 @@ export class Stage {
     // ── Fondo ──────────────────────────────────────────────────────────────
 
     /** Fundido cruzado hacia un fondo nuevo. */
-    async setBackground(texture: Texture, ms: number): Promise<void> {
+    setBackground(texture: Texture, ms: number): Promise<void> {
+        return this.#crossfade(this.#background, texture, ms);
+    }
+
+    /** Pone una ilustración delante de todo, o la cambia por otra. `null` la retira. */
+    async setPicture(texture: Texture | null, ms: number): Promise<void> {
+        if (texture) return this.#crossfade(this.#picture, texture, ms);
+        const leaving = [...this.#picture.children];
+        await Promise.all(leaving.map((sprite) => this.#director.to(sprite, 'alpha', { alpha: 0 }, ms, 'ease-in-out', () => {})));
+        for (const sprite of leaving) this.#discard(sprite);
+    }
+
+    async #crossfade(layer: Container, texture: Texture, ms: number): Promise<void> {
         const next = new Sprite(texture);
         next.anchor.set(0.5);
         this.#coverScreen(next);
         next.alpha = 0;
-        this.#background.addChild(next);
+        layer.addChild(next);
 
         await this.#director.to(next, 'alpha', { alpha: 1 }, ms, 'ease-in-out', () => {});
 
         // Los de debajo ya no se ven. Si entretanto se limpió la escena, no queda ninguno.
-        const index = this.#background.children.indexOf(next);
-        for (const old of this.#background.children.slice(0, Math.max(index, 0))) this.#discard(old);
+        const index = layer.children.indexOf(next);
+        for (const old of layer.children.slice(0, Math.max(index, 0))) this.#discard(old);
+    }
+
+    // ── Filtros ────────────────────────────────────────────────────────────
+
+    /** Cambia cómo se ve una capa; null la deja tal cual. El de `all` va encima de los otros. */
+    setLook(layer: FilterLayer, look: Look | null, ms: number): Promise<void> {
+        const filter = this.#looks[layer];
+        const goal = lookGoal(look);
+        // Un tinte nuevo llega con su color; de un tinte a otro, el color cambia por el camino.
+        if (goal.r !== undefined && filter.amounts.tint === 0) Object.assign(filter.amounts, { r: goal.r, g: goal.g, b: goal.b });
+        if (goal.glitch) this.#startGlitch();
+        return this.#director.to(filter.amounts, 'alpha', goal, ms, 'ease-in-out', () => {
+            filter.update();
+            this.#applyFilters();
+        });
+    }
+
+    #startGlitch(): void {
+        if (this.#glitch.stop) return;
+        // Con «reducir movimiento» se quedan quietas, en un instante sin saltos: solo se separan los colores.
+        if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
+            for (const filter of Object.values(this.#looks)) filter.time = CALM_GLITCH;
+            return;
+        }
+        this.#glitch.stop = this.#director.loop((seconds) => {
+            this.#glitch.seconds += seconds;
+            for (const filter of Object.values(this.#looks)) filter.time = this.#glitch.seconds;
+        });
+    }
+
+    #stopGlitch(): void {
+        this.#glitch.stop?.();
+        this.#glitch.stop = null;
+    }
+
+    /** Pone a cada capa solo los filtros que hacen algo: cada uno cuesta un repintado entero. */
+    #applyFilters(): void {
+        const { screen } = this.#app;
+        const wanted: Record<FilterLayer, Filter[]> = {
+            bg:    this.#looks.bg.isNeeded ? [this.#looks.bg] : [],
+            chars: this.#looks.chars.isNeeded ? [this.#looks.chars] : [],
+            all:   [...(this.#looks.all.isNeeded ? [this.#looks.all] : []), ...(this.#unrest.split > 0 ? [this.#split] : [])],
+        };
+        for (const [name, filters] of Object.entries(wanted) as [FilterLayer, Filter[]][]) {
+            const layer = this.#layers[name];
+            const now = (layer.filters ?? []) as Filter[];
+            if (now.length === filters.length && filters.every((filter, i) => filter === now[i])) continue;
+            layer.filterArea = screen;
+            layer.filters = filters;
+        }
+        if (Object.values(this.#looks).every(({ amounts }) => amounts.glitch === 0)) this.#stopGlitch();
     }
 
     /** Escala una imagen para cubrir la pantalla sin deformarla. */
@@ -406,14 +484,8 @@ export class Stage {
     /** Temblor, latido y desdoblamiento de una emoción. Se suman a lo que haga la cámara. */
     setUnrest(unrest: Readonly<Unrest>): void {
         this.#unrest = unrest;
-        const { stage, screen } = this.#app;
-        if (unrest.split > 0) {
-            this.#split.amount = unrest.split * screen.height;
-            stage.filterArea = screen;
-            if (!stage.filters?.length) stage.filters = [this.#split];
-        } else if (stage.filters?.length) {
-            stage.filters = [];
-        }
+        if (unrest.split > 0) this.#split.amount = unrest.split * this.#app.screen.height;
+        this.#applyFilters();
         this.#applyCamera();
     }
 
@@ -427,6 +499,10 @@ export class Stage {
             layer.scale.set(view.scale * zoom);
             layer.rotation = view.rotation;
         }
+        // A la ilustración no la encuadra la cámara, pero tiembla con todo lo demás.
+        this.#picture.pivot.set(width / 2, height / 2);
+        this.#picture.position.set(width / 2 + this.#shake.x + x * height, height / 2 + this.#shake.y + y * height);
+        this.#picture.scale.set(zoom);
     }
 
     // ── Escenario completo ─────────────────────────────────────────────────
@@ -438,7 +514,10 @@ export class Stage {
         this.#ambient.stop?.();
         Object.assign(this.#ambient, { motion: null, drift: 0, sway: 0, seconds: 0, stop: null });
         this.#applyAmbient();
-        for (const child of [...this.#background.children, ...this.#actorLayer.children]) this.#discard(child);
+        for (const child of [...this.#background.children, ...this.#actorLayer.children, ...this.#picture.children]) this.#discard(child);
+        for (const filter of Object.values(this.#looks)) filter.reset();
+        this.#stopGlitch();
+        this.#applyFilters();
         this.#actors.clear();
         this.#speaker = null;
         Object.assign(this.#camera, CAMERA_HOME);
@@ -455,7 +534,7 @@ export class Stage {
     }
 
     #layout(): void {
-        for (const sprite of this.#background.children) this.#coverScreen(sprite as Sprite);
+        for (const sprite of [...this.#background.children, ...this.#picture.children]) this.#coverScreen(sprite as Sprite);
         for (const actor of this.#actors.values()) this.#applyActor(actor);
         this.#applyAmbient();
         this.#applyCamera();

@@ -32,6 +32,10 @@ const EFFECT = String.raw`(?:\s+(?<effect>(?!nowait\b|ease-|linear\b)[a-z]\w*)(?
 /** Detalles de una transición de pantalla: `[lado] [at personaje|sitio]`. */
 const SCREEN = String.raw`(?:\s+(?<side>left|right|up|down)\b)?(?:\s+at\s+(?<at>${NUM}|[a-zA-Z_]\w*))?`;
 
+/** Final de lo que cambia toda la imagen: `[transición [lado] [at sitio] [duración]] [nowait]`. */
+const CHANGE = String.raw`(?:\s+(?<effect>(?!nowait\b)[a-z]\w*)${SCREEN}`
+    + String.raw`(?:[:\s]\s*(?<time>\d+(?:\.\d+)?(?:ms|s)?)(?=\s|$))?)?(?:\s+(?<nowait>nowait)\b)?`;
+
 export const KDN_GRAMMAR = {
 
     // ── Personajes ────────────────────────────────────────────────────────────
@@ -95,8 +99,18 @@ export const KDN_GRAMMAR = {
     // bg.set void fade:500ms   (sin unidad = segundos)
     // bg.set mansion fade 2s nowait
     // bg.set mansion iris at valeria 1s   |   bg.set mansion wipe right
-    BG_COMMAND: new RegExp(String.raw`^bg\.set\s+(?<target>\w+)(?:\s+(?<effect>(?!nowait\b)[a-z]\w*)${SCREEN}`
-        + String.raw`(?:[:\s]\s*(?<time>\d+(?:\.\d+)?(?:ms|s)?)(?=\s|$))?)?(?:\s+(?<nowait>nowait)\b)?`),
+    BG_COMMAND: new RegExp(String.raw`^bg\.set\s+(?<target>\w+)${CHANGE}`),
+
+    // cg show reunion  |  cg show reunion iris at valeria 1s  |  cg hide fade 1s
+    CG_SHOW: new RegExp(String.raw`^cg\s+show\s+(?<cgId>\w+)${CHANGE}`),
+    CG_HIDE: new RegExp(String.raw`^cg\s+hide\b${CHANGE}`),
+
+    // filter sepia all 1s  |  filter tint #304080 bg  |  filter off
+    FILTER: new RegExp(String.raw`^filter\s+(?:tint\s+(?<color>#(?:[0-9a-fA-F]{6}|[0-9a-fA-F]{3}))\b|(?<kind>sepia|desaturate|glitch|off)\b)`
+        + String.raw`(?:\s+(?<layer>bg|chars|all)\b)?(?:\s+(?<time>${TIME})\b)?${LAST}`),
+
+    // video intro  |  video intro 0.8
+    VIDEO: new RegExp(String.raw`^video\s+(?<video>[a-zA-Z_]\w*)(?:\s+(?<vol>${NUM}))?${LAST}`),
 
     // bg.motion drift  |  bg.motion sway  |  bg.motion off
     BG_MOTION: /^bg\.motion\s+(?<motion>drift|sway|off)$/,

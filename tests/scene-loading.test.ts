@@ -18,7 +18,7 @@ async function play(script: string) {
     const lines: string[] = [];
     const renderer = {
         isSkipLocked: false, typewriter: async (_name: string, text: string, done: () => void) => { lines.push(text); done(); },
-        coverScreen: vi.fn(async () => {}), clearScene: vi.fn(), pause: async () => {}, hideTextBox: async () => {},
+        coverScreen: vi.fn(async () => {}), clearScene: vi.fn(), pause: async () => {}, hideTextBox: async () => {}, uncover: async () => {},
     };
     const audio = { stopVoice: vi.fn(), preloadVoice: vi.fn() };
     const engine = new Dramaturge({} as never, renderer as never, audio as never, new GameState());

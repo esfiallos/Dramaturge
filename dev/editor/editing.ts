@@ -6,7 +6,7 @@ import { commandFor, COMMANDS, newCommandText, type Command } from '../../src/co
 import type { ProjectContent } from '../../src/core/lang/content.ts';
 import { EMPTY_TITLE, escapeText, formatInstruction, INDENT, titleSpan, valuesOf, type Values } from '../../src/core/lang/format.ts';
 import { stageBefore } from '../../src/core/lang/stage.ts';
-import { parseMarkup, plainText as readable, replaceMarkup, sliceMarkup, toggleStyle, type TextStyle } from '../../src/core/markup.ts';
+import { isMark, parseMarkup, plainText as readable, replaceMarkup, sliceMarkup, toggleStyle, type TextStyle } from '../../src/core/markup.ts';
 import { KParser, type Statement } from '../../src/core/parser/Parser.ts';
 import { graphemes } from '../../src/modules/Typewriter.ts';
 
@@ -302,8 +302,19 @@ function visibleBefore(source: string, statement: TextStatement, pos: number): n
 function eraseBefore(source: string, statement: TextStatement, pos: number): Edit {
     const { text } = statement.fields;
     const before = source.slice(text.from, pos);
-    const last = /\\["\\]$/.test(before) ? 2 : graphemes(before).at(-1)!.length;
+    const mark = parseMarkup(textOf(source, statement)).runs.find((run) => isMark(run) && run.to === before.length);
+    const last = mark ? mark.to - mark.from : /\\["\\]$/.test(before) ? 2 : graphemes(before).at(-1)!.length;
     const next = replaceMarkup(textOf(source, statement), pos - text.from - last, pos - text.from);
+    return { from: text.from, to: text.to, insert: next.text, cursor: text.from + next.cursor };
+}
+
+/** Pone una pausa o un salto de línea (`{p 0.5}`, `{br}`) donde está el cursor. Null si no está en un texto. */
+export function insertMark(source: string, statements: Statement[], pos: number, mark: string): Edit | null {
+    const statement = statementAt(source, statements, pos);
+    if (!isText(statement)) return null;
+    const { text } = statement.fields;
+    const at = clampToText(source, statements, pos) - text.from;
+    const next = replaceMarkup(textOf(source, statement), at, at, mark);
     return { from: text.from, to: text.to, insert: next.text, cursor: text.from + next.cursor };
 }
 
@@ -460,12 +471,13 @@ export function initialValues(command: Command, before: Statement[], content: Pr
         } else if (kind === 'background') values[key] = pick(content.backgrounds);
         else if (kind === 'music')  values[key] = pick(content.music);
         else if (kind === 'sound')  values[key] = pick(content.sounds);
+        else if (kind === 'video')  values[key] = pick(content.videos ?? []);
         else if (kind === 'puzzle') values[key] = pick(content.puzzles.map(({ id }) => id));
         else if (kind === 'scene')  values[key] = pick(content.scenes);
         else if (kind === 'place')  values[key] = pick((content.places ?? []).map(({ id }) => id));
         else if (kind === 'cg') {
-            // La primera que la escena aún no desbloquee.
-            const given = used.flatMap((i) => (i.type === 'UNLOCK' ? [i.cgId] : []));
+            // La primera que la escena aún no enseñe ni desbloquee.
+            const given = used.flatMap((i) => (i.type === 'UNLOCK' || i.type === 'CG_SHOW' ? [i.cgId] : []));
             values[key] = pick((content.cgs ?? []).map(({ id }) => id).filter((id) => !given.includes(id)));
         } else if (kind === 'fact') {
             // El primero que la escena aún no haya descubierto.

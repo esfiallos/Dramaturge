@@ -25,6 +25,7 @@ const TEXTS: Dictionary = {
     // Juego
     'Acciones de juego': 'Game actions',
     'Atrás': 'Back',
+    'Otra vez para saltar el vídeo': 'Again to skip the video',
     'Releyendo': 'Rereading',
     'Auto': 'Auto',
     'Avanza solo al terminar cada línea': 'Moves on by itself after each line',

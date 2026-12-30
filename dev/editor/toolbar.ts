@@ -80,7 +80,7 @@ export function menuButton(content: string, items: MenuItem[], className = ''): 
 }
 
 /** Menú de estilos del texto. */
-function styleMenu(onStyle: (style: TextStyle | null) => void): HTMLElement {
+function styleMenu(onStyle: (style: TextStyle | null) => void, onMark: (tag: string) => void): HTMLElement {
     const picker = h('input', { type: 'color', value: '#a04040', class: 'menu__color', tabindex: -1, 'aria-hidden': 'true' });
     picker.addEventListener('change', () => onStyle({ color: picker.value }));
     const sample = (label: string, style: TextStyle) => h('span', richAttributes(style), label);
@@ -89,19 +89,24 @@ function styleMenu(onStyle: (style: TextStyle | null) => void): HTMLElement {
         { label: 'Otro color…', run: () => picker.click() },
         { label: sample('Negrita', { bold: true }), help: 'Ctrl+B', run: () => onStyle({ bold: true }) },
         { label: sample('Cursiva', { italic: true }), help: 'Ctrl+I', run: () => onStyle({ italic: true }) },
+        { label: 'Temblor', help: 'Letras que tiemblan', run: () => onStyle({ motion: 'temblor' }) },
+        { label: 'Onda', help: 'Letras que ondean', run: () => onStyle({ motion: 'onda' }) },
+        { label: 'Lento', help: 'Se escribe más despacio', run: () => onStyle({ slow: true }) },
+        { label: 'Pausa', help: 'Medio segundo, en el cursor', run: () => onMark('{p 0.5}') },
+        { label: 'Salto de línea', help: 'En el cursor', run: () => onMark('{br}') },
         { label: 'Quitar estilos', run: () => onStyle(null) },
     ]);
-    menu.querySelector('button')!.title = 'Color, negrita o cursiva para el texto seleccionado.';
+    menu.querySelector('button')!.title = 'Color, letra y movimiento para el texto seleccionado; pausas y saltos en el cursor.';
     menu.append(picker);
     return menu;
 }
 
 /** «Insertar», los favoritos y los estilos. No crece con el motor: lo demás se busca. */
-export function createInsertBar(container: HTMLElement, { onFind, onUse, onStyle }: {
-    onFind: () => void; onUse: (tool: Tool) => void; onStyle: (style: TextStyle | null) => void;
+export function createInsertBar(container: HTMLElement, { onFind, onUse, onStyle, onMark }: {
+    onFind: () => void; onUse: (tool: Tool) => void; onStyle: (style: TextStyle | null) => void; onMark: (tag: string) => void;
 }) {
     const find = h('button', { type: 'button', class: 'insert__find', title: 'Buscar cualquier acción por su nombre o por lo que hace', html: `${icon('plus')}Insertar <kbd>Ctrl+K</kbd>`, on: { click: onFind } });
-    const style = styleMenu(onStyle);
+    const style = styleMenu(onStyle, onMark);
     style.dataset.group = 'text';
     return {
         render(favorites: Tool[]) {

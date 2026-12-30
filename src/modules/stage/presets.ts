@@ -25,6 +25,10 @@ export const TIMING = Object.freeze({
     mood:       2000,
     /** Lo que tarda en cambiar el tiempo. */
     weather:    2500,
+    /** Lo que tarda un filtro en notarse del todo. */
+    filter:     800,
+    /** Un vídeo: entrada y salida. */
+    video:      400,
     /** Lo que se ve una mancha, hasta que se ha ido. */
     splat:      6000,
     /** Tarjetas: entrada, salida, y lo que se ven según las letras que tengan. */

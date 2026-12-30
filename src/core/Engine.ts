@@ -22,7 +22,7 @@ import { GameState, type AudioSettings, type SaveSlotId, type VisualState } from
 import { InstructionExecutor } from './InstructionExecutor.ts';
 import type { GameContent } from './content.ts';
 import type { SaveManager } from './SaveManager.ts';
-import type { Instruction } from './parser/Instruction.ts';
+import type { FilterLayer, Instruction } from './parser/Instruction.ts';
 import type {
     BacklogEntry,
     ChoiceResolver,
@@ -645,6 +645,8 @@ export class Dramaturge {
         if (visualState.bg) {
             await this.renderer.changeBackground(visualState.bg, 'none');
         }
+        if (visualState.cg) await this.#executor.restorePicture(visualState.cg);
+        for (const [layer, look] of Object.entries(visualState.filters ?? {})) this.renderer.setFilter(layer as FilterLayer, look, 0);
         if (visualState.camera) await this.renderer.moveCamera(visualState.camera, 0);
         if (visualState.motion) this.renderer.setBackgroundMotion(visualState.motion, true);
         if (visualState.frame) await this.renderer.setFrame(visualState.frame, 0);

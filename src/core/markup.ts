@@ -6,11 +6,18 @@
 /** Colores con nombre. Su significado lo decide cada novela; aquí solo son colores. */
 export const TEXT_COLORS = ['rojo', 'azul', 'dorado'] as const;
 
+/** Letras que se mueven mientras se leen. */
+export const TEXT_MOTIONS = ['temblor', 'onda'] as const;
+export type TextMotion = typeof TEXT_MOTIONS[number];
+
 export interface TextStyle {
     /** Nombre de `TEXT_COLORS` o color libre: `#a04040`. */
     color?: string;
     bold?: boolean;
     italic?: boolean;
+    motion?: TextMotion;
+    /** Se escribe más despacio. */
+    slow?: boolean;
 }
 
 /** Tramo con un mismo estilo. `text` ya no tiene etiquetas ni llaves escapadas. */
@@ -19,6 +26,10 @@ export interface Run {
     from: number;
     to: number;
     style: TextStyle;
+    /** Lo que se detiene la escritura aquí, en segundos. Sin texto. */
+    pause?: number;
+    /** Salto de línea escrito con `{br}`. */
+    isBreak?: boolean;
 }
 
 export interface MarkupProblem {
@@ -36,6 +47,9 @@ export interface Markup {
 
 /** `\{`, `{nombre}` o `{/nombre}`. */
 const TOKEN = /\\+\{|\{(\/?)([^{}]*)\}/g;
+/** `{p 0.5}`, en segundos. */
+const PAUSE = /^p (\d*\.?\d+)$/;
+const MAX_PAUSE = 30;
 const FREE_COLOR = /^color (#(?:[0-9a-f]{3}|[0-9a-f]{6}))$/i;
 
 /** Nombre con el que se cierra y estilo que pone; null si no es una etiqueta de estilo. */
@@ -43,17 +57,29 @@ function styleOf(tag: string): { name: string; style: TextStyle } | null {
     if (tag === 'b') return { name: tag, style: { bold: true } };
     if (tag === 'i') return { name: tag, style: { italic: true } };
     if ((TEXT_COLORS as readonly string[]).includes(tag)) return { name: tag, style: { color: tag } };
+    if ((TEXT_MOTIONS as readonly string[]).includes(tag)) return { name: tag, style: { motion: tag as TextMotion } };
+    if (tag === 'lento') return { name: tag, style: { slow: true } };
     const free = FREE_COLOR.exec(tag);
     return free && { name: 'color', style: { color: free[1].toLowerCase() } };
 }
+
+/** Las que no encierran nada: una pausa o un salto de línea. */
+function markOf(tag: string): Pick<Run, 'text' | 'pause' | 'isBreak'> | null {
+    if (tag === 'br') return { text: '\n', isBreak: true };
+    const pause = PAUSE.exec(tag);
+    return pause && { text: '', pause: Math.min(Number(pause[1]), MAX_PAUSE) };
+}
+export const isMark = ({ pause, isBreak }: Run) => pause !== undefined || Boolean(isBreak);
+
 /** Se cambia por su valor al leerse: `{flag.nombre}`, `{score}`, `{coins}`. */
 export const isValueTag = (tag: string) => /^(?:flag\.\w+|score|coins)$/.test(tag);
-const CLOSING = new Set<string>([...TEXT_COLORS, 'color', 'b', 'i']);
+const CLOSING = new Set<string>([...TEXT_COLORS, ...TEXT_MOTIONS, 'lento', 'color', 'b', 'i']);
 
 const sameStyle = (a: TextStyle, b: TextStyle) =>
-    a.color === b.color && Boolean(a.bold) === Boolean(b.bold) && Boolean(a.italic) === Boolean(b.italic);
+    a.color === b.color && Boolean(a.bold) === Boolean(b.bold) && Boolean(a.italic) === Boolean(b.italic)
+    && a.motion === b.motion && Boolean(a.slow) === Boolean(b.slow);
 
-export const isStyled = ({ color, bold, italic }: TextStyle) => Boolean(color || bold || italic);
+export const isStyled = ({ color, bold, italic, motion, slow }: TextStyle) => Boolean(color || bold || italic || motion || slow);
 
 export function parseMarkup(source: string): Markup {
     const runs: Run[] = [];
@@ -61,11 +87,12 @@ export function parseMarkup(source: string): Markup {
     const problems: MarkupProblem[] = [];
     const open: { name: string; style: TextStyle; tag: string }[] = [];
 
+    const styleNow = (): TextStyle => Object.assign({}, ...open.map((item) => item.style));
     const write = (text: string, from: number, to: number) => {
         if (from === to) return;
-        const style: TextStyle = Object.assign({}, ...open.map((item) => item.style));
+        const style = styleNow();
         const last = runs.at(-1);
-        if (last && last.to === from && sameStyle(last.style, style)) {
+        if (last && last.to === from && !isMark(last) && sameStyle(last.style, style)) {
             last.text += text;
             last.to = to;
         } else runs.push({ text, from, to, style });
@@ -89,7 +116,10 @@ export function parseMarkup(source: string): Markup {
             tags.push({ from, to });
         } else {
             const style = slash ? null : styleOf(name);
-            if (style) {
+            const mark = slash ? null : markOf(name);
+            if (mark) {
+                runs.push({ ...mark, from, to, style: styleNow() });
+            } else if (style) {
                 open.push({ ...style, tag });
                 tags.push({ from, to });
             } else {
@@ -119,6 +149,8 @@ const TAGS: { key: keyof TextStyle; open: (style: TextStyle) => string; close: (
     },
     { key: 'bold', open: () => '{b}', close: () => '{/b}' },
     { key: 'italic', open: () => '{i}', close: () => '{/i}' },
+    { key: 'motion', open: ({ motion }) => `{${motion}}`, close: ({ motion }) => `{/${motion}}` },
+    { key: 'slow', open: () => '{lento}', close: () => '{/lento}' },
 ];
 
 /** Escribe los trozos con las etiquetas justas y bien cerradas. `ends`: dónde acaba lo escrito de cada uno. */
@@ -146,9 +178,13 @@ function writePieces(pieces: Piece[]): { text: string; ends: number[] } {
     return { text, ends };
 }
 
+/** Una pausa o un salto van enteros en el trozo donde empiezan. */
 const cut = (source: string, runs: Run[], from: number, to: number): Piece[] => runs
-    .map((run) => ({ source: source.slice(Math.max(run.from, from), Math.max(Math.min(run.to, to), Math.max(run.from, from))), style: run.style }))
+    .map((run) => (isMark(run) ? { source: run.from >= from && run.from < to ? source.slice(run.from, run.to) : '', style: run.style } : textPiece(source, run, from, to)))
     .filter((piece) => piece.source);
+
+const textPiece = (source: string, run: Run, from: number, to: number): Piece =>
+    ({ source: source.slice(Math.max(run.from, from), Math.max(Math.min(run.to, to), Math.max(run.from, from))), style: run.style });
 
 /** Un tramo del texto con sus estilos completos, aunque empiece o acabe a mitad de uno. */
 export const sliceMarkup = (source: string, from: number, to = source.length): string =>

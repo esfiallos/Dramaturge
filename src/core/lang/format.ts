@@ -54,6 +54,9 @@ const screen = ({ effect, side, at }: Values) => {
     return words(uses.side && side, uses.at && at && `at ${at}`);
 };
 
+/** Un tinte sin color no dice nada: al elegirlo en el editor empieza por este, de noche. */
+const TINT = '#304080';
+
 type Writer = (values: Values) => string;
 
 const shake: Writer = (v) => words(`camera shake ${canonicalDuration(v.time)}`, v.intensity, v.nowait && 'nowait');
@@ -90,6 +93,10 @@ const WRITERS: Record<Exclude<MatchedInstruction['type'], 'UNKNOWN'> | 'COMMENT'
         v.flip && 'flip', v.order, timing(v)),
 
     BG_CHANGE: (v) => words(`bg.set ${v.target}`, v.effect || (v.time && 'fade'), screen(v), timing({ ...v, ease: undefined })),
+    CG_SHOW:   (v) => words(`cg show ${v.cgId}`, v.effect || (v.time && 'fade'), screen(v), timing({ ...v, ease: undefined })),
+    CG_HIDE:   (v) => words('cg hide', v.effect || (v.time && 'fade'), screen(v), timing({ ...v, ease: undefined })),
+    FILTER:    (v) => words(`filter ${v.kind}`, v.kind === 'tint' && (v.color || TINT), v.layer, v.time && canonicalDuration(v.time)),
+    VIDEO:     (v) => words(`video ${v.video}`, v.vol),
     BG_MOTION: (v) => `bg.motion ${v.motion}`,
     FRAME:     (v) => words(`frame ${v.style}`, v.time && canonicalDuration(v.time)),
     MOOD:      (v) => words(`mood ${v.mood}`, v.time && canonicalDuration(v.time)),
