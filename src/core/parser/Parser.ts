@@ -11,6 +11,7 @@ import type {
     FilterKind,
     FilterLayer,
     CondJumpInstruction,
+    DuelInstruction,
     Ease,
     FrameStyle,
     IfTestCondition,
@@ -170,7 +171,7 @@ function optionCondition(g: Groups, line: number): Condition | undefined {
 }
 
 /** Regla de una instrucción sin campos (`else`, `endif`, `end`). */
-function marker<T extends 'ELSE' | 'ENDIF' | 'END' | 'ENDCHOICE'>(type: T, regex: RegExp): ParseRule {
+function marker<T extends 'ELSE' | 'ENDIF' | 'END' | 'ENDCHOICE' | 'ENDDUEL'>(type: T, regex: RegExp): ParseRule {
     return { type, regex, build: (_groups, line) => ({ type, line }) };
 }
 
@@ -184,6 +185,8 @@ function storyTexts(instruction: MatchedInstruction): string[] {
     switch (instruction.type) {
         case 'DIALOGUE':
         case 'OPTION':
+        case 'ROUND':
+        case 'DUEL_OPTION':
         case 'INPUT':
         case 'NARRATE': return [instruction.text];
         case 'PUZZLE':  return [instruction.passText, instruction.failText];
@@ -377,6 +380,14 @@ const PARSE_RULES: ParseRule[] = [
         },
     },
     marker('ENDCHOICE', KDN_GRAMMAR.ENDCHOICE),
+    rule('DUEL', KDN_GRAMMAR.DUEL, g => ({
+        left: g.left, ...(g.leftPose && { leftPose: g.leftPose }), right: g.right, ...(g.rightPose && { rightPose: g.rightPose }), ...(g.time && { time: g.time }), rounds: [],
+    })),
+    rule('ROUND', KDN_GRAMMAR.ROUND, g => ({
+        ...(g.actor && { actor: g.actor }), ...(g.pose && { pose: g.pose }), text: g.text, ...(g.time && { time: g.time }),
+    })),
+    rule('DUEL_OPTION', KDN_GRAMMAR.DUEL_OPTION, g => ({ text: g.text, ...(g.ok && { ok: true as const }) })),
+    marker('ENDDUEL', KDN_GRAMMAR.ENDDUEL),
     marker('ELSE',  KDN_GRAMMAR.ELSE),
     marker('ENDIF', KDN_GRAMMAR.ENDIF),
 ];
@@ -395,8 +406,8 @@ const PARALLEL_CHILDREN: ReadonlySet<string> = new Set<ParallelChild['type']>([
  * Proceso en tres pases:
  *   1. **Match** — cada línea se compara contra `PARSE_RULES` en orden,
  *      produciendo un array plano de instrucciones tipadas.
- *   2. **Group** — cada `parallel … end` se pliega en una sola instrucción
- *      con las acciones que contiene.
+ *   2. **Group** — cada `duel … endduel` y cada `parallel … end` se pliegan en una sola
+ *      instrucción con lo que contienen.
  *   3. **Resolve** — los marcadores `IF/ELSE/ENDIF` y `CHOICE/OPTION/ENDCHOICE` se convierten en
  *      instrucciones de salto (`COND_JUMP` / `JUMP`) con índices absolutos.
  *      El Engine ejecuta saltos directamente sin conocer la estructura de bloques.
@@ -442,7 +453,7 @@ export class KParser {
         const diagnostics: Diagnostic[] = [];
 
         const matchedInstructions = this.#matchAllLines(scriptLines, diagnostics);
-        const groupedInstructions = this.#groupParallelBlocks(matchedInstructions, diagnostics);
+        const groupedInstructions = this.#groupParallelBlocks(this.#groupDuels(matchedInstructions, diagnostics), diagnostics);
         const instructions        = this.#compileConditionalBlocks(groupedInstructions, diagnostics);
 
         diagnostics.sort((a, b) => a.line - b.line || a.column - b.column);
@@ -467,7 +478,7 @@ export class KParser {
         }
 
         /** Bloques abiertos y cuántos niveles ocupa cada uno: una elección, dos dentro de una opción. */
-        const blocks: { isChoice: boolean; levels: number }[] = [];
+        const blocks: { isChoice: boolean; isDuel?: boolean; levels: number }[] = [];
         const depthNow = () => blocks.reduce((total, { levels }) => total + levels, 0);
         return all.map((entry) => {
             const { text, lineIndex, endLineIndex, isUnterminated } = entry;
@@ -480,13 +491,15 @@ export class KParser {
                 ? { type: 'COMMENT', text: text.replace(/^#\s?/, ''), line: lineIndex }
                 : isUnterminated
                     ? { type: 'UNKNOWN', raw: text, line: lineIndex }
-                    : this.#matchSingleLine(isEmptyText ? text.replace('""', '"-"') : text, lineIndex).instruction;
+                    : this.#matchSingleLine(isEmptyText ? text.replace('""', '"-"') : text, lineIndex, blocks.at(-1)?.isDuel).instruction;
             if (isEmptyText && 'text' in instruction) instruction.text = '';
 
             const { type } = instruction;
+            // Una elección no cabe en un duelo: es que falta su `endduel`.
+            if (type === 'CHOICE' && blocks.at(-1)?.isDuel) blocks.pop();
             const block = blocks.at(-1);
             let depth = depthNow();
-            if (block && !block.isChoice && ['END', 'ENDIF', 'ELSE', 'ELIF'].includes(type)) {
+            if (block && !block.isChoice && !block.isDuel && ['END', 'ENDIF', 'ELSE', 'ELIF'].includes(type)) {
                 depth--;
                 if (type !== 'ELSE' && type !== 'ELIF') blocks.pop();
             } else if (block?.isChoice && type === 'OPTION') {
@@ -496,6 +509,15 @@ export class KParser {
             } else if (block?.isChoice && type === 'ENDCHOICE') {
                 blocks.pop();
                 depth = depthNow();
+            } else if (block?.isDuel && type === 'ROUND') {
+                block.levels = 1;
+                depth = depthNow();
+                block.levels = 2;
+            } else if (block?.isDuel && type === 'ENDDUEL') {
+                blocks.pop();
+                depth = depthNow();
+            } else if (type === 'DUEL') {
+                blocks.push({ isChoice: false, isDuel: true, levels: 1 });
             } else if (type === 'PARALLEL' || type === 'CHOICE' || type.startsWith('IF_')) {
                 blocks.push({ isChoice: type === 'CHOICE', levels: 1 });
             }
@@ -513,6 +535,8 @@ export class KParser {
 
     #matchAllLines(lines: string[], diagnostics: Diagnostic[]): MatchedInstruction[] {
         const instructions: MatchedInstruction[] = [];
+        /** En un duelo, `option` es otra cosa. */
+        let inDuel = false;
 
         for (const { text, lineIndex, endLineIndex, column, isUnterminated } of this.#joinLogicalLines(lines)) {
             if (isUnterminated) {
@@ -527,8 +551,10 @@ export class KParser {
                 continue;
             }
 
-            const { instruction, rest } = this.#matchSingleLine(text, lineIndex);
+            const { instruction, rest } = this.#matchSingleLine(text, lineIndex, inDuel);
             instructions.push(instruction);
+            if (instruction.type === 'DUEL') inDuel = true;
+            else if (instruction.type === 'ENDDUEL' || instruction.type === 'CHOICE') inDuel = false;
 
             if (instruction.type === 'UNKNOWN') {
                 diagnostics.push(diagnoseUnknownLine(text, lineIndex + 1, column));
@@ -608,8 +634,9 @@ export class KParser {
      * Devuelve la primera que coincida, o tipo UNKNOWN si ninguna aplica,
      * y lo que haya sobrado al final de la línea.
      */
-    #matchSingleLine(trimmedLine: string, lineIndex: number): { instruction: MatchedInstruction; rest: string } {
+    #matchSingleLine(trimmedLine: string, lineIndex: number, inDuel = false): { instruction: MatchedInstruction; rest: string } {
         for (const parseRule of PARSE_RULES) {
+            if (parseRule.type === (inDuel ? 'OPTION' : 'DUEL_OPTION')) continue;
             const match = trimmedLine.match(parseRule.regex);
             if (!match) continue;
             return {
@@ -622,8 +649,74 @@ export class KParser {
     }
 
     // ─────────────────────────────────────────────────────────────────────────
-    // PASE 2 — Bloques `parallel`
+    // PASE 2 — Bloques `duel` y `parallel`
     // ─────────────────────────────────────────────────────────────────────────
+
+    /** Pliega cada `duel … endduel` en una instrucción con sus rondas. */
+    #groupDuels(instructions: MatchedInstruction[], diagnostics: Diagnostic[]): MatchedInstruction[] {
+        const output: MatchedInstruction[] = [];
+        let open: DuelInstruction | null = null;
+        let roundLine = 0;
+        /** Lo que no puede ir dentro se ejecuta después, para no perderlo. */
+        let misplaced: MatchedInstruction[] = [];
+
+        const problem = (line: number, message: string, suggestion: string, severity: Diagnostic['severity'] = 'error') =>
+            diagnostics.push({ line: line + 1, column: 1, severity, message, suggestion });
+        const checkRound = () => {
+            const round = open?.rounds.at(-1);
+            if (!round) return;
+            if (!round.options.some(({ ok }) => ok)) problem(roundLine, 'Esta ronda no se puede ganar: ninguna opción es la buena.', 'Escribe `ok` detrás de la correcta: `option "Esquivar" ok`.');
+            else if (round.options.length < 2) problem(roundLine, 'Esta ronda solo tiene una opción.', 'Con dos o tres hay algo que decidir.', 'warning');
+        };
+        const close = () => {
+            checkRound();
+            if (!open!.rounds.length) problem(open!.line, 'Este duelo no tiene rondas.', 'Añade al menos una: `round "¡Va a por ti!"`.');
+            output.push(open!, ...misplaced);
+            open = null;
+            misplaced = [];
+        };
+        const unclosed = () => {
+            problem(open!.line, 'Este `duel` no tiene `endduel`.', 'Cierra el bloque con `endduel` en su propia línea.');
+            close();
+        };
+
+        for (const instruction of instructions) {
+            const { type } = instruction;
+            if (type === 'DUEL') {
+                if (open) unclosed();
+                open = { ...instruction, rounds: [] };
+            } else if (type === 'ENDDUEL') {
+                if (open) close();
+                else problem(instruction.line, '`endduel` sin un `duel` abierto.', 'Sobra este `endduel`, o falta el `duel` que lo abre.');
+            } else if (type === 'ROUND') {
+                if (!open) {
+                    problem(instruction.line, '`round` fuera de un duelo.', 'Va dentro de un bloque `duel … endduel`.');
+                    continue;
+                }
+                checkRound();
+                const { type: _type, line, ...round } = instruction;
+                roundLine = line;
+                open.rounds.push({ ...round, options: [] });
+                if (round.actor && round.actor !== open.left && round.actor !== open.right) {
+                    problem(line, `${round.actor} no participa en este duelo.`, `Ataca ${open.left} o ${open.right}.`, 'warning');
+                }
+            } else if (type === 'DUEL_OPTION') {
+                const round = open?.rounds.at(-1);
+                if (!round) problem(instruction.line, 'Esta opción no es de ninguna ronda.', 'Ponla debajo de un `round`.');
+                else round.options.push({ text: instruction.text, ...(instruction.ok && { ok: true }) });
+            } else if (!open) {
+                output.push(instruction);
+            } else if (type === 'CHOICE') {
+                unclosed();
+                output.push(instruction);
+            } else {
+                misplaced.push(instruction);
+                if (type !== 'UNKNOWN') problem(instruction.line, 'Esta instrucción no puede ir dentro de un duelo.', 'Solo admite `round` y sus `option`. Muévela fuera del bloque.');
+            }
+        }
+        if (open) unclosed();
+        return output;
+    }
 
     /** Pliega cada `parallel … end` en una instrucción con sus acciones dentro. */
     #groupParallelBlocks(instructions: MatchedInstruction[], diagnostics: Diagnostic[]): MatchedInstruction[] {
@@ -833,7 +926,7 @@ export class KParser {
                 closeChoice(frame);
                 openBlocks.pop();
 
-            } else if (instruction.type !== 'END') { // los `end` ya se agruparon
+            } else if (instruction.type !== 'END' && instruction.type !== 'ENDDUEL' && instruction.type !== 'ROUND' && instruction.type !== 'DUEL_OPTION') { // ya se agruparon
                 const block = openBlocks.at(-1);
                 if (block && 'choice' in block && !block.choice.options.length && instruction.type !== 'UNKNOWN') {
                     problem(instruction.line, 'Esto no ocurrirá nunca: está antes de la primera `option`.', 'Muévelo antes de `choice` o dentro de una opción.');

@@ -21,13 +21,15 @@ const isIf = (type: string) => type.startsWith('IF_');
  */
 export function startAt(statements: Statement[], line: number): { prologue: string; line: number } {
     let index = statements.findIndex(({ endLine, instruction }) =>
-        endLine >= line && !['COMMENT', 'ELSE', 'ELIF', 'ENDIF', 'END', 'OPTION', 'ENDCHOICE'].includes(instruction.type));
+        endLine >= line && !['COMMENT', 'ELSE', 'ELIF', 'ENDIF', 'END', 'OPTION', 'ENDCHOICE', 'ENDDUEL'].includes(instruction.type));
     if (index === -1) return { prologue: '', line: 0 };
 
     // Dentro de un `parallel` se empieza por el bloque entero.
     for (let i = index; i >= 0 && statements[i].instruction.type !== 'END'; i--) {
         if (statements[i].instruction.type === 'PARALLEL') { index = i; break; }
     }
+    // Un duelo, igual: siempre desde el principio.
+    if (['ROUND', 'DUEL_OPTION'].includes(statements[index].instruction.type)) index = Math.max(statements.findLastIndex(({ instruction }, i) => i < index && instruction.type === 'DUEL'), 0);
     const target = statements[index];
 
     const before = branchTaken(statements, index);

@@ -65,6 +65,9 @@ export const KEYWORD_USAGE: Readonly<Record<string, string>> = {
     'choice':     '`choice`, solo, en su propia línea; dentro, sus `option`, y `endchoice` para cerrarlo',
     'option':     '`option "Texto"`, con una condición si quieres: `option "Abrir" if inventory.has llave`',
     'endchoice':  '`endchoice`, solo, en su propia línea',
+    'duel':       '`duel valeria vs detective 4s`; dentro, sus `round`, y `endduel` para cerrarlo',
+    'round':      '`round "¡Va a por tu izquierda!"`, con un tiempo propio si quieres: `round "¡Otra vez!" 2.5s`',
+    'endduel':    '`endduel`, solo, en su propia línea',
     'elif':       '`elif` y una condición, como en `if`: `elif score >= 100`',
     'input':      '`input flag.nombre "¿Cómo te llamas?"`, con `default:"Val"` si quieres',
     'else':       '`else`, solo, en su propia línea',
@@ -127,7 +130,7 @@ export function diagnoseUnknownLine(text: string, line: number, column: number):
     const firstWord = text.split(/\s+/)[0];
     const wordSpan  = { line, column, endColumn: column + firstWord.length };
 
-    if (/^(?:\w+:\w+|narrate|option|input\s+flag\.\w+)\s*""/.test(text)) {
+    if (/^(?:\w+:\w+|narrate|option|round|input\s+flag\.\w+)\s*""/.test(text)) {
         return {
             ...wordSpan,
             severity:   'warning',

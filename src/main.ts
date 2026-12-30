@@ -52,6 +52,7 @@ async function start() {
     engine.sceneLoader    = (target, transition) => sceneManager.goto(target, transition);
     engine.puzzleResolver = (puzzleId) => puzzleSystem.open(puzzleId);
     engine.choiceResolver = (question) => app.choose(question);
+    engine.duelResolver   = (duel) => app.fight(duel);
     engine.textResolver   = (question) => app.write(question);
     engine.coinNames      = ui.coins;
 

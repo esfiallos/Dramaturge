@@ -18,7 +18,7 @@ const instList = byId('inst-list'), stateView = byId('state-view'), eventLog = b
 const TYPE_LABELS: Record<Instruction['type'], string> = {
     DIALOGUE: 'Diálogo', NARRATE: 'Narración', PAWN_LOAD: 'Cargar personaje', SPRITE_SHOW: 'Mostrar', SPRITE_HIDE: 'Ocultar', SPRITE_MOVE: 'Mover',
     CAMERA_ZOOM: 'Acercar cámara', CAMERA_PAN: 'Desplazar cámara', CAMERA_ROLL: 'Inclinar cámara', CAMERA_SHAKE: 'Temblor', CAMERA_RESET: 'Restaurar cámara', PARALLEL: 'A la vez',
-    BG_CHANGE: 'Fondo', BG_MOTION: 'Fondo vivo', CG_SHOW: 'Ilustración', CG_HIDE: 'Quitar ilustración', FILTER: 'Filtro', VIDEO: 'Vídeo', CUSTOM: 'Comando propio', AUDIO: 'Audio', AUDIO_STOP: 'Parar audio', COND_JUMP: 'Condición', JUMP: 'Salto', PUZZLE: 'Puzzle', CHOICE: 'Elección', GOTO: 'Ir a escena', ACT: 'Acto', ENDING: 'Final',
+    BG_CHANGE: 'Fondo', BG_MOTION: 'Fondo vivo', CG_SHOW: 'Ilustración', CG_HIDE: 'Quitar ilustración', FILTER: 'Filtro', VIDEO: 'Vídeo', CUSTOM: 'Comando propio', AUDIO: 'Audio', AUDIO_STOP: 'Parar audio', COND_JUMP: 'Condición', JUMP: 'Salto', PUZZLE: 'Puzzle', CHOICE: 'Elección', DUEL: 'Duelo', GOTO: 'Ir a escena', ACT: 'Acto', ENDING: 'Final',
     SET_FLAG: 'Flag', ADD_VALUE: 'Sumar', INPUT: 'Pregunta', INVENTORY_ADD: 'Añadir objeto', INVENTORY_REMOVE: 'Quitar objeto', COINS: 'Dar monedas', WAIT: 'Pausa', UNLOCK: 'Desbloquear ilustración',
     FX_SHAKE: 'Temblor', FX_FLASH: 'Destello', FX_VIGNETTE: 'Viñeta', FX_SPLAT: 'Mancha', MOOD: 'Emoción', WEATHER: 'Clima', TEXT_MODE: 'Modo de texto', NVL_CLEAR: 'Página en blanco', FRAME: 'Marco', CARD: 'Presentar personaje', CARD_PLACE: 'Presentar lugar', REVEAL: 'Descubrir dato', UNKNOWN: 'No reconocida',
 };
@@ -43,6 +43,7 @@ function describe(inst: Instruction): string {
         case 'ACT':              return inst.title;
         case 'ENDING':           return inst.id ?? 'el que toque';
         case 'CHOICE':           return inst.options.map(({ text, targetIndex }) => `“${text}” → ${targetIndex}`).join(' | ');
+        case 'DUEL':             return `${inst.left} contra ${inst.right}, ${inst.rounds.length} rondas`;
         case 'AUDIO_STOP':
         case 'AUDIO':            return `${inst.audioType} ${inst.param ?? ''}`;
         case 'COND_JUMP':        return `${condition(inst.condition)}; si no → ${inst.targetIndex}`;

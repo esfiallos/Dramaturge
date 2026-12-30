@@ -45,6 +45,7 @@ Motor propio de novela visual (misterio, aventura, mundo fantástico). **Dramatu
 | Galería: datos / página (`/dev/gallery.html`) y sus reglas / qué ve el jugador | `public/gallery.json` / `dev/gallery.ts`, `dev/gallery/rules.ts` / `src/core/gallery.ts` |
 | Estilos del texto (`{rojo}`, `{b}`): reglas / pintarlos / colores | `src/core/markup.ts` / `src/modules/richText.ts` / `tokens.css`, `rich.css` |
 | Elecciones: panel del juego / ficha del editor | `src/ui/screens/game/ChoicePanel.ts`, `choice.css` / `dev/editor/inspector.ts` |
+| Duelos: rondas y tiempo / pantalla / escena de prueba | `src/modules/Duel.ts` (puro) / `src/ui/screens/game/DuelPanel.ts`, `duel.css` / `pruebas/duelo.dan` |
 | Transiciones: cuáles hay y qué admiten / telón / las de estilo anime / galería del editor | `src/core/parser/transitions.ts` / `src/modules/stage/curtain.ts` / `cuts.ts` / `dev/editor/transitions.ts` |
 | Ilustraciones (`cg`) y filtros / vídeo / texto animado y pausas | `src/modules/stage/Stage.ts`, `looks.ts`, `lookFilter.ts` / `video.ts` / `src/core/markup.ts`, `src/modules/Typewriter.ts`, `richText.ts` |
 | Clima (`weather`) / texto a página completa (`mode nvl`) y releer hacia atrás | `src/modules/stage/weather.ts` / `Engine.lookBack`, `InstructionExecutor.#typeOnPage`, `Renderer.showLine` |

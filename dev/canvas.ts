@@ -18,6 +18,7 @@ import { ScreenManager }    from '../src/ui/ScreenManager.ts';
 import { applyInterface }   from '../src/ui/theme.ts';
 import { TEXT_SIZES, loadTextSize, loadTextSpeed } from '../src/ui/preferences.ts';
 import { ChoicePanel }      from '../src/ui/screens/game/ChoicePanel.ts';
+import { DuelPanel }        from '../src/ui/screens/game/DuelPanel.ts';
 import { createStageView }  from '../src/ui/screens/game/GameScreen.ts';
 
 const channel = new BroadcastChannel('dan-debug');
@@ -45,7 +46,8 @@ async function boot() {
     let running: Dramaturge | undefined;
     const game = document.createElement('section');
     const choices = new ChoicePanel();
-    game.append(createStageView(() => { if (!choices.active) running?.next(); }, choices));
+    const duels = new DuelPanel();
+    game.append(createStageView(() => { if (!choices.active && !duels.active) running?.next(); }, choices, duels));
     const screens = new ScreenManager(document.getElementById('stage')!);
     screens.register({ name: 'game', root: game });
     screens.replace('game');
@@ -61,6 +63,7 @@ async function boot() {
     const sceneManager = new SceneManager(engine, parser);
     engine.puzzleResolver = (id) => puzzleSystem.open(id);
     engine.choiceResolver = (question) => choices.ask(question);
+    engine.duelResolver   = (duel) => duels.play(duel);
     engine.textResolver   = (question) => choices.askText(question);
     engine.coinNames      = ui.coins;
     engine.sceneLoader    = (target, transition) => sceneManager.goto(target, transition);
@@ -92,7 +95,7 @@ async function boot() {
     });
 
     document.addEventListener('keydown', (event) => {
-        if (choices.onKey(event) || choices.active) return;
+        if (choices.onKey(event) || choices.active || duels.onKey(event) || duels.active) return;
         if (event.code === 'ArrowLeft' && !puzzles.active) return void engine.lookBack();
         if (puzzles.active || (event.code !== 'Space' && event.code !== 'Enter')) return;
         if ((event.target as Element).closest('input, button, a')) return;

@@ -70,7 +70,7 @@ export function noteSpan(source: string, { from, to }: Statement): { from: numbe
 function depthAfter(statement: Statement | undefined): number {
     if (!statement) return 0;
     const { type } = statement.instruction;
-    return statement.depth + (type.startsWith('IF_') || ['ELSE', 'ELIF', 'PARALLEL', 'CHOICE', 'OPTION'].includes(type) ? 1 : 0);
+    return statement.depth + (type.startsWith('IF_') || ['ELSE', 'ELIF', 'PARALLEL', 'CHOICE', 'OPTION', 'DUEL', 'ROUND'].includes(type) ? 1 : 0);
 }
 
 /** Sangría que corresponde a la posición, según el bloque en que está. */
@@ -374,6 +374,22 @@ export function addOption(source: string, statements: Statement[], statement: St
     return { from, to: from, insert, cursor: from + insert.indexOf('"\n') + 1 };
 }
 
+/** Añade una ronda a un duelo o una respuesta a una ronda, detrás de lo que está elegido. */
+export function addToDuel(source: string, statements: Statement[], statement: Statement, type: 'ROUND' | 'DUEL_OPTION'): Edit {
+    const index = indexIn(statements, statement);
+    const own = statement.instruction.type;
+    const next = own === 'DUEL_OPTION' ? statements[index + 1]
+        : statements.slice(index + 1).find(({ depth }) => depth <= statement.depth);
+    const depth = statement.depth + (own === type ? 0 : 1);
+    const { initial } = COMMANDS.find((command) => command.type === type)!;
+    const line = INDENT.repeat(depth) + formatInstruction(type, initial);
+    const inside = INDENT.repeat(depth + 1);
+    const block = type === 'ROUND' ? [line, `${inside}option "Primera respuesta" ok`, `${inside}option "Segunda respuesta"`].join('\n') : line;
+    const from = next ? lineStart(source, next.from) : source.length;
+    const before = next || source.endsWith('\n') ? '' : '\n';
+    return { from, to: from, insert: `${before}${block}${next ? '\n' : ''}`, cursor: from + before.length + line.length };
+}
+
 /** Añade otro caso (`elif`) a una condición, justo antes del siguiente. Null si el bloque no se cierra. */
 export function addCase(source: string, statements: Statement[], statement: Statement): Edit | null {
     const next = statements.slice(indexIn(statements, statement) + 1)
@@ -404,6 +420,11 @@ export function remove(source: string, statements: Statement[], statement: State
     if (type === 'OPTION') {
         // Sin su opción, lo de dentro pasaría a la anterior.
         doomed.push(...statements.slice(index + 1, optionEnd(statements, index)));
+    } else if (type === 'DUEL' || type === 'ROUND') {
+        // Sus respuestas no valen nada fuera.
+        const rest = statements.slice(index + 1);
+        const end = rest.findIndex((s) => s.depth <= statement.depth);
+        doomed.push(...rest.slice(0, end === -1 ? rest.length : end + (type === 'DUEL' && rest[end].instruction.type === 'ENDDUEL' ? 1 : 0)));
     } else if (type === 'CHOICE') {
         const rest = statements.slice(index + 1);
         const end = rest.findIndex((s) => s.depth === statement.depth && s.instruction.type === 'ENDCHOICE');
@@ -461,11 +482,13 @@ export function initialValues(command: Command, before: Statement[], content: Pr
             // Entra quien no está; se mueve o sale quien está; para lo demás, el último que actuó.
             const present = onStage.size ? onStage : new Set(content.carried);
             const mustBeThere = command.id === 'move' || command.id === 'hide';
-            const last = used.findLast((instruction) => 'actor' in instruction
+            const last = used.findLast((instruction) => 'actor' in instruction && instruction.actor
                 && (!mustBeThere || present.size === 0 || present.has(instruction.actor))) as { actor: string } | undefined;
             const fresh = command.id === 'show' ? content.actors.find(({ id }) => !onStage.has(id))?.id
                 : mustBeThere && !last ? [...present][0] : undefined;
-            values[key] = fresh ?? last?.actor ?? pick(content.actors.map(({ id }) => id));
+            // En un duelo, dos distintos: primero, quienes están en escena.
+            const rivals = command.id === 'duel' && [...new Set([...present, ...content.actors.map(({ id }) => id)])];
+            values[key] = rivals ? rivals[key === 'right' ? 1 : 0] ?? pick(rivals) : fresh ?? last?.actor ?? pick(content.actors.map(({ id }) => id));
         } else if (kind === 'pose') {
             const last = used.findLast((i) => 'pose' in i && i.actor === values.actor) as { pose: string } | undefined;
             values[key] = last?.pose ?? pick(content.actors.find(({ id }) => id === values.actor)?.poses ?? []);
@@ -528,7 +551,8 @@ export function addEntrance(source: string, statements: Statement[], statement: 
 
 /** Quien habla o entra: tiene que estar en el reparto. */
 export const actorsIn = (statements: Statement[]): Set<string> => new Set(statements.flatMap(({ instruction }) =>
-    (instruction.type === 'DIALOGUE' || instruction.type === 'SPRITE_SHOW' ? [instruction.actor] : [])));
+    (instruction.type === 'DIALOGUE' || instruction.type === 'SPRITE_SHOW' ? [instruction.actor]
+        : instruction.type === 'DUEL' ? [instruction.left, instruction.right] : [])));
 export const castOf = (statements: Statement[]): string[] => [...new Set(statements.flatMap(({ instruction }) =>
     (instruction.type === 'PAWN_LOAD' ? instruction.names : [])))];
 

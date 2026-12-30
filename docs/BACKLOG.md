@@ -162,6 +162,7 @@ A 3 pts/semana, **el MVP (solo Must) son ~53 sprints ≈ 12–13 meses** (el edi
 | ✅ DRM-081 | Guía "Cómo crear un puzzle custom" | 1 | M | P1 | `EXTENSIONES.md`, con «Interruptores» y «Latido» de ejemplo. |
 | ✅ DRM-147 | Cifrados cómodos de jugar | 2 | S | — | El mensaje se lee al girar el disco; sus signos se tocan; el cuaderno tiene teclado propio y avisa de letras repetidas. |
 | ✅ DRM-148 | Objetos con nombre, imagen y descripción | 3 | M | — | Página «Objetos»; inventario en la barra, en Pausa y con la tecla `I`; se eligen de una lista en el guion y en los acertijos; aviso si uno no existe. |
+| ✅ DRM-149 | Duelos rápidos con tiempo límite | 3 | M | — | `duel` con rondas de 2 o 3 opciones; al fallar se repite entero; la pausa detiene el tiempo; ajuste de más tiempo o sin límite; fichas en el editor. |
 | DRM-080 | Archivo de puzzles en el menú | 3 | S | P8 | Lista de resueltos con su puntaje; rejugar sin afectar la partida. |
 
 ## E6 — Progresión y finales

@@ -289,6 +289,7 @@ Ver [`docs/ARQUITECTURA.md`](docs/ARQUITECTURA.md) para el schema completo y reg
 - Modo automático — avanza solo a velocidad configurable
 - Modo skip — salta hasta el punto de mayor progreso y para solo
 - Backlog — historial de diálogos estilo Umineko (tecla `L`, máx 80 entradas)
+- Duelos — responder a tiempo, con ajuste de más tiempo o sin límite
 - Objetos — lo que lleva el jugador, con imagen y descripción (tecla `I`)
 
 **Audio:**

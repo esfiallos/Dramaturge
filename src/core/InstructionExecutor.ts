@@ -23,6 +23,7 @@ import { conditionHolds } from './conditions.ts';
 import { asText, valuesIn, withValues } from './values.ts';
 import { pickEnding } from './endings.ts';
 import { parseDuration } from './duration.ts';
+import { TIMING } from '../modules/stage/presets.ts';
 import { t } from './i18n.ts';
 import { lookUp } from './items.ts';
 import { splitArgs, storyCommand } from './storyCommands.ts';
@@ -250,6 +251,7 @@ export class InstructionExecutor {
 
         PUZZLE: (instruction) => this.#openAndResolvePuzzle(instruction),
         CHOICE: (instruction) => this.#offerChoice(instruction),
+        DUEL:   (instruction) => this.#fight(instruction),
         GOTO:   (instruction) => this.#navigateToScene(instruction),
         ENDING: (instruction) => this.#goToEnding(instruction),
 
@@ -818,6 +820,40 @@ export class InstructionExecutor {
         const picked = options[index] ?? options[0];
         this.#remember({ speaker: null, text: this.#read(picked.text).text, chosen: true });
         return { jump: picked.targetIndex };
+    }
+
+    /** Un duelo no cambia la partida: al cargar en medio, empieza de nuevo. */
+    async #fight(duel: InstructionOf<'DUEL'>): Promise<DispatchResult> {
+        // Una ronda sin respuesta buena encerraría al jugador.
+        const rounds = duel.rounds.filter(({ options }) => options.some(({ ok }) => ok));
+        if (rounds.length < duel.rounds.length || !rounds.length) console.warn(`[Executor] duel (línea ${duel.line + 1}): hay rondas que no se pueden ganar, o no hay ninguna. Se saltan.`);
+        const resolver = this.#hooks.getDuelResolver();
+        if (!resolver) console.warn('[Executor] duel: duelResolver no inyectado. Saltando.');
+        if (!rounds.length || !resolver) return 'next';
+
+        const epoch = this.#epoch;
+        this.#hooks.stopSkip();
+        const [left, right] = await Promise.all([this.#getOrLoadCharacter(duel.left), this.#getOrLoadCharacter(duel.right)]);
+        await this.#clearCenter();
+        if (epoch !== this.#epoch) return 'wait';
+
+        const { sprites } = this.#hooks.getState().visualState;
+        /** Con la pose que se pide o, si no, la que tenga en escena. */
+        const spriteOf = (character: Character | null, pose?: string) => (!character ? null
+            : (!pose && Object.values(sprites).find(({ actorId }) => actorId === character.id)?.path) || character.findSprite(pose));
+        const start = { left: spriteOf(left, duel.leftPose), right: spriteOf(right, duel.rightPose) };
+        await resolver({
+            left: left?.name ?? duel.left, right: right?.name ?? duel.right,
+            rounds: rounds.map(({ actor, pose, text, time, options }) => {
+                const attacker = actor === duel.left && duel.left !== duel.right ? 'left' : 'right';
+                return {
+                    attacker, text: this.#read(text).text, ms: time ?? duel.time ? parseDuration((time ?? duel.time)!) : TIMING.duel,
+                    sprites: { ...start, ...(pose && { [attacker]: spriteOf(attacker === 'left' ? left : right, pose) }) },
+                    options: options.map((option) => ({ text: this.#read(option.text).text, ok: Boolean(option.ok) })),
+                };
+            }),
+        });
+        return epoch === this.#epoch ? 'next' : 'wait';
     }
 
     /** La narración y la página ocupan el centro, donde se responde: se retiran y se leen con la pregunta. */

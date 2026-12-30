@@ -411,6 +411,38 @@ export interface OptionMarker extends Base<'OPTION'> {
 
 export type EndchoiceMarker = Base<'ENDCHOICE'>;
 
+export type DuelSide = 'left' | 'right';
+
+/** Una opción de una ronda. `ok`: es una de las buenas. */
+export interface DuelOption {
+    text: string;
+    ok?: true;
+}
+
+/** `round detective:idea "¡Por arriba!" 2.5s`: quién ataca y con qué pose, qué se lee y cuánto hay para responder. */
+export interface DuelRound {
+    actor?: string;
+    pose?: string;
+    text: string;
+    time?: string;
+    options: DuelOption[];
+}
+
+/** `duel valeria vs detective 4s … endduel`: responder a tiempo a todas las rondas. Al fallar se repite entero. */
+export interface DuelInstruction extends Base<'DUEL'> {
+    left: string;
+    leftPose?: string;
+    right: string;
+    rightPose?: string;
+    /** Para responder a cada ronda que no diga otra cosa. */
+    time?: string;
+    rounds: DuelRound[];
+}
+
+export interface RoundMarker extends Base<'ROUND'>, Omit<DuelRound, 'options'> {}
+export interface DuelOptionMarker extends Base<'DUEL_OPTION'>, DuelOption {}
+export type EndduelMarker = Base<'ENDDUEL'>;
+
 /** `elif score >= 10` */
 export interface ElifMarker extends Base<'ELIF'>, Pick<IfTestCondition, 'when' | 'test'> {}
 export type ElseMarker  = Base<'ELSE'>;
@@ -480,6 +512,7 @@ export type ExecutableInstruction =
     | WaitInstruction
     | PuzzleInstruction
     | ChoiceInstruction
+    | DuelInstruction
     | GotoInstruction
     | ActInstruction
     | EndingInstruction
@@ -502,6 +535,9 @@ export type MatchedInstruction =
     | EndMarker
     | OptionMarker
     | EndchoiceMarker
+    | RoundMarker
+    | DuelOptionMarker
+    | EndduelMarker
     | UnknownInstruction;
 
 /** Instrucción final que produce `KParser.parse()` y ejecuta el motor. */

@@ -467,6 +467,33 @@ Muestra las opciones y espera. Solo ocurre lo que hay bajo la elegida, hasta la 
 - **Al cargar** una partida guardada en una elección, se vuelve a la frase que hace la pregunta.
 - **Teclado:** flechas y Enter, o el número de la opción.
 
+### Duelos
+
+```
+duel valeria vs detective 4s
+    round "¡Va a por tu izquierda!"
+        option "Esquivar" ok
+        option "Bloquear"
+        option "Atacar"
+    round detective:idea "¡Ahora por arriba!" 2.5s
+        option "Agacharse" ok
+        option "Saltar"
+endduel
+```
+
+La pantalla se parte en dos, un personaje a cada lado. En cada ronda se lee un ataque y hay que responder antes de que se vacíe la barra. Es obligatorio: solo se sigue al ganar. Al fallar, o si se acaba el tiempo, **Intentar de nuevo** vuelve a la primera ronda.
+
+- **Respuesta buena:** `ok` detrás de la opción. Puede haber varias; sin ninguna, el editor avisa.
+- **Tiempo:** el de `duel` vale para todas las rondas; cada `round` puede llevar el suyo. Sin nada, 4 s. Empieza a contar cuando salen las opciones.
+- **Quién ataca:** el de la derecha. Para que sea el otro, o para cambiar su pose: `round valeria:triste "…"`.
+- **Poses:** `duel valeria:triste vs detective:idea`. Sin pose, la que tengan en escena. No hace falta que hayan entrado.
+- **Las opciones cambian de orden** en cada intento: la pista tiene que estar en el texto o en la pose.
+- **La pausa** detiene el tiempo. Al cargar una partida guardada en un duelo, empieza de nuevo.
+- **Ajustes:** el jugador puede pedir el doble de tiempo o jugar sin límite.
+- Dentro solo van `round` y sus `option`. Lo que pase al ganar se escribe detrás de `endduel`.
+
+Para probarlo: `pruebas/duelo`.
+
 ### Puzzle
 
 ```
