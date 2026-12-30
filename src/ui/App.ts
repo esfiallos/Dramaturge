@@ -21,7 +21,7 @@ import type { SceneManager } from '../core/SceneManager.js';
 import type { AudioSettings, GameState, SaveSlotId } from '../core/State.ts';
 import { loadSeen, saveSeen, tapestry, type StoryMoment } from '../core/story.ts';
 import { conditionMet, pickTitle, type TitleCondition, type TitleProgress, type TitleVersion } from '../core/titles.ts';
-import type { AudioManager } from '../modules/Audio.js';
+import type { AudioManager } from '../modules/Audio.ts';
 import type { PuzzleSystem } from '../modules/PuzzleSystem.ts';
 import type { Novel } from '../novel.ts';
 import type { Loading } from './components/Loading.ts';
@@ -454,7 +454,7 @@ export class App {
         await this.#exclusive(t('Preparando la historia…'), async () => {
             audio.unlock();
             this.#clearGame();
-            audio.stopBGM(400);
+            audio.stopAll(400);
             await this.#loadScene(scene);
             this.#enterGame();
             void engine.next();
@@ -487,6 +487,8 @@ export class App {
 
             audio.unlock();
             this.#clearGame();
+            audio.pauseUnduck();
+            audio.stopSE(undefined, 200);
             if (!saved.visualState?.bgm) audio.stopBGM(200);
             const file = saved.currentFile;
             await this.#loadScene(file.replace(/\.dan$/, ''));
@@ -527,7 +529,7 @@ export class App {
         await this.#exclusive(t('Guardando…'), async () => {
             this.#stopReading();
             await engine.saveToSlot('autosave');
-            audio.stopBGM(250);
+            audio.stopAll(250);
             this.#clearGame();
             await this.#showTitle();
         });

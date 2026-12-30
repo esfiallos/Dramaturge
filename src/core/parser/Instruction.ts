@@ -147,12 +147,22 @@ export interface RevealInstruction extends Base<'REVEAL'> {
     fact: string;
 }
 
-/** `audio.bgm play[track_01] 0.4` */
+/** `audio.bgm play[track_01] 0.4 fade 2s`, `audio.se loop[rain]` */
 export interface AudioInstruction extends Base<'AUDIO'> {
     audioType: 'bgm' | 'se';
-    action: string;
+    /** `loop`, solo en sonidos: se repite hasta que se pare. La música siempre se repite. */
+    action: 'play' | 'loop';
     param: string;
     vol?: string;
+    /** Duración del fundido. */
+    time?: string;
+}
+
+/** `audio.bgm stop 2s`, `audio.se stop[rain]`. Un `se` sin nombre los para todos. */
+export interface AudioStopInstruction extends Base<'AUDIO_STOP'> {
+    audioType: 'bgm' | 'se';
+    param?: string;
+    time?: string;
 }
 
 // ─── Control de flujo ─────────────────────────────────────────────────────────
@@ -381,7 +391,7 @@ export type StageInstruction =
     | CardPlaceInstruction;
 
 /** Lo que puede ir dentro de `parallel`. */
-export type ParallelChild = StageInstruction | AudioInstruction;
+export type ParallelChild = StageInstruction | AudioInstruction | AudioStopInstruction;
 
 /** Instrucciones que ejecuta el motor tal cual salen del primer pase. */
 export type ExecutableInstruction =
@@ -393,6 +403,7 @@ export type ExecutableInstruction =
     | TextModeInstruction
     | NvlClearInstruction
     | AudioInstruction
+    | AudioStopInstruction
     | WaitInstruction
     | PuzzleInstruction
     | ChoiceInstruction

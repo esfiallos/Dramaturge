@@ -8,7 +8,7 @@ const LASTING = new Set<string>([
     'PAWN_LOAD', 'SPRITE_SHOW', 'SPRITE_HIDE', 'SPRITE_MOVE', 'BG_CHANGE', 'BG_MOTION', 'FX_VIGNETTE', 'FRAME', 'MOOD', 'WEATHER', 'TEXT_MODE',
     'CARD', 'REVEAL', // abren la ficha; al preparar la escena la tarjeta no se ve
     'CAMERA_ZOOM', 'CAMERA_PAN', 'CAMERA_ROLL', 'CAMERA_RESET',
-    'ACT', 'SET_FLAG', 'INVENTORY_ADD', 'INVENTORY_REMOVE', 'COINS',
+    'AUDIO_STOP', 'ACT', 'SET_FLAG', 'INVENTORY_ADD', 'INVENTORY_REMOVE', 'COINS',
 ]);
 
 const isIf = (type: string) => type.startsWith('IF_');
@@ -38,7 +38,7 @@ export function startAt(statements: Statement[], line: number): { prologue: stri
             // Al hablar cambia la pose: se recuerda en su última entrada.
             const entrance = prologue.findLast((item) => item.type === 'SPRITE_SHOW' && item.values.actor === instruction.actor);
             if (entrance) entrance.values.pose = instruction.pose;
-        } else if (LASTING.has(type) || (type === 'AUDIO' && instruction.audioType === 'bgm')) {
+        } else if (LASTING.has(type) || (type === 'AUDIO' && (instruction.audioType === 'bgm' || instruction.action === 'loop'))) {
             prologue.push({ type: type as WritableType, values: valuesOf(instruction) });
         }
     }

@@ -19,7 +19,7 @@ import { loadGallery }      from './core/gallery.ts';
 import { loadMoved }        from './core/moved.ts';
 import { loadStory }        from './core/story.ts';
 import { loadTitles }       from './core/titles.ts';
-import { AudioManager }     from './modules/Audio.js';
+import { AudioManager }     from './modules/Audio.ts';
 import { PuzzleSystem }     from './modules/PuzzleSystem.ts';
 import { Renderer }         from './modules/Renderer.ts';
 import { NOVEL }            from './novel.ts';

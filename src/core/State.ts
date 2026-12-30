@@ -66,6 +66,8 @@ export interface VisualState {
     mode: TextboxMode | null;
     /** BGM activo o null */
     bgm: ActiveBgmState | null;
+    /** Sonidos en bucle, con su volumen. Ausente = ninguno. */
+    loops?: Record<string, number>;
     camera?: CameraSnapshot;
     vignette?: boolean;
     /** Movimiento continuo del fondo. Ausente = quieto. */
@@ -252,6 +254,7 @@ export class GameState {
             sprites: snapshot.visualState?.sprites ?? {},
             mode:    snapshot.visualState?.mode    ?? null,
             bgm:     snapshot.visualState?.bgm     ?? null,
+            ...(snapshot.visualState?.loops && { loops: { ...snapshot.visualState.loops } }),
             ...(snapshot.visualState?.camera && { camera: { ...snapshot.visualState.camera } }),
             ...(snapshot.visualState?.vignette && { vignette: true }),
             ...(snapshot.visualState?.motion && { motion: snapshot.visualState.motion }),
@@ -351,6 +354,7 @@ export class GameState {
                 sprites: { ...this.visualState.sprites },
                 mode:    this.visualState.mode,
                 bgm:     this.visualState.bgm ? { ...this.visualState.bgm } : null,
+                ...(this.visualState.loops && { loops: { ...this.visualState.loops } }),
                 ...(this.visualState.camera && { camera: { ...this.visualState.camera } }),
                 ...(this.visualState.vignette && { vignette: true }),
                 ...(this.visualState.motion && { motion: this.visualState.motion }),

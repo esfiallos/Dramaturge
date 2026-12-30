@@ -94,7 +94,8 @@ const WRITERS: Record<Exclude<MatchedInstruction['type'], 'UNKNOWN'> | 'COMMENT'
     CARD_PLACE: (v) => words(`card place ${v.place}`, timing({ ...v, ease: undefined })),
     REVEAL:     (v) => `reveal ${v.actor}.${v.fact}`,
 
-    AUDIO:     (v) => words(`audio.${v.audioType} ${v.action || 'play'}[${v.param}]`, v.vol),
+    AUDIO:     (v) => words(`audio.${v.audioType} ${v.action || 'play'}[${v.param}]`, v.vol, v.time && `fade ${canonicalDuration(v.time)}`),
+    AUDIO_STOP: (v) => words(`audio.${v.audioType} stop${v.param ? `[${v.param}]` : ''}`, v.time && canonicalDuration(v.time)),
 
     CAMERA_ZOOM:  (v) => words(`camera zoom ${v.zoom}`, v.target && `at ${v.target}`, timing(v)),
     CAMERA_PAN:   (v) => words(`camera pan to ${v.x} ${v.y}`, timing(v)),

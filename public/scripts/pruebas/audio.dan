@@ -1,0 +1,16 @@
+# Prueba de música y sonidos. Escena de ensayo: no es parte de la historia.
+pawn valeria
+
+bg.set forest fade 1s
+show valeria:neutral at center fade
+
+audio.se loop[rain_ambience] 0.5 fade 2s
+valeria:neutral "Empieza a llover, y no va a parar sola."
+audio.bgm play[track_01] 0.4 fade 3s
+valeria:neutral "La música entra poco a poco. La lluvia sigue debajo."
+audio.bgm play[track_01] 0.15 fade 1s
+valeria:neutral "Ahora suena más baja, sin volver a empezar."
+audio.se stop[rain_ambience] 2s
+valeria:neutral "Escampa."
+audio.bgm stop 3s
+valeria:triste "Y silencio."

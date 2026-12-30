@@ -8,7 +8,7 @@ import { KParser }          from '../src/core/parser/Parser.ts';
 import { startAt }          from '../src/core/lang/startAt.ts';
 import { SceneManager }     from '../src/core/SceneManager.js';
 import { GameState }        from '../src/core/State.ts';
-import { AudioManager }     from '../src/modules/Audio.js';
+import { AudioManager }     from '../src/modules/Audio.ts';
 import { PuzzleSystem }     from '../src/modules/PuzzleSystem.ts';
 import { Renderer }         from '../src/modules/Renderer.ts';
 import { NOVEL }            from '../src/novel.ts';

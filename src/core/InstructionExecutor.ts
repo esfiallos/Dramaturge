@@ -18,6 +18,7 @@
 //   4. Aquí                  — handler en #handlers (si falta, no compila)
 
 import { Character } from './models/Character.ts';
+import { baseName, NORMAL_VOLUME } from './audio.ts';
 import { ruleHolds } from './conditions.ts';
 import { pickEnding } from './endings.ts';
 import { parseDuration } from './duration.ts';
@@ -58,7 +59,7 @@ function buildAssetUrl(relativePath: string): string {
 // ─── InstructionExecutor ──────────────────────────────────────────────────────
 
 /** Se posan mientras la historia sigue. */
-const AMBIENT: ReadonlySet<string> = new Set<ParallelChild['type']>(['AUDIO', 'FX_VIGNETTE', 'FX_SPLAT', 'BG_MOTION', 'FRAME', 'MOOD', 'WEATHER']);
+const AMBIENT: ReadonlySet<string> = new Set<ParallelChild['type']>(['AUDIO', 'AUDIO_STOP', 'FX_VIGNETTE', 'FX_SPLAT', 'BG_MOTION', 'FRAME', 'MOOD', 'WEATHER']);
 
 /** Altura de la cara si el Renderer no la conoce. */
 const USUAL_FACE_HEIGHT = 0.6;
@@ -219,6 +220,10 @@ export class InstructionExecutor {
             this.#playAudio(instruction);
             return 'next';
         },
+        AUDIO_STOP: async (instruction) => {
+            this.#stopAudio(instruction);
+            return 'next';
+        },
 
         // ── Diálogo y narración ────────────────────────────────────────────
 
@@ -328,6 +333,7 @@ export class InstructionExecutor {
 
         await Promise.all(instructions.map(async (instruction) => {
             if (instruction.type === 'AUDIO') return this.#playAudio(instruction);
+            if (instruction.type === 'AUDIO_STOP') return this.#stopAudio(instruction);
             const started = await this.#start(instruction);
             if (started && waits(instruction)) await started.finished;
         }));
@@ -525,14 +531,32 @@ export class InstructionExecutor {
         return character;
     }
 
-    #playAudio({ audioType, param, vol }: InstructionOf<'AUDIO'>): void {
+    #playAudio({ audioType, action, param, vol, time }: InstructionOf<'AUDIO'>): void {
+        const { visualState } = this.#hooks.getState();
+        const volume = vol !== undefined ? parseFloat(vol) : NORMAL_VOLUME[audioType];
         if (audioType === 'bgm') {
-            const volume = vol !== undefined ? parseFloat(vol) : 0.5;
-            this.#audio.playBGM(param, volume);
-            this.#hooks.getState().visualState.bgm = { track: param, vol: volume };
-        } else {
-            this.#audio.playSE(param, vol !== undefined ? parseFloat(vol) : 0.8);
+            this.#audio.playBGM(param, volume, this.#ms(time));
+            visualState.bgm = { track: param, vol: volume };
+        } else if (action === 'loop') {
+            this.#audio.playLoop(param, volume, this.#ms(time));
+            visualState.loops = { ...visualState.loops, [baseName(param)]: volume };
+        } else if (!this.#hooks.getSkipMode()) {
+            // Al saltar no: sonarían todos amontonados.
+            this.#audio.playSE(param, volume, this.#ms(time));
         }
+    }
+
+    #stopAudio({ audioType, param, time }: InstructionOf<'AUDIO_STOP'>): void {
+        const { visualState } = this.#hooks.getState();
+        if (audioType === 'bgm') {
+            this.#audio.stopBGM(this.#ms(time));
+            visualState.bgm = null;
+            return;
+        }
+        this.#audio.stopSE(param, this.#ms(time));
+        const { [baseName(param ?? '')]: _stopped, ...rest } = visualState.loops ?? {};
+        if (param && Object.keys(rest).length) visualState.loops = rest;
+        else delete visualState.loops;
     }
 
     // ─────────────────────────────────────────────────────────────────────────
