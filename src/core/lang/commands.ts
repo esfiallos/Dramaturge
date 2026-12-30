@@ -5,12 +5,14 @@
 // editor. Añadir un comando al lenguaje incluye añadirlo aquí.
 
 import { AUDIO_FADE } from '../audio.ts';
+import { testText } from '../conditions.ts';
+import { parseTest } from '../parser/conditionParser.ts';
 import { SLOT_X } from '../stagePosition.ts';
 import { plainText } from '../markup.ts';
 import { TIMING } from '../../modules/stage/presets.ts';
 import { isScreenEffect, TRANSITIONS, type ScreenEffect } from '../parser/transitions.ts';
 import type { Statement } from '../parser/Parser.ts';
-import { EMPTY_TITLE, formatInstruction, INDENT, titleSpan, type Values, type WritableType } from './format.ts';
+import { EMPTY_TITLE, formatInstruction, INDENT, TEST_EXAMPLE, titleSpan, type Values, type WritableType } from './format.ts';
 
 export type Group = 'text' | 'actor' | 'scene' | 'camera' | 'audio' | 'puzzle' | 'logic' | 'note';
 
@@ -32,6 +34,8 @@ export interface Field {
     min?: number;
     max?: number;
     step?: number;
+    /** Se aplica al salir del campo: a medias querría decir otra cosa. */
+    late?: boolean;
     /** Solo se muestra si se cumple. */
     when?: (values: Values) => boolean;
 }
@@ -146,7 +150,12 @@ const SCREEN_FIELDS: Field[] = [
     })),
 ];
 const FLAG_KEY: Field = { key: 'key', label: 'Dato', kind: 'name', help: 'Un nombre para recordarlo, sin espacios: miki_confio.' };
-const FLAG_VALUE: Field = { key: 'value', label: 'Valor', kind: 'name', help: 'true (sí), false (no), un número o una palabra.' };
+const FLAG_VALUE: Field = { key: 'value', label: 'Valor', kind: 'line', help: 'true (sí), false (no), un número o un texto.' };
+const WHEN: Field = {
+    key: 'when', label: 'Condición', kind: 'line', late: true,
+    help: 'Une con and (y), or (o), not (no) y paréntesis: flag.dato, flag.dato == 3, score >= 50, coins > 0, inventory.has llave.',
+};
+const ADD_OP: Field = { key: 'op', label: 'Operación', kind: 'choice', options: choice({ '+=': 'Sumar', '-=': 'Restar' }) };
 const OPERATOR: Field = { key: 'op', label: 'Comparación', kind: 'choice', options: choice(OPERATORS) };
 const POINTS: Field = { key: 'value', label: 'Puntos', kind: 'number', step: 1 };
 const ITEM: Field = { key: 'item', label: 'Objeto', kind: 'name', help: 'El mismo nombre que pide el acertijo: llave_maestra.' };
@@ -166,6 +175,18 @@ const centered = (v: Values, names: Names) => v.at && `en ${v.at in SLOT_X || !N
 const effect = (v: Values) => v.effect && [EFFECT_NAMES[v.effect] ?? v.effect, v.side && SIDES[v.side as keyof typeof SIDES]].filter(Boolean).join(' ');
 const tail   = (v: Values) => join(time(v.time), v.nowait && 'sin esperar');
 const flagText = (value = '') => (value === 'true' ? 'sí' : value === 'false' ? 'no' : value);
+/** Una condición compuesta en palabras; si está mal escrita, tal cual. */
+const whenText = ({ when = '' }: Values) => {
+    const { test } = parseTest(when);
+    if (!test) return when;
+    return testText(test, (leaf) => {
+        if (leaf.type === 'FLAG_ON') return leaf.key;
+        if (leaf.type === 'IF_INVENTORY') return `lleva ${leaf.item}`;
+        const name = leaf.type === 'IF_FLAG' ? leaf.key : leaf.type === 'IF_SCORE' ? 'el puntaje' : 'las monedas';
+        return `${name} ${leaf.type === 'IF_COINS' ? COINS_ARE[leaf.op] : OPERATORS[leaf.op]} ${flagText(leaf.value)}`;
+    });
+};
+const COINS_ARE = { '==': 'son', '!=': 'no son', '>': 'son más de', '<': 'son menos de', '>=': 'son al menos', '<=': 'son como mucho' } as const;
 
 // ─── Catálogo ─────────────────────────────────────────────────────────────────
 
@@ -422,15 +443,17 @@ export const COMMANDS: Command[] = [
             { key: 'text', label: 'Texto', kind: 'line' },
             {
                 key: 'if', label: 'Se ofrece', kind: 'choice', optional: true, placeholder: 'Siempre',
-                options: choice({ flag: 'Si un dato lo cumple', item: 'Si lleva un objeto', score: 'Si tiene puntos' }),
+                options: choice({ flag: 'Si un dato lo cumple', item: 'Si lleva un objeto', score: 'Si tiene puntos', test: 'Si se cumplen varias cosas' }),
             },
             ...[FLAG_KEY, OPERATOR, FLAG_VALUE].map((field) => ({ ...field, when: (v: Values) => v.if === 'flag' })),
             { ...ITEM, when: (v) => v.if === 'item' },
             ...[OPERATOR, POINTS].map((field) => ({ ...field, when: (v: Values) => v.if === 'score' })),
+            { ...WHEN, when: (v) => v.if === 'test' },
         ],
         initial: { text: 'Nueva opción' },
         summary: (v) => join(plainText(v.text ?? ''), v.if === 'flag' && `solo si ${v.key} ${OPERATORS[v.op as keyof typeof OPERATORS]} ${flagText(v.value)}`,
-            v.if === 'item' && `solo si lleva ${v.item}`, v.if === 'score' && `solo si el puntaje ${OPERATORS[v.op as keyof typeof OPERATORS]} ${v.value}`),
+            v.if === 'item' && `solo si lleva ${v.item}`, v.if === 'score' && `solo si el puntaje ${OPERATORS[v.op as keyof typeof OPERATORS]} ${v.value}`,
+            v.if === 'test' && `solo si ${whenText(v)}`),
     },
     { id: 'endchoice', type: 'ENDCHOICE', group: 'logic', label: 'Fin de la elección', help: 'A partir de aquí ocurre siempre, se elija lo que se elija.', fields: [], initial: {}, summary: () => 'Fin de la elección', hidden: true },
     {
@@ -448,6 +471,14 @@ export const COMMANDS: Command[] = [
         initial: { op: '>=', value: '50' }, closing: ['ELSE', 'ENDIF'],
         summary: (v) => `Si el puntaje ${OPERATORS[v.op as keyof typeof OPERATORS]} ${v.value}`,
     },
+    {
+        id: 'if-test', type: 'IF_TEST', group: 'logic', label: 'Si se cumplen varias cosas', help: 'Combina datos, objetos, puntos y monedas en una sola condición.',
+        fields: [WHEN], initial: { when: TEST_EXAMPLE }, closing: ['ELSE', 'ENDIF'], summary: (v) => `Si ${whenText(v)}`,
+    },
+    {
+        id: 'elif', type: 'ELIF', group: 'logic', label: 'Si no, pero sí…', help: 'Otro caso de una condición: se mira solo si no se cumplió lo anterior. Va antes de «Si no».',
+        fields: [WHEN], initial: { when: 'flag.nombre' }, summary: (v) => `Si no, pero ${whenText(v)}`, hidden: true,
+    },
     { id: 'else', type: 'ELSE', group: 'logic', label: 'Si no', help: 'Lo que ocurre cuando no se cumple.', fields: [], initial: {}, summary: () => 'Si no', hidden: true },
     { id: 'endif', type: 'ENDIF', group: 'logic', label: 'Fin de la condición', help: 'A partir de aquí ocurre siempre.', fields: [], initial: {}, summary: () => 'Fin de la condición', hidden: true },
     {
@@ -458,6 +489,29 @@ export const COMMANDS: Command[] = [
     {
         id: 'flag', type: 'SET_FLAG', group: 'logic', label: 'Recordar un dato', help: 'Guarda algo que pasó, para usarlo después en una condición.',
         fields: [FLAG_KEY, FLAG_VALUE], initial: { key: 'nombre', value: 'true' }, summary: (v) => `Recuerda: ${v.key} = ${flagText(v.value)}`,
+    },
+    {
+        id: 'add', type: 'ADD_VALUE', group: 'logic', label: 'Sumar a un dato', help: 'Lleva una cuenta: confianza, intentos. Si el dato no existía, empieza en 0.',
+        fields: [FLAG_KEY, ADD_OP, { key: 'amount', label: 'Cuánto', kind: 'number', min: 0 }], initial: { key: 'nombre', op: '+=', amount: '1' },
+        summary: (v) => `${v.op === '-=' ? 'Resta' : 'Suma'} ${v.amount} a ${v.key}`,
+    },
+    {
+        id: 'count', type: 'ADD_VALUE', group: 'logic', label: 'Cambiar puntos o monedas', help: 'Suma o resta al puntaje o a las monedas. Nunca bajan de 0.',
+        fields: [
+            { key: 'counter', label: 'Qué', kind: 'choice', options: choice({ score: 'Puntos', coins: 'Monedas' }) },
+            ADD_OP, { key: 'amount', label: 'Cuántos', kind: 'number', min: 0, step: 1 },
+        ],
+        initial: { counter: 'score', op: '+=', amount: '10' },
+        summary: (v) => `${v.op === '-=' ? 'Resta' : 'Suma'} ${v.amount} ${v.counter === 'coins' ? (v.amount === '1' ? 'moneda' : 'monedas') : (v.amount === '1' ? 'punto' : 'puntos')}`,
+    },
+    {
+        id: 'input', type: 'INPUT', group: 'logic', label: 'Preguntar un texto', help: 'El jugador escribe, por ejemplo su nombre. Para mostrarlo después en un texto: {flag.nombre}.',
+        fields: [
+            { key: 'text', label: 'Pregunta', kind: 'line' }, { ...FLAG_KEY, label: 'Se guarda en' },
+            { key: 'fallback', label: 'Si no escribe nada', kind: 'line', optional: true, placeholder: 'Tiene que escribir algo' },
+        ],
+        initial: { key: 'nombre', text: '¿Cómo te llamas?' },
+        summary: (v) => `Pregunta «${plainText(v.text ?? '')}» y lo guarda en ${v.key}`,
     },
     {
         id: 'item-add', type: 'INVENTORY_ADD', group: 'logic', label: 'Dar objeto', help: 'Lo añade al inventario.',
@@ -503,6 +557,7 @@ export function commandFor(instruction: Statement['instruction']): Command | nul
     const { type } = instruction;
     if (type === 'AUDIO') return COMMANDS.find(({ id }) => id === (instruction.audioType === 'bgm' ? 'music' : 'sound'))!;
     if (type === 'AUDIO_STOP') return COMMANDS.find(({ id }) => id === (instruction.audioType === 'bgm' ? 'music-stop' : 'sound-stop'))!;
+    if (type === 'ADD_VALUE') return COMMANDS.find(({ id }) => id === (instruction.key ? 'add' : 'count'))!;
     if (type === 'COMMENT') return COMMANDS.find(({ id }) => id === (titleSpan(instruction.text) ? 'title' : 'note'))!;
     // `fx shake` es la forma antigua de `camera shake`.
     if (type === 'FX_SHAKE') return COMMANDS.find(({ id }) => id === 'shake')!;

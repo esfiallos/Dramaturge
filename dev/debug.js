@@ -11,11 +11,11 @@ const TYPE_LABELS = {
     DIALOGUE: 'Diálogo', NARRATE: 'Narración', PAWN_LOAD: 'Cargar personaje', SPRITE_SHOW: 'Mostrar', SPRITE_HIDE: 'Ocultar', SPRITE_MOVE: 'Mover',
     CAMERA_ZOOM: 'Acercar cámara', CAMERA_PAN: 'Desplazar cámara', CAMERA_ROLL: 'Inclinar cámara', CAMERA_SHAKE: 'Temblor', CAMERA_RESET: 'Restaurar cámara', PARALLEL: 'A la vez',
     BG_CHANGE: 'Fondo', BG_MOTION: 'Fondo vivo', AUDIO: 'Audio', AUDIO_STOP: 'Parar audio', COND_JUMP: 'Condición', JUMP: 'Salto', PUZZLE: 'Puzzle', CHOICE: 'Elección', GOTO: 'Ir a escena', ACT: 'Acto', ENDING: 'Final',
-    SET_FLAG: 'Flag', INVENTORY_ADD: 'Añadir objeto', INVENTORY_REMOVE: 'Quitar objeto', COINS: 'Dar monedas', WAIT: 'Pausa', UNLOCK: 'Ilustración',
+    SET_FLAG: 'Flag', ADD_VALUE: 'Sumar', INPUT: 'Pregunta', INVENTORY_ADD: 'Añadir objeto', INVENTORY_REMOVE: 'Quitar objeto', COINS: 'Dar monedas', WAIT: 'Pausa', UNLOCK: 'Ilustración',
     FX_SHAKE: 'Temblor', FX_FLASH: 'Destello', FX_VIGNETTE: 'Viñeta', FX_SPLAT: 'Mancha', MOOD: 'Emoción', WEATHER: 'Clima', TEXT_MODE: 'Modo de texto', NVL_CLEAR: 'Página en blanco', FRAME: 'Marco', CARD: 'Presentar personaje', CARD_PLACE: 'Presentar lugar', REVEAL: 'Descubrir dato', UNKNOWN: 'No reconocida',
 };
 
-const condition = (c) => !c ? '?' : c.type === 'IF_INVENTORY' ? `tiene ${c.item}` : `flag.${c.key} ${c.op} ${c.value}`;
+const condition = (c) => !c ? '?' : c.type === 'IF_TEST' ? c.when : c.type === 'IF_SCORE' ? `score ${c.op} ${c.value}` : c.type === 'IF_INVENTORY' ? `tiene ${c.item}` : `flag.${c.key} ${c.op} ${c.value}`;
 
 function describe(inst) {
     switch (inst.type) {
@@ -41,6 +41,8 @@ function describe(inst) {
         case 'JUMP':             return `→ ${inst.targetIndex}`;
         case 'PUZZLE':           return inst.puzzleId;
         case 'SET_FLAG':         return `${inst.key} = ${inst.value}`;
+        case 'ADD_VALUE':        return `${inst.key ?? inst.counter} ${inst.op} ${inst.amount}`;
+        case 'INPUT':            return `${inst.key} ← “${inst.text}”`;
         case 'INVENTORY_ADD':
         case 'INVENTORY_REMOVE': return inst.item;
         case 'COINS':            return `+${inst.amount}`;

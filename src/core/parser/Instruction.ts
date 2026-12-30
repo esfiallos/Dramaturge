@@ -267,6 +267,22 @@ export interface SetFlagInstruction extends Base<'SET_FLAG'> {
     value: string;
 }
 
+/** `set flag.intentos += 1`, `set coins -= 1`. Con `key`, un dato; con `counter`, una cuenta del motor. */
+export interface AddValueInstruction extends Base<'ADD_VALUE'> {
+    key?: string;
+    counter?: 'score' | 'coins';
+    op: '+=' | '-=';
+    amount: string;
+}
+
+/** `input flag.nombre "¿Cómo te llamas?" default:"Val"`: el jugador escribe. */
+export interface InputInstruction extends Base<'INPUT'> {
+    key: string;
+    text: string;
+    /** Lo que se guarda si no escribe nada. */
+    fallback?: string;
+}
+
 /** `act "Acto I — La mansión"` */
 export interface ActInstruction extends Base<'ACT'> {
     title: string;
@@ -318,8 +334,23 @@ export interface IfInventoryCondition extends Base<'IF_INVENTORY'> {
     item: string;
 }
 
+type WithoutLine<T> = T extends unknown ? Omit<T, 'line'> : never;
+/** Una condición de una sola pieza, venga de un guion o de `endings.json`. */
+export type Rule = WithoutLine<IfFlagCondition | IfScoreCondition | IfInventoryCondition>;
+/** `FLAG_ON`: el dato a secas, cierto si existe y no es `false`, `0` ni vacío. */
+export type TestLeaf = Rule | { type: 'FLAG_ON'; key: string } | { type: 'IF_COINS'; op: ComparisonOp; value: string };
+export type Test = TestLeaf | { type: 'AND' | 'OR'; tests: Test[] } | { type: 'NOT'; test: Test };
+
+/** `if flag.a and not (score >= 10 or coins > 3)`: todo lo que no cabe en las otras. */
+export interface IfTestCondition extends Base<'IF_TEST'> {
+    /** Como está escrita. */
+    when: string;
+    /** Null si está mal escrita: no se cumple nunca. */
+    test: Test | null;
+}
+
 /** Condición que abre un bloque `if`. */
-export type Condition = IfFlagCondition | IfScoreCondition | IfInventoryCondition;
+export type Condition = IfFlagCondition | IfScoreCondition | IfInventoryCondition | IfTestCondition;
 
 // ─── Elecciones ───────────────────────────────────────────────────────────────
 
@@ -345,6 +376,8 @@ export interface OptionMarker extends Base<'OPTION'> {
 
 export type EndchoiceMarker = Base<'ENDCHOICE'>;
 
+/** `elif score >= 10` */
+export interface ElifMarker extends Base<'ELIF'>, Pick<IfTestCondition, 'when' | 'test'> {}
 export type ElseMarker  = Base<'ELSE'>;
 export type EndifMarker = Base<'ENDIF'>;
 
@@ -411,6 +444,8 @@ export type ExecutableInstruction =
     | ActInstruction
     | EndingInstruction
     | SetFlagInstruction
+    | AddValueInstruction
+    | InputInstruction
     | InventoryAddInstruction
     | InventoryRemoveInstruction
     | CoinsInstruction
@@ -423,6 +458,7 @@ export type MatchedInstruction =
     | Condition
     | ElseMarker
     | EndifMarker
+    | ElifMarker
     | EndMarker
     | OptionMarker
     | EndchoiceMarker

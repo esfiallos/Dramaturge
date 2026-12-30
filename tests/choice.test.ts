@@ -49,7 +49,7 @@ describe('choice en el lenguaje', () => {
         expect(problems('endchoice')[0]).toContain('sin un `choice`');
         expect(problems('choice\nendchoice')[0]).toContain('no tiene opciones');
         expect(problems('choice\nwait 1s\noption "a"\nendchoice')[0]).toContain('2: Esto no ocurrirá nunca');
-        expect(problems('choice\noption "a" if flag.x\nendchoice').join()).toContain('`option` no tiene el formato');
+        expect(problems('choice\noption "a" if flag.x = 1\nendchoice').join()).toContain('No se esperaba `=`');
         for (const source of ['choice\noption "a"\nwait 1s', 'choice\noption "a"\nif flag.a == 1\noption "b"\nendchoice']) {
             const { instructions, diagnostics } = parser.analyze(source);
             expect(diagnostics).toHaveLength(1);

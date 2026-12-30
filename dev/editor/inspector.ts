@@ -31,6 +31,7 @@ interface Callbacks {
     statements: () => Statement[];
     options: {
         add(statement: Statement): void;
+        addCase(statement: Statement): void;
         change(option: Statement, values: Values): void;
         move(choice: Statement, position: number, step: -1 | 1): void;
         remove(option: Statement): void;
@@ -240,6 +241,7 @@ export function createInspector(container: HTMLElement, { onChange, onRemove, vo
         if (nextShape === shape && (focused || focusedOption) && !force) return;
         shape = nextShape;
         const away = absence(statement!);
+        const hasCases = command.type.startsWith('IF_') || command.type === 'ELIF';
 
         container.innerHTML = `
             <h2><span class="tag" data-group="${command.group}">${icon(commandIcon(command))}${command.label}</span>
@@ -255,11 +257,13 @@ export function createInspector(container: HTMLElement, { onChange, onRemove, vo
                     </div>`).join('')}
                 ${command.id === 'choice' ? choiceMenu(statement!) : ''}
                 ${command.id === 'option' ? `<div class="links"><button type="button" class="btn" data-option-add>${icon('plus')}Añadir otra opción</button></div>` : ''}
+                ${hasCases ? `<div class="links"><button type="button" class="btn" data-case-add>${icon('plus')}Añadir otro caso</button></div>` : ''}
                 ${dossierLink(command.id, values)}
                 ${command.id === 'puzzle' ? puzzleLinks(values.puzzleId) : ''}
             </div>`;
         showVoice();
         if (command.id === 'choice' || command.id === 'option') wireChoice(statement!);
+        container.querySelector('[data-case-add]')?.addEventListener('click', () => current && optionActions.addCase(current));
         container.querySelector('[data-cast]')?.addEventListener('click', onCast);
         /** Botón que abre una galería o un buscador y se comporta como un campo. */
         const picks = (name: string, pick: (value: string) => Promise<string | null>) => {
@@ -303,10 +307,10 @@ export function createInspector(container: HTMLElement, { onChange, onRemove, vo
         return element.value.replace(/\s*\n\s*/g, ' ');
     }
 
-    container.addEventListener('input', (event) => {
+    const apply = (event: Event) => {
         const element = event.target as HTMLInputElement;
         const field = current && commandFor(current.instruction)!.fields.find(({ key }) => key === element.dataset.key);
-        if (!current || !field) return;
+        if (!current || !field || Boolean(field.late) !== (event.type === 'change')) return;
         const value = read(element, field);
         element.setAttribute('aria-invalid', String(value === undefined));
         if (value === undefined) return;
@@ -323,7 +327,9 @@ export function createInspector(container: HTMLElement, { onChange, onRemove, vo
         }
         onChange(current, values);
         if (field.kind === 'voice') showVoice();
-    });
+    };
+    container.addEventListener('input', apply);
+    container.addEventListener('change', apply);
     // Al salir del campo se muestra lo que quedó escrito en el guion.
     container.addEventListener('change', (event) => { if (!(event.target as HTMLElement).dataset.option) show(current, true); });
 

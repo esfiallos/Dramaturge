@@ -8,7 +8,7 @@ const LASTING = new Set<string>([
     'PAWN_LOAD', 'SPRITE_SHOW', 'SPRITE_HIDE', 'SPRITE_MOVE', 'BG_CHANGE', 'BG_MOTION', 'FX_VIGNETTE', 'FRAME', 'MOOD', 'WEATHER', 'TEXT_MODE',
     'CARD', 'REVEAL', // abren la ficha; al preparar la escena la tarjeta no se ve
     'CAMERA_ZOOM', 'CAMERA_PAN', 'CAMERA_ROLL', 'CAMERA_RESET',
-    'AUDIO_STOP', 'ACT', 'SET_FLAG', 'INVENTORY_ADD', 'INVENTORY_REMOVE', 'COINS',
+    'AUDIO_STOP', 'ACT', 'SET_FLAG', 'ADD_VALUE', 'INVENTORY_ADD', 'INVENTORY_REMOVE', 'COINS',
 ]);
 
 const isIf = (type: string) => type.startsWith('IF_');
@@ -21,7 +21,7 @@ const isIf = (type: string) => type.startsWith('IF_');
  */
 export function startAt(statements: Statement[], line: number): { prologue: string; line: number } {
     let index = statements.findIndex(({ endLine, instruction }) =>
-        endLine >= line && !['COMMENT', 'ELSE', 'ENDIF', 'END', 'OPTION', 'ENDCHOICE'].includes(instruction.type));
+        endLine >= line && !['COMMENT', 'ELSE', 'ELIF', 'ENDIF', 'END', 'OPTION', 'ENDCHOICE'].includes(instruction.type));
     if (index === -1) return { prologue: '', line: 0 };
 
     // Dentro de un `parallel` se empieza por el bloque entero.
@@ -38,6 +38,9 @@ export function startAt(statements: Statement[], line: number): { prologue: stri
             // Al hablar cambia la pose: se recuerda en su última entrada.
             const entrance = prologue.findLast((item) => item.type === 'SPRITE_SHOW' && item.values.actor === instruction.actor);
             if (entrance) entrance.values.pose = instruction.pose;
+        } else if (type === 'INPUT') {
+            // No se pregunta otra vez: vale su respuesta por defecto.
+            prologue.push({ type: 'SET_FLAG', values: { key: instruction.key, value: instruction.fallback ?? '…' } });
         } else if (LASTING.has(type) || (type === 'AUDIO' && (instruction.audioType === 'bgm' || instruction.action === 'loop'))) {
             prologue.push({ type: type as WritableType, values: valuesOf(instruction) });
         }
@@ -60,7 +63,7 @@ function branchTaken(statements: Statement[], index: number): Statement[] {
             open.push({ start: taken.length, first: null, hasBranch: true });
         } else if (type === 'CHOICE') {
             open.push({ start: taken.length, first: null, hasBranch: false });
-        } else if ((type === 'ELSE' || type === 'OPTION') && open.length) {
+        } else if ((type === 'ELSE' || type === 'ELIF' || type === 'OPTION') && open.length) {
             // Se guarda la primera rama; vuelve si el bloque se cierra antes del destino.
             const block = open.at(-1)!;
             const branch = taken.splice(block.start);

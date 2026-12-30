@@ -7,7 +7,7 @@ import { t } from '../core/i18n.ts';
 import { SLOT_CONFIG } from '../config/slots.js';
 import type { GameContent } from '../core/content.ts';
 import type { Dramaturge } from '../core/Engine.ts';
-import type { ChoiceQuestion } from '../core/EngineHooks.ts';
+import type { TextQuestion, ChoiceQuestion } from '../core/EngineHooks.ts';
 import type { InterfaceData } from '../core/interface.ts';
 import { FlagHistory } from '../core/FlagHistory.ts';
 import { endingItems, loadReached, saveReached } from '../core/endings.ts';
@@ -234,6 +234,11 @@ export class App {
     /** Una elección del guion; se inyecta en el motor. */
     choose(question: ChoiceQuestion): Promise<number> {
         return this.#game.choices.ask(question);
+    }
+
+    /** Un texto que pide el guion. */
+    write(question: TextQuestion): Promise<string> {
+        return this.#game.choices.askText(question);
     }
 
     // ── Entrada del jugador ────────────────────────────────────────────────

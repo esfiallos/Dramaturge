@@ -58,6 +58,7 @@ async function boot() {
     const sceneManager = new SceneManager(engine, parser);
     engine.puzzleResolver = (id) => puzzleSystem.open(id);
     engine.choiceResolver = (question) => choices.ask(question);
+    engine.textResolver   = (question) => choices.askText(question);
     engine.coinNames      = ui.coins;
     engine.sceneLoader    = (target, transition) => sceneManager.goto(target, transition);
 

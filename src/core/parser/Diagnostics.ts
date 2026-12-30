@@ -54,13 +54,15 @@ export const KEYWORD_USAGE: Readonly<Record<string, string>> = {
     'act':        '`act "Acto I — La mansión"`',
     'ending':     '`ending`, para el final que toque, o `ending id_del_final`',
     'fx':         '`fx shake 0.4s`, `fx flash white 0.3s`, `fx vignette on` o `fx splat ink|blood|mud|rain|petals [cantidad 0–1] [duración]`',
-    'set':        '`set flag.nombre = valor`, `set inventory.add ítem` o `set inventory.remove ítem`',
+    'set':        '`set flag.nombre = valor` (con espacios, entre comillas), `set flag.nombre += 1`, `set score += 10`, `set coins -= 1`, `set inventory.add ítem` o `set inventory.remove ítem`',
     'coins':      '`coins +1`, con las monedas que se consiguen',
     'unlock':     '`unlock cg_id [title:"Título"]`',
-    'if':         '`if flag.nombre == valor`, `if score >= 100` o `if inventory.has ítem`',
+    'if':         '`if flag.nombre == valor`, `if score >= 100`, `if coins > 0` o `if inventory.has ítem`; se unen con `and`, `or`, `not` y paréntesis',
     'choice':     '`choice`, solo, en su propia línea; dentro, sus `option`, y `endchoice` para cerrarlo',
     'option':     '`option "Texto"`, con una condición si quieres: `option "Abrir" if inventory.has llave`',
     'endchoice':  '`endchoice`, solo, en su propia línea',
+    'elif':       '`elif` y una condición, como en `if`: `elif score >= 100`',
+    'input':      '`input flag.nombre "¿Cómo te llamas?"`, con `default:"Val"` si quieres',
     'else':       '`else`, solo, en su propia línea',
     'endif':      '`endif`, solo, en su propia línea',
 };
@@ -121,7 +123,7 @@ export function diagnoseUnknownLine(text: string, line: number, column: number):
     const firstWord = text.split(/\s+/)[0];
     const wordSpan  = { line, column, endColumn: column + firstWord.length };
 
-    if (/^(?:\w+:\w+|narrate|option)\s*""/.test(text)) {
+    if (/^(?:\w+:\w+|narrate|option|input\s+flag\.\w+)\s*""/.test(text)) {
         return {
             ...wordSpan,
             severity:   'warning',
@@ -175,7 +177,7 @@ export function diagnoseMarkup({ tag, kind }: MarkupProblem, line: number, colum
         return {
             ...where, message: `La etiqueta \`${tag}\` no existe: se verá tal cual.`,
             suggestion: name.length > 1 && known ? `¿Quisiste decir \`{${known}}\`?`
-                : 'Hay `{rojo}`, `{azul}`, `{dorado}`, `{color #a04040}`, `{b}` y `{i}`. Para escribir una llave, `\\{`.',
+                : 'Hay `{rojo}`, `{azul}`, `{dorado}`, `{color #a04040}`, `{b}` y `{i}`; y `{flag.nombre}`, `{score}` o `{coins}` para mostrar un valor. Para escribir una llave, `\\{`.',
         };
     }
     return kind === 'unclosed'

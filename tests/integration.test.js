@@ -69,7 +69,8 @@ function createMockRenderer() {
         fxSplat:           vi.fn(),
         setMood:           vi.fn(),
         setWeather:        vi.fn(),
-        typeOnPage:        vi.fn(),
+        typeOnPage:        vi.fn(async (_page, onDone) => onDone()),
+        showNotice:        vi.fn(),
         showLine:          vi.fn(),
         get isSkipLocked() { return false; },
     };
@@ -836,6 +837,55 @@ describe('DRM-133 — texto de acierto o fallo del puzzle', () => {
 // ─────────────────────────────────────────────────────────────────────────────
 // Música y sonidos desde el guion
 // ─────────────────────────────────────────────────────────────────────────────
+
+describe('cuentas y preguntas', () => {
+    const SCRIPT = `input flag.nombre "¿Cómo te llamas?" default:"Val"
+set flag.nombre2 = "Ana Ruiz"
+set flag.x += 2
+set coins += 3
+set coins -= 5
+if flag.x == 2 and coins == 0
+narrate "Hola, {flag.nombre}: {flag.x}."
+endif`;
+
+    it('pregunta, guarda lo escrito tal cual y lo dice', async () => {
+        const { engine, renderer } = createTestEngine();
+        engine.textResolver = vi.fn().mockResolvedValue('007');
+        await runScript(engine, SCRIPT);
+        expect(engine.textResolver).toHaveBeenCalledWith({ prompt: '¿Cómo te llamas?', fallback: 'Val' });
+        expect(engine.state.flags).toMatchObject({ nombre: '007', nombre2: 'Ana Ruiz', x: 2 });
+        expect(engine.state.coins).toBe(0);
+        expect(renderer.typewriter.mock.calls[0][1]).toBe('Hola, 007: 2.');
+        expect(engine.backlog.map(({ text }) => text)).toEqual(['007', 'Hola, 007: 2.']);
+    });
+
+    it('una partida guardada con la pregunta abierta vuelve a hacerla', async () => {
+        const { renderer, audio, db } = createTestEngine();
+        const save = vi.fn().mockResolvedValue(undefined);
+        const engine = new Dramaturge(/** @type {any} */ (db), /** @type {any} */ (renderer), /** @type {any} */ (audio), new GameState(), /** @type {any} */ ({ save }));
+        engine.textResolver = () => new Promise(() => {});
+        await engine.loadScript(parser.parse(`set flag.a += 1\n${SCRIPT}`));
+        void engine.next();
+        await new Promise((resolve) => setTimeout(resolve, 5));
+        engine.stopAllReadingModes(); // deja la partida lista para guardar
+        const saved = GameState.fromJSON(JSON.parse(JSON.stringify(engine.state.toJSON())));
+        expect(saved.flags).toEqual({ a: 1 });
+
+        const next = createTestEngine();
+        next.engine.textResolver = vi.fn().mockResolvedValue('Ana');
+        next.engine.loadScript(parser.parse(`set flag.a += 1\n${SCRIPT}`));
+        await next.engine.resumeFromState(saved);
+        await next.engine.next();
+        expect(next.engine.textResolver).toHaveBeenCalledOnce();
+        expect(next.engine.state.flags).toMatchObject({ a: 1, nombre: 'Ana' }); // sin volver a sumar
+    });
+
+    it('la página conserva lo que se leyó aunque el dato cambie', async () => {
+        const { engine, renderer } = createTestEngine();
+        await runScript(engine, 'mode nvl\nset flag.x = 1\nnarrate "Van {flag.x}."\nset flag.x += 1\nnarrate "Van {flag.x}."');
+        expect(renderer.typeOnPage.mock.calls.at(-1)[0].map(({ text }) => text)).toEqual(['Van 1.', 'Van 2.']);
+    });
+});
 
 describe('música y sonidos', () => {
     const LOOPS = `

@@ -22,7 +22,7 @@
 | Paso | Qué | Historias |
 |---|---|---|
 | ✅ 1 | **Audio:** parar, fundir, bucles y varios sonidos a la vez | DRM-145 |
-| 2 | **Lógica**, con la sintaxis ya aprobada en el [RFC](rfc/KOEDAN-2.0.md): sumar, `and`/`or`/`not`, `elif`, mostrar valores; y pedir texto al jugador | DRM-033, 034, parte de 037 |
+| ✅ 2 | **Lógica**, con la sintaxis ya aprobada en el [RFC](rfc/KOEDAN-2.0.md): sumar, `and`/`or`/`not`, `elif`, mostrar valores; y pedir texto al jugador | DRM-033, 034, parte de 037 |
 | 3 | **Comodidad del jugador:** tamaño del texto, más ranuras y con miniatura, exportar partidas, botones táctiles y deslizar | DRM-110 y por definir |
 | 4 | **Expresividad:** ilustraciones a pantalla completa, filtros, texto animado, pausas y vídeo | DRM-054, 058, 037 y por definir |
 | 5 | **Extensiones:** acertijos y comandos propios sin tocar el motor | DRM-070, 081 |
@@ -116,11 +116,11 @@ A 3 pts/semana, **el MVP (solo Must) son ~53 sprints ≈ 12–13 meses** (el edi
 | ✅ DRM-030 | El parser devuelve `diagnostics[]` | 2 | M | K1 | `{línea, col, severidad, mensaje, sugerencia}`; "¿quisiste decir…?" por distancia de edición; sin `console.warn` como único canal. |
 | ✅ DRM-032 | **RFC Koedan 2.0**: especificación de la sintaxis nueva | 2 | M | K3–K9, K11, SC1–SC6 | Documento con la sintaxis de marcado, variables, condiciones, `choice`, `act`/`ending`, `nowait`/`parallel`, `cg`, `move`, cámara, partículas/filtros. Cumple K11: tabla instrucción → bloque del modo Escritura, forma canónica de cada construcción y rangos de columna por campo; define el salto de línea forzado dentro de un diálogo. **Revisado y aprobado por el usuario** antes de implementar. |
 | ✅ DRM-031 | Validación semántica contra el contenido | 3 | M | K2 | Actor sin `pawn`, pose inexistente, asset, puzzle y escena de `goto` inexistentes → diagnóstico. |
-| DRM-033 | Variables numéricas y aritmética | 2 | M | K3 | `set score += 10`, `set var.x = 3`, comparaciones en `if`; se guardan en el save. Decidir antes si las monedas siguen siendo `coins +1` o pasan a `set coins += 1` (RFC §5). |
-| DRM-034 | Condiciones compuestas `and`/`or`/`not` | 2 | M | K4 | Precedencia documentada; se extrae un `ConditionEvaluator` puro (hoy es `#evaluateCondition` privado) con tests de tabla. Incluye `elif` y paréntesis (RFC §6). |
+| ✅ DRM-033 | Variables numéricas y aritmética | 2 | M | K3 | `set flag.x += 1`, `set score += 10`, comparaciones en `if`; se guardan en el save. `coins +1` y `set coins += 1` valen igual. También `input flag.x "…"` para preguntar un texto. |
+| ✅ DRM-034 | Condiciones compuestas `and`/`or`/`not` | 2 | M | K4 | Precedencia documentada; evaluador puro (`conditions.ts`) con tests de tabla. Incluye `elif` y paréntesis (RFC §6). |
 | ✅ DRM-035 | Comillas escapadas y texto multilínea | 1 | S | K9 | `\"` y continuación de línea; tests. |
 | ✅ DRM-036 | Marcado de texto: colores y estilos | 3 | M | K5 | Rojo/azul/dorado, negrita y cursiva dentro del typewriter y del backlog. |
-| DRM-037 | Marcado de texto: animación y pausas | 3 | M | K5 | Temblor, onda, aparición lenta y `{p 0.5}`; el skip y el modo instantáneo los respetan. Incluye `{br}` y mostrar valores: `{flag.x}`, `{score}`, `{coins}` (RFC §4.2). |
+| 🟡 DRM-037 | Marcado de texto: animación y pausas | 3 | M | K5 | Temblor, onda, aparición lenta y `{p 0.5}`; el skip y el modo instantáneo los respetan. Incluye `{br}`. Hecho: mostrar valores, `{flag.x}`, `{score}`, `{coins}` (RFC §4.2). |
 | ✅ DRM-038 | Modo NVL (texto a pantalla completa) | 3 | M | K6 | `mode nvl`/`mode adv`; acumulación de párrafos, limpiar página; se restaura desde el save. |
 | ✅ DRM-039 | `act` y `ending` | 2 | M | K7 | `act` registra el acto actual (visible en el slot de guardado); `ending` dispara el flujo de finales (E6). |
 | ✅ DRM-040 | Menú de elecciones `choice` … `endchoice` | 3 | S | K8 | Opciones con efectos sobre flags y variables; se integra con skip y rollback-safe. |

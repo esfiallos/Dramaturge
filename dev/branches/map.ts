@@ -1,6 +1,7 @@
 // dev/branches/map.ts — cómo se ramifica la historia: sale entero de los guiones. Puro: sin DOM ni red.
 
-import type { Rule } from '../../src/core/conditions.ts';
+import { leavesOf, testText, type Rule } from '../../src/core/conditions.ts';
+import type { Condition, Test, TestLeaf } from '../../src/core/parser/Instruction.ts';
 import type { EndingData } from '../../src/core/endings.ts';
 import { plainText } from '../../src/core/markup.ts';
 import type { StoryMoment } from '../../src/core/story.ts';
@@ -67,8 +68,10 @@ export interface Fact {
     id: string;
     kind: 'flag' | 'item' | 'score';
     name: string;
-    /** Valores que puede tomar una marca. */
+    /** Valores que puede tomar una marca. Vacío si puede valer cualquier cosa. */
     values: string[];
+    /** Se le suma o la escribe el jugador: no se sabe cuánto valdrá. */
+    open?: boolean;
     sets: Ref[];
     uses: Ref[];
 }
@@ -113,6 +116,19 @@ export function conditionText(condition: Rule): string {
     return `${key} ${SYMBOLS[op]} ${value}`;
 }
 
+const leafText = (leaf: TestLeaf): string => (leaf.type === 'FLAG_ON' ? conditionText({ type: 'IF_FLAG', key: leaf.key, op: '==', value: 'true' }).replace(/ = true$/, '')
+    : leaf.type === 'IF_COINS' ? `monedas ${SYMBOLS[leaf.op]} ${leaf.value}` : conditionText(leaf));
+/** La de un guion, que puede tener varias piezas. */
+const wordsOf = (condition: Condition | Test | string): string => (typeof condition === 'string' ? condition
+    : condition.type === 'IF_TEST' ? (condition.test ? testText(condition.test, leafText) : condition.when) : testText(condition, leafText));
+/** Datos que mira. Las monedas no son un dato del mapa. */
+const rulesOf = (test: Test | null): Rule[] => (test ? leavesOf(test) : []).flatMap((leaf): Rule[] => (leaf.type === 'IF_COINS' ? []
+    : leaf.type === 'FLAG_ON' ? [{ type: 'IF_FLAG', key: leaf.key, op: '!=', value: 'false' }] : [leaf]));
+/** Las piezas que tienen que cumplirse todas: solo de ellas se sabe si la condición es imposible. */
+const requiredOf = (test: Test | null): Rule[] => (test?.type === 'AND' ? test.tests.flatMap(requiredOf)
+    : !test || test.type === 'OR' || test.type === 'NOT' ? [] : rulesOf(test));
+const testOf = (condition: Condition): Test | null => (condition.type === 'IF_TEST' ? condition.test : condition);
+
 /** Por qué no se cumplirá nunca, o null si puede cumplirse. */
 function impossible(condition: Rule, facts: Map<string, Fact>): string | null {
     const fact = facts.get(factOf(condition))!;
@@ -121,7 +137,7 @@ function impossible(condition: Rule, facts: Map<string, Fact>): string | null {
         return fact.sets.length || holds(0, condition.op, Number(condition.value)) ? null : 'Nunca se cumple: ninguna escena tiene acertijos que den puntos.';
     }
     const { key, op, value } = condition;
-    if (op === '!=' || COUNTERS.includes(key)) return null;
+    if (op === '!=' || fact.open || COUNTERS.includes(key)) return null;
     if (op === '==') {
         if (fact.values.includes(stored(value))) return null;
     } else if ([0, ...fact.values.map(Number)].some((number) => holds(number, op, Number(value)))) return null;
@@ -170,9 +186,9 @@ export function buildMap({ start, scenes, puzzles, titles, moments, endings }: S
         const node: SceneNode = { scene, missing: false, exits: [], acts: [], endings: endings.filter((ending) => ending.scene === scene).map(({ name }) => name), decisions: [], warnings: [] };
         nodes.set(scene, node);
         const ref = (line: number): Ref => ({ label: `${scene}, línea ${line}`, href: editorLink(scene, line) });
-        const look = (condition: Rule, line: number) => {
-            fact(factOf(condition)).uses.push(ref(line));
-            checks.push({ scene, line, condition });
+        const look = (test: Test | null, line: number) => {
+            for (const id of new Set(rulesOf(test).map(factOf))) fact(id).uses.push(ref(line));
+            for (const condition of requiredOf(test)) checks.push({ scene, line, condition });
         };
         const record = (id: string, line: number, value?: string) => {
             const target = fact(id);
@@ -197,13 +213,22 @@ export function buildMap({ start, scenes, puzzles, titles, moments, endings }: S
             const line = index + 1;
             const block = open.at(-1);
             switch (instruction.type) {
-                case 'IF_FLAG': case 'IF_SCORE': case 'IF_INVENTORY': {
-                    const words = conditionText(instruction);
-                    look(instruction, line);
-                    const decision: Decision = { kind: 'if', title: `Si ${words}`, line, paths: [], fact: factOf(instruction) };
+                case 'IF_FLAG': case 'IF_SCORE': case 'IF_INVENTORY': case 'IF_TEST': {
+                    const words = wordsOf(instruction);
+                    const [first] = rulesOf(testOf(instruction));
+                    look(testOf(instruction), line);
+                    const decision: Decision = { kind: 'if', title: `Si ${words}`, line, paths: [], fact: first ? factOf(first) : null };
                     node.decisions.push(decision);
                     open.push({ decision, path: null, label: `Si ${words}`, otherwise: `Si no: ${words}` });
                     enter({ label: 'Se cumple', line, condition: null, changes: [], goesTo: [] });
+                    break;
+                }
+                case 'ELIF': {
+                    if (block?.decision?.kind !== 'if') break;
+                    const words = instruction.test ? wordsOf(instruction.test) : instruction.when;
+                    look(instruction.test, line);
+                    block.label = `Si ${words}`;
+                    enter({ label: `Si no, pero ${words}`, line, condition: null, changes: [], goesTo: [] });
                     break;
                 }
                 case 'ELSE':
@@ -220,10 +245,10 @@ export function buildMap({ start, scenes, puzzles, titles, moments, endings }: S
                 case 'OPTION': {
                     if (block?.decision?.kind !== 'choice') break;
                     const { condition } = instruction;
-                    if (condition) look(condition, line);
+                    if (condition) look(testOf(condition), line);
                     const words = plainText(instruction.text);
                     block.label = `Si elige «${words}»`;
-                    enter({ label: words, line, condition: condition ? conditionText(condition) : null, changes: [], goesTo: [] });
+                    enter({ label: words, line, condition: condition ? wordsOf(condition) : null, changes: [], goesTo: [] });
                     break;
                 }
                 case 'PARALLEL': open.push({ decision: null, path: null, label: '', otherwise: '' }); break;
@@ -231,6 +256,20 @@ export function buildMap({ start, scenes, puzzles, titles, moments, endings }: S
                 case 'SET_FLAG':
                     record(`flag:${instruction.key}`, line, stored(instruction.value));
                     change(`flag:${instruction.key}`, line, `${instruction.key} = ${stored(instruction.value)}`);
+                    break;
+                case 'ADD_VALUE': {
+                    const { key, counter, op, amount } = instruction;
+                    if (counter === 'coins') { givesCoins ||= op === '+='; break; }
+                    const id = key ? `flag:${key}` : 'score';
+                    record(id, line);
+                    fact(id).open = true;
+                    change(id, line, `${key ?? 'puntaje'} ${op === '+=' ? '+' : '−'}${amount}`);
+                    break;
+                }
+                case 'INPUT':
+                    record(`flag:${instruction.key}`, line);
+                    fact(`flag:${instruction.key}`).open = true;
+                    change(`flag:${instruction.key}`, line, `el jugador escribe ${instruction.key}`);
                     break;
                 case 'INVENTORY_ADD':
                     record(`item:${instruction.item}`, line);
@@ -266,6 +305,8 @@ export function buildMap({ start, scenes, puzzles, titles, moments, endings }: S
             }
         }
     }
+
+    for (const item of facts.values()) if (item.open) item.values = [];
 
     // Fuera de los guiones también se miran datos.
     const watch = (when: TitleCondition | undefined, label: string, href: string) => {
