@@ -13,6 +13,7 @@
 //   InstructionExecutor gestiona personajes, sprites, backlog y diálogos.
 //   La comunicación entre ambos es exclusivamente a través de EngineHooks.
 
+import { AUDIO_FADE } from './audio.ts';
 import { marksOf, readingIds, relocate } from './anchor.ts';
 import type { PointNames } from './interface.ts';
 import { coinsText } from './points.ts';
@@ -662,8 +663,9 @@ export class Dramaturge {
         }
 
         if (visualState.bgm?.track) {
-            await this.audio.playBGM(visualState.bgm.track, visualState.bgm.vol ?? 0.5);
+            this.audio.playBGM(visualState.bgm.track, visualState.bgm.vol ?? 0.5);
         }
+        for (const [name, volume] of Object.entries(visualState.loops ?? {})) this.audio.playLoop(name, volume, AUDIO_FADE.restore);
 
         if (visualState.mode === 'narrate') {
             this.renderer.applyNarrationMode(true);

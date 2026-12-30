@@ -10,7 +10,7 @@ main.js
 │   ├── Director      → reproduce, completa y cancela todas las animaciones
 │   ├── Stage         → Pixi: cámara → (fondo, personajes)
 │   └── Typewriter    → texto carácter a carácter
-├── AudioManager      → 3 canales Howler.js + ducking
+├── AudioManager      → música, sonidos y voz (Howler.js) + fundidos y atenuación
 ├── Parser            → Table-Driven, produce array de instrucciones
 ├── State             → flags, inventory, audioSettings, highWaterMark
 ├── SaveManager       → Dexie v4 encapsulado + JSON export/import

@@ -297,21 +297,35 @@ Enseña en la ficha de Valeria el dato `secreto` y avisa al jugador sin detener 
 ```
 audio.bgm play[track_01]
 audio.bgm play[track_01] 0.4
-audio.bgm play[track_01] vol:0.4
+audio.bgm play[track_02] 0.4 fade 2s
+audio.bgm stop
+audio.bgm stop 3s
 ```
 
-El nombre es el archivo sin extensión en `/assets/audio/bgm/`. El volumen (0.0–1.0) es opcional y por defecto 0.5. La música es en loop continuo. Al pausar el juego el BGM se atenúa automáticamente.
+El nombre es el archivo sin extensión en `/assets/audio/bgm/`. Suena en bucle hasta que otra la sustituya o se pare, también al cambiar de escena.
 
-El prefijo `vol:` es opcional — `0.4` y `vol:0.4` son equivalentes.
+- **Volumen** (0.0–1.0): opcional, por defecto 0.5. Es relativo a lo que el jugador elija en Ajustes. `vol:0.4` también vale.
+- **`fade 2s`**: la pista nueva entra poco a poco mientras la anterior se va. Sin él, entra de golpe y la anterior se va en 0,5 s.
+- **La misma pista otra vez** no la reinicia: solo cambia su volumen, con `fade` si se quiere.
+- **`stop`** la apaga en 1 s, o en lo que se indique.
 
-### Efectos de sonido
+### Sonidos
 
 ```
-audio.se play[rain_ambience]
 audio.se play[thunder] 0.9
+audio.se loop[rain_ambience] 0.5 fade 2s
+audio.se stop[rain_ambience] 2s
+audio.se stop
 ```
 
-El nombre es el archivo sin extensión en `/assets/audio/se/`. Reproducción one-shot, no interrumpe la música ni la voz.
+El nombre es el archivo sin extensión en `/assets/audio/se/`. Volumen por defecto, 0.8.
+
+- **`play`** suena una vez. Pueden sonar varios a la vez, hasta ocho. Al saltar texto leído no suenan.
+- **`loop`** se repite hasta que se pare, también al cambiar de escena. La partida lo guarda. Admite varios a la vez con distinto nombre.
+- **`stop[nombre]`** para ese sonido; **`stop`**, todos. Tarda 0,5 s, o lo que se indique.
+
+Mientras alguien habla con voz, la música baja; en la pausa bajan la música y los bucles.
+Formatos: `mp3`, `ogg`, `webm`, `m4a` y `wav`. Un bucle en `mp3` puede dejar un hueco mínimo al repetirse: para ellos, mejor `ogg` o `wav`.
 
 ---
 

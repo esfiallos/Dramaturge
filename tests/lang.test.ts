@@ -119,3 +119,30 @@ describe('checkContent', () => {
         expect(check('valeria:rara "a"\nmiki:neutral "b"')).toHaveLength(2);
     });
 });
+
+describe('música y sonidos', () => {
+    const problems = (line: string) => parser.analyze(line).diagnostics.map(({ message }) => message);
+
+    it.each([
+        ['audio.bgm play[a]  vol:0.4 fade 500ms', 'audio.bgm play[a] 0.4 fade 0.5s'],
+        ['audio.bgm play[a] fade 2s', 'audio.bgm play[a] fade 2s'],
+        ['audio.bgm stop', 'audio.bgm stop'],
+        ['audio.bgm stop 1500ms', 'audio.bgm stop 1.5s'],
+        ['audio.se loop[lluvia] 0.5 fade 1s', 'audio.se loop[lluvia] 0.5 fade 1s'],
+        ['audio.se stop[lluvia] 2s', 'audio.se stop[lluvia] 2s'],
+        ['audio.se stop', 'audio.se stop'],
+    ])('%s se entiende y se escribe igual siempre', (source, canonical) => {
+        expect(problems(source)).toEqual([]);
+        expect(format(source)).toBe(canonical);
+        expect(format(canonical)).toBe(canonical);
+    });
+
+    it.each(['audio.bgm stop[2s]', 'audio.bgm crossfade[a]', 'audio.bgm loop[a]', 'audio.se pausa[a]', 'audio.bgm play[a] 2s', 'audio.bgm play[a] 0.4 2s'])(
+        '%s avisa en vez de hacer otra cosa', (source) => { expect(problems(source)).toHaveLength(1); });
+
+    it('cada una tiene su ficha', () => {
+        const ids = ['audio.bgm play[a]', 'audio.bgm stop', 'audio.se loop[a]', 'audio.se stop[a]']
+            .map((source) => commandFor(parser.outline(source)[0].instruction)!.id);
+        expect(ids).toEqual(['music', 'music-stop', 'sound', 'sound-stop']);
+    });
+});

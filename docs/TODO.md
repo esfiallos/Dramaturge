@@ -122,7 +122,7 @@ gestiona en [`BACKLOG.md`](BACKLOG.md).
 - [x] Página «Historia» del taller, con vista previa
 - [x] Página «Ramas»: mapa de escenas, qué cambia cada elección y avisos
 - [x] Actos y finales, con la página «Finales» (DRM-039, DRM-090)
-- [ ] Galería de finales alcanzados (DRM-092)
+- [x] Galería de finales alcanzados (DRM-092)
 - [ ] Volver a jugar una escena desde el tapiz
 
 ## Editor de escritura
@@ -131,7 +131,7 @@ gestiona en [`BACKLOG.md`](BACKLOG.md).
 - [x] Catálogo de comandos, formateador y posición de cada campo (DRM-109)
 - [x] Fichas, botones y menú `/`
 - [x] Guardar, abrir y crear escenas en `public/scripts/`
-- [x] Avisos de contenido inexistente (parte de DRM-031; falta actor sin `pawn`)
+- [x] Avisos de contenido inexistente (DRM-031); `pawn` ya no es obligatorio
 - [x] «Probar desde aquí»
 - [x] Organizador de escenas: capítulos, orden, estado y buscador `Ctrl+P` (DRM-101)
 - [x] Renombrar y mover escenas, corrigiendo todo lo que las usa
@@ -150,6 +150,6 @@ gestiona en [`BACKLOG.md`](BACKLOG.md).
 - [x] Editor con plantillas, vista previa real y «Probar en grande» (DRM-106)
 - [x] Editar y crear desde el guion; «Jugar escena» abre el juego completo
 - [x] Capítulo de prueba `pruebas/acertijos.dan` con cinco acertijos
-- [ ] Monedas de pista (DRM-074)
+- [x] Monedas de pista (DRM-074)
 - [ ] Simulaciones: jarras, cruzar el río, cerillas, piezas deslizantes
 - [ ] Poner nombre definitivo al personaje «Detective»

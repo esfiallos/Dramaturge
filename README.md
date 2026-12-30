@@ -117,7 +117,7 @@ Node.js 22.12+ o 24 (requisito de Vitest 5). Sin otras dependencias de sistema.
 | `src/modules/Renderer.ts` | `Renderer` | Lo que se ve en la escena: cuadro de texto, fundidos, efectos · letterbox 16:9 |
 | `src/modules/stage/` | `Director` · `Stage` | Reproducción de animaciones · fondo, personajes y cámara (PixiJS v8) · tiempos por defecto |
 | `src/modules/Typewriter.ts` | `Typewriter` | Texto carácter a carácter con pausas en la puntuación |
-| `src/modules/Audio.js` | `AudioManager` | 3 canales con Howler.js · ducking de voz y pausa · fades |
+| `src/modules/Audio.ts` | `AudioManager` | Música, sonidos y voz sobre Howler.js · bucles · fundidos · atenuación por voz y pausa |
 | `src/modules/PuzzleSystem.ts` | `PuzzleSystem` | Ciclo de un acertijo: pregunta, resolución, intentos, pistas y puntos |
 | `src/modules/puzzle/` | — | Tipos, catálogo, cifrados, comprobación y validación de acertijos |
 | `src/core/ReadProgress.ts` | `ReadProgress` | Hasta dónde se leyó cada escena, para el modo saltar |
@@ -194,7 +194,7 @@ Node.js 22.12+ o 24 (requisito de Vitest 5). Sin otras dependencias de sistema.
 │   │   ├── lang/commands.ts · format.ts · content.ts · startAt.ts
 │   │   └── database/db.ts · content.ts
 │   ├── modules/
-│   │   ├── Renderer.ts · Typewriter.ts · Audio.js · PuzzleSystem.ts
+│   │   ├── Renderer.ts · Typewriter.ts · Audio.ts · PuzzleSystem.ts
 │   │   └── stage/       ← Director · Stage · camera · effects · presets
 │   └── ui/
 │       ├── App.ts · ScreenManager.ts
@@ -254,8 +254,8 @@ Ver [`docs/KOEDAN.md`](docs/KOEDAN.md) — referencia completa de todas las inst
 |---|---|---|
 | Fondos | `public/assets/bg/` | `bg.set nombre` |
 | CGs | `public/assets/cg/` | `unlock nombre` |
-| BGM | `public/assets/audio/bgm/` | `audio.bgm play[nombre]` |
-| Efectos | `public/assets/audio/se/` | `audio.se play[nombre]` |
+| BGM | `public/assets/audio/bgm/` | `audio.bgm play[nombre]` · `audio.bgm stop` |
+| Efectos | `public/assets/audio/se/` | `audio.se play[nombre]` · `loop` · `stop` |
 | Voces | `public/assets/audio/voice/` | `[001]` al final del diálogo |
 | Sprites | `public/assets/sprites/{id}/` | se registran en `/dev/characters.html` |
 

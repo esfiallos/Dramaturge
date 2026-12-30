@@ -48,6 +48,7 @@ Motor propio de novela visual (misterio, aventura, mundo fantástico). **Dramatu
 | Aplicación de escritorio (`npm run desktop:build`, necesita Rust) | `src-tauri/`, «Escritorio» en `ARQUITECTURA.md` |
 | Jugar sin conexión / lista de archivos con su huella | `public/sw.js` / `dev/server/fileList.js` |
 | Esferas y barrido / fondo vivo y parallax | `src/modules/stage/veils.ts` / `ambient.ts` |
+| Música, sonidos y voz: mezcla, fundidos y bucles / volúmenes y tiempos por defecto | `src/modules/Audio.ts` / `src/core/audio.ts` |
 | Personajes, fondo, cámara / cuadro de texto y fundidos | `src/modules/stage/` / `src/modules/Renderer.ts`, `Typewriter.ts` |
 | Herramientas de desarrollo | `dev/` (piezas comunes en `dev/shared/`) |
 

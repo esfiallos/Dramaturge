@@ -6,18 +6,33 @@
 
 ---
 
-## Estado — 28 de diciembre de 2026
+## Estado — 29 de diciembre de 2026
 
-**En `main`:** portadas, galería, tapiz, ramas, elecciones, estilos de texto, actos y finales, y transiciones de cine. Lo último en entrar:
+✅ hecha · 🟡 empezada: lo que falta va en negrita en su fila · sin marca, pendiente.
 
-- [Organizador de escenas](https://github.com/esfiallos/Dramaturge/pull/49) (DRM-101)
-- [Partidas que aguantan cambios del guion, y renombrar escenas](https://github.com/esfiallos/Dramaturge/pull/50) (DRM-025)
-- [«Insertar» con buscador y favoritos](https://github.com/esfiallos/Dramaturge/pull/51)
-- [Transiciones de estilo anime y su galería](https://github.com/esfiallos/Dramaturge/pull/52) (parte de DRM-055)
+**En `main`:** todo lo hecho hasta hoy. Lo último en entrar:
 
-**Pendiente de comprobar:** las transiciones y el clima en un móvil.
+- [Traducciones, interfaz propia, clima, página completa, releer y base de escritorio](https://github.com/esfiallos/Dramaturge/pull/53)
+- [Saltar solo lo leído, galería de finales, puntos y monedas de pista](https://github.com/esfiallos/Dramaturge/pull/54)
 
-**Pendiente de hacer, entre lo más cercano:** buscar dentro del guion y volver a jugar una escena desde el tapiz.
+**Por comprobar:** clima y transiciones en un móvil real; el instalador de escritorio, que necesita Rust.
+
+## Plan hasta el MVP
+
+| Paso | Qué | Historias |
+|---|---|---|
+| ✅ 1 | **Audio:** parar, fundir, bucles y varios sonidos a la vez | DRM-145 |
+| 2 | **Lógica**, con la sintaxis ya aprobada en el [RFC](rfc/KOEDAN-2.0.md): sumar, `and`/`or`/`not`, `elif`, mostrar valores; y pedir texto al jugador | DRM-033, 034, parte de 037 |
+| 3 | **Comodidad del jugador:** tamaño del texto, más ranuras y con miniatura, exportar partidas, botones táctiles y deslizar | DRM-110 y por definir |
+| 4 | **Expresividad:** ilustraciones a pantalla completa, filtros, texto animado, pausas y vídeo | DRM-054, 058, 037 y por definir |
+| 5 | **Extensiones:** acertijos y comandos propios sin tocar el motor | DRM-070, 081 |
+| 6 | Capítulo demo. **Al terminarlo empieza la novela real** | DRM-121 a 125 |
+
+El guion de la demo (DRM-120) se escribe **en paralelo desde el paso 1**: enseña qué falta de verdad.
+
+**Must sin paso asignado:** DRM-005, 015, 018, 019, 020, 022, 055, 073, 078, 104, 105 y 114, casi todas empezadas. Deshacer decisiones queda fuera por ahora. Entran si el guion de la demo las necesita.
+
+**Después del MVP:** páginas nuevas del taller, escritorio (112), sprites animados (059) y archivo de acertijos (080). También buscar dentro del guion y volver a jugar una escena desde el tapiz.
 
 ---
 
@@ -34,7 +49,9 @@
 
 ---
 
-## Resumen y estimación honesta
+## Resumen y estimación inicial
+
+> Estimación del 28 de noviembre, antes de empezar. Lo vigente es [«Plan hasta el MVP»](#plan-hasta-el-mvp).
 
 | Épica | Must | Should | Could |
 |---|---|---|---|
@@ -58,11 +75,11 @@ A 3 pts/semana, **el MVP (solo Must) son ~53 sprints ≈ 12–13 meses** (el edi
 
 | ID | Historia | Pts | Prio | Ref | Criterios de aceptación |
 |---|---|---|---|---|---|
-| DRM-001 | Instalar Vitest, añadir `npm test` y hacer pasar los tests existentes | 2 | M | D1 | `vitest` en devDependencies; `npm test` en verde en local; tests rotos corregidos o marcados con issue. |
-| DRM-002 | CI ejecuta tests en cada PR | 1 | M | D1 | `ci.yml` corre `npm test` antes de `build`; un test que falla bloquea el PR. |
-| DRM-003 | Corregir `highWaterMark` entre escenas | 1 | M | D2 | `loadScript()` reinicia el progreso por escena; test de regresión: tras `goto`, el skip no salta líneas nuevas. (Solución provisional; la definitiva es DRM-091.) |
-| DRM-004 | Limpiar deriva documental | 1 | M | D8 | README sin roadmap duplicado (apunta a BACKLOG); audio = Howler; archivos renombrados a `KOEDAN.md`/`WORKFLOW.md` o enlaces corregidos; `ConditionEvaluator` descrito como es; TODO.md enlaza a BACKLOG. |
-| DRM-005 | Limpiar ramas mergeadas y prototipos | 1 | M | D9 | Ramas mergeadas borradas (las remotas, con confirmación previa); `legacy novel/` e `intento de factorizacion novel/` archivados fuera del flujo de trabajo. |
+| ✅ DRM-001 | Instalar Vitest, añadir `npm test` y hacer pasar los tests existentes | 2 | M | D1 | `vitest` en devDependencies; `npm test` en verde en local; tests rotos corregidos o marcados con issue. |
+| ✅ DRM-002 | CI ejecuta tests en cada PR | 1 | M | D1 | `ci.yml` corre `npm test` antes de `build`; un test que falla bloquea el PR. |
+| ✅ DRM-003 | Corregir `highWaterMark` entre escenas | 1 | M | D2 | `loadScript()` reinicia el progreso por escena; test de regresión: tras `goto`, el skip no salta líneas nuevas. (Solución provisional; la definitiva es DRM-091.) |
+| ✅ DRM-004 | Limpiar deriva documental | 1 | M | D8 | README sin roadmap duplicado (apunta a BACKLOG); audio = Howler; archivos renombrados a `KOEDAN.md`/`WORKFLOW.md` o enlaces corregidos; `ConditionEvaluator` descrito como es; TODO.md enlaza a BACKLOG. |
+| 🟡 DRM-005 | Limpiar ramas mergeadas y prototipos | 1 | M | D9 | Ramas mergeadas borradas (las remotas, con confirmación previa); `legacy novel/` e `intento de factorizacion novel/` archivados fuera del flujo de trabajo. **Falta borrar las ramas ya fusionadas.** |
 
 ## E1 — Migración gradual a TypeScript
 
@@ -70,44 +87,44 @@ A 3 pts/semana, **el MVP (solo Must) son ~53 sprints ≈ 12–13 meses** (el edi
 
 | ID | Historia | Pts | Prio | Criterios de aceptación |
 |---|---|---|---|---|
-| DRM-010 | Setup TS: `tsconfig` con `allowJs` + `checkJs`, `npm run typecheck`, CI | 2 | M | `.ts` y `.js` conviven; Vite compila; CI corre typecheck; JSDoc existente sin errores o con `// @ts-expect-error` documentado. |
-| DRM-011 | Migrar `State` + `Character` + tipos de save | 2 | M | `GameState`, `SaveData` y `CharacterData` tipados; tests en verde. |
-| DRM-012 | Migrar `Grammar` + `Parser`: `Instruction` como unión discriminada | 3 | M | Cada tipo de instrucción tiene interfaz propia; el `switch` de `dispatch()` pasa a un handler map tipado de forma exhaustiva (un tipo sin handler no compila). |
-| DRM-013 | Migrar `SaveManager` + `db` | 2 | M | Dexie tipado; API pública con tipos de dominio. |
-| DRM-014 | Migrar `Engine` + `InstructionExecutor` + `EngineHooks` | 3 | M | `EngineHooks` es una interfaz; tests de integración en verde. |
-| DRM-015 | Migrar `SceneManager` + `Audio` | 2 | M | — |
-| DRM-016 | Migrar `Renderer` (antes de E4) | 3 | M | API pública del renderer como interfaz; mocks de test tipados contra ella. |
-| DRM-017 | Migrar `MenuSystem` + paneles | 3 | M | — |
-| DRM-018 | Migrar herramientas `/dev` (antes de E7) | 2 | M | — |
+| ✅ DRM-010 | Setup TS: `tsconfig` con `allowJs` + `checkJs`, `npm run typecheck`, CI | 2 | M | `.ts` y `.js` conviven; Vite compila; CI corre typecheck; JSDoc existente sin errores o con `// @ts-expect-error` documentado. |
+| ✅ DRM-011 | Migrar `State` + `Character` + tipos de save | 2 | M | `GameState`, `SaveData` y `CharacterData` tipados; tests en verde. |
+| ✅ DRM-012 | Migrar `Grammar` + `Parser`: `Instruction` como unión discriminada | 3 | M | Cada tipo de instrucción tiene interfaz propia; el `switch` de `dispatch()` pasa a un handler map tipado de forma exhaustiva (un tipo sin handler no compila). |
+| ✅ DRM-013 | Migrar `SaveManager` + `db` | 2 | M | Dexie tipado; API pública con tipos de dominio. |
+| ✅ DRM-014 | Migrar `Engine` + `InstructionExecutor` + `EngineHooks` | 3 | M | `EngineHooks` es una interfaz; tests de integración en verde. |
+| 🟡 DRM-015 | Migrar `SceneManager` + `Audio` | 2 | M | — **Falta `SceneManager.js`.** |
+| ✅ DRM-016 | Migrar `Renderer` (antes de E4) | 3 | M | API pública del renderer como interfaz; mocks de test tipados contra ella. |
+| ✅ DRM-017 | Migrar `MenuSystem` + paneles | 3 | M | — |
+| 🟡 DRM-018 | Migrar herramientas `/dev` (antes de E7) | 2 | M | — **Faltan `canvas.js`, `debug.js`, `shell.js` y `dev/server/`.** |
 | DRM-019 | Activar `strict`, quitar `allowJs` | 2 | M | Cero `.js` en `src/`; `strict: true`; CI en verde. |
 
 ## E2 — Contenido como datos
 
 | ID | Historia | Pts | Prio | Ref | Criterios de aceptación |
 |---|---|---|---|---|---|
-| DRM-020 | Diseñar formato de contenido y validador de esquema | 2 | M | C1, C2 | Decisión documentada (JSON o bloques `.dan`); `characters`, `puzzles`, `cgs` y `endings` definidos; el validador da errores en español con ruta del campo. |
+| 🟡 DRM-020 | Diseñar formato de contenido y validador de esquema | 2 | M | C1, C2 | Decisión documentada (JSON o bloques `.dan`); `characters`, `puzzles`, `cgs` y `endings` definidos; el validador da errores en español con ruta del campo. **Los acertijos tienen validador; falta revisar el resto del contenido.** |
 | ✅ DRM-021 | `ContentLoader`: el motor lee personajes/puzzles de archivos, no de la DB | 3 | M | C1 | `pawn` y `puzzle` funcionan con contenido de archivos; `seed.js` eliminado. |
-| DRM-022 | Migración Dexie: la DB solo guarda datos del jugador | 2 | M | C3 | Nueva `version(N+1)` retira `characters`/`puzzles`/`inventory`; los saves y la galería existentes sobreviven (test). |
+| 🟡 DRM-022 | Migración Dexie: la DB solo guarda datos del jugador | 2 | M | C3 | Nueva `version(N+1)` retira `characters`/`puzzles`/`inventory`; los saves y la galería existentes sobreviven (test). **Personajes y acertijos ya no se leen de la base; falta la versión que retira las tablas.** |
 | ✅ DRM-023 | `/dev/characters.html` edita `characters.json` en disco | 3 | M | C4 | Guardar escribe el archivo vía el endpoint del dev server (depende de DRM-100). |
-| DRM-024 | Manifiesto de assets generado en build | 2 | S | C5, D7 | `resolveAudioPath`/fondos usan el manifiesto; sin `fetch HEAD`; funciona offline con SW. |
+| 🟡 DRM-024 | Manifiesto de assets generado en build | 2 | S | C5, D7 | `resolveAudioPath`/fondos usan el manifiesto; sin `fetch HEAD`; funciona offline con SW. **El build ya escribe `files.json` para jugar sin conexión; las imágenes aún prueban formatos.** |
 | ✅ DRM-025 | Saves robustos: `saveVersion` + anclaje estable de línea | 3 | M | §6 | Un save hecho antes de editar un `.dan` (añadir líneas arriba) reanuda en la línea correcta o avisa; saves antiguos migrados. Hecho con huellas de la escena (`src/core/anchor.ts`); también siguen a una escena renombrada. |
 
 ## E3 — Koedan 2.0
 
 | ID | Historia | Pts | Prio | Ref | Criterios de aceptación |
 |---|---|---|---|---|---|
-| DRM-030 | El parser devuelve `diagnostics[]` | 2 | M | K1 | `{línea, col, severidad, mensaje, sugerencia}`; "¿quisiste decir…?" por distancia de edición; sin `console.warn` como único canal. |
-| DRM-032 | **RFC Koedan 2.0**: especificación de la sintaxis nueva | 2 | M | K3–K9, K11, SC1–SC6 | Documento con la sintaxis de marcado, variables, condiciones, `choice`, `act`/`ending`, `nowait`/`parallel`, `cg`, `move`, cámara, partículas/filtros. Cumple K11: tabla instrucción → bloque del modo Escritura, forma canónica de cada construcción y rangos de columna por campo; define el salto de línea forzado dentro de un diálogo. **Revisado y aprobado por el usuario** antes de implementar. |
-| DRM-031 | Validación semántica contra el contenido | 3 | M | K2 | Actor sin `pawn`, pose inexistente, asset, puzzle y escena de `goto` inexistentes → diagnóstico. |
-| DRM-033 | Variables numéricas y aritmética | 2 | M | K3 | `set score += 10`, `set var.x = 3`, comparaciones en `if`; se guardan en el save. |
-| DRM-034 | Condiciones compuestas `and`/`or`/`not` | 2 | M | K4 | Precedencia documentada; se extrae un `ConditionEvaluator` puro (hoy es `#evaluateCondition` privado) con tests de tabla. |
-| DRM-035 | Comillas escapadas y texto multilínea | 1 | S | K9 | `\"` y continuación de línea; tests. |
+| ✅ DRM-030 | El parser devuelve `diagnostics[]` | 2 | M | K1 | `{línea, col, severidad, mensaje, sugerencia}`; "¿quisiste decir…?" por distancia de edición; sin `console.warn` como único canal. |
+| ✅ DRM-032 | **RFC Koedan 2.0**: especificación de la sintaxis nueva | 2 | M | K3–K9, K11, SC1–SC6 | Documento con la sintaxis de marcado, variables, condiciones, `choice`, `act`/`ending`, `nowait`/`parallel`, `cg`, `move`, cámara, partículas/filtros. Cumple K11: tabla instrucción → bloque del modo Escritura, forma canónica de cada construcción y rangos de columna por campo; define el salto de línea forzado dentro de un diálogo. **Revisado y aprobado por el usuario** antes de implementar. |
+| ✅ DRM-031 | Validación semántica contra el contenido | 3 | M | K2 | Actor sin `pawn`, pose inexistente, asset, puzzle y escena de `goto` inexistentes → diagnóstico. |
+| DRM-033 | Variables numéricas y aritmética | 2 | M | K3 | `set score += 10`, `set var.x = 3`, comparaciones en `if`; se guardan en el save. Decidir antes si las monedas siguen siendo `coins +1` o pasan a `set coins += 1` (RFC §5). |
+| DRM-034 | Condiciones compuestas `and`/`or`/`not` | 2 | M | K4 | Precedencia documentada; se extrae un `ConditionEvaluator` puro (hoy es `#evaluateCondition` privado) con tests de tabla. Incluye `elif` y paréntesis (RFC §6). |
+| ✅ DRM-035 | Comillas escapadas y texto multilínea | 1 | S | K9 | `\"` y continuación de línea; tests. |
 | ✅ DRM-036 | Marcado de texto: colores y estilos | 3 | M | K5 | Rojo/azul/dorado, negrita y cursiva dentro del typewriter y del backlog. |
-| DRM-037 | Marcado de texto: animación y pausas | 3 | M | K5 | Temblor, onda, aparición lenta y `{p 0.5}`; el skip y el modo instantáneo los respetan. |
+| DRM-037 | Marcado de texto: animación y pausas | 3 | M | K5 | Temblor, onda, aparición lenta y `{p 0.5}`; el skip y el modo instantáneo los respetan. Incluye `{br}` y mostrar valores: `{flag.x}`, `{score}`, `{coins}` (RFC §4.2). |
 | ✅ DRM-038 | Modo NVL (texto a pantalla completa) | 3 | M | K6 | `mode nvl`/`mode adv`; acumulación de párrafos, limpiar página; se restaura desde el save. |
 | ✅ DRM-039 | `act` y `ending` | 2 | M | K7 | `act` registra el acto actual (visible en el slot de guardado); `ending` dispara el flujo de finales (E6). |
 | ✅ DRM-040 | Menú de elecciones `choice` … `endchoice` | 3 | S | K8 | Opciones con efectos sobre flags y variables; se integra con skip y rollback-safe. |
-| ✅ DRM-131 | Releer hacia atrás | 2 | M | — | Solo el texto: escena, música y decisiones no se mueven. Botón, ←, RePág y rueda. |
+| ✅ DRM-140 | Releer hacia atrás | 2 | M | — | Solo el texto: escena, música y decisiones no se mueven. Botón, ←, RePág y rueda. |
 | DRM-041 | Compatibilidad y migración `.dan` 1.x | 1 | S | K10 | Los scripts actuales parsean o un script los migra. |
 
 ## E4 — Director de escena (estilo Umineko)
@@ -115,31 +132,31 @@ A 3 pts/semana, **el MVP (solo Must) son ~53 sprints ≈ 12–13 meses** (el edi
 | ID | Historia | Pts | Prio | Ref | Criterios de aceptación |
 |---|---|---|---|---|---|
 | ✅ DRM-050 | Modelo de bloqueo de animaciones: esperar por defecto, `nowait`, `parallel` | 3 | M | SC1, D7 | `show`/`hide` esperan su animación; bloques en paralelo terminan juntos; el skip lo acorta todo. |
-| DRM-051 | Cambio de pose con fundido cruzado | 2 | M | SC2 | Sin parpadeo entre poses; duración configurable. |
-| DRM-052 | Entradas/salidas: slide por cualquier lado, zoom, disolución, silueta | 3 | M | SC2 | Cada efecto disponible en `show`/`hide`; restauración correcta desde el save. |
+| ✅ DRM-051 | Cambio de pose con fundido cruzado | 2 | M | SC2 | Sin parpadeo entre poses; duración configurable. |
+| ✅ DRM-052 | Entradas/salidas: slide por cualquier lado, zoom, disolución, silueta | 3 | M | SC2 | Cada efecto disponible en `show`/`hide`; restauración correcta desde el save. |
 | ✅ DRM-053 | `move`: posiciones libres, orden z, escala, voltear | 3 | M | SC3 | `move valeria to 0.7 0.6s easeOut`; el resize mantiene posiciones relativas. |
 | DRM-054 | CG a pantalla completa con dissolve/wipe | 2 | M | SC4 | `cg show`/`cg hide`; desbloqueo automático en galería; restauración desde el save. |
-| DRM-055 | Transiciones con máscara (imagen de escala de grises) | 2 | M | SC4 | Usable en `bg`, `cg` y `goto`; máscaras en `assets/masks/`. Hechas sin imagen, en `bg.set` y `goto`: `iris`, `wipe`, `clock`, `burn`, `slash`, `shards`, `lines`, `eyes` y `whip`. Ideas para después: pétalos, pincelada de tinta, franjas diagonales. |
+| 🟡 DRM-055 | Transiciones con máscara (imagen de escala de grises) | 2 | M | SC4 | Usable en `bg`, `cg` y `goto`; máscaras en `assets/masks/`. Hechas sin imagen, en `bg.set` y `goto`: `iris`, `wipe`, `clock`, `burn`, `slash`, `shards`, `lines`, `eyes` y `whip`. Ideas para después: pétalos, pincelada de tinta, franjas diagonales. **Falta decidir si aún hace falta la máscara con imagen.** |
 | ✅ DRM-056 | Cámara: zoom, paneo, enfoque, shake generalizado | 3 | M | SC5 | Afecta fondo y sprites (no la UI); `camera reset`. |
 | ✅ DRM-057 | Partículas: lluvia, niebla, nieve, brasas | 3 | M | SC6 | `weather rain on/off` con intensidad; 60 fps en móvil medio. Falta medirlo en un móvil real. |
 | DRM-058 | Filtros de color: sepia, desaturar, tinte, glitch | 2 | M | SC6 | Por capa (fondo / personajes / todo); con transición. |
 | DRM-059 | Sprites animados: parpadeo y boca al hablar | 3 | S | SC7 | Spritesheet o capas declaradas en el contenido; boca sincronizada con el typewriter/voz. |
-| DRM-060 | Parallax de fondos | 2 | S | SC8 | Fondos por capas con desplazamiento ligado a la cámara. |
+| 🟡 DRM-060 | Parallax de fondos | 2 | S | SC8 | Fondos por capas con desplazamiento ligado a la cámara. **El fondo se mueve con profundidad según la cámara; faltan fondos por capas.** |
 
 ## E5 — Puzzles al estilo Layton
 
 | ID | Historia | Pts | Prio | Ref | Criterios de aceptación |
 |---|---|---|---|---|---|
 | DRM-070 | API de plugins de puzzle | 3 | M | P1 | `registerPuzzleType(type, plugin)`; `mount(container, config, ctx): Promise<PuzzleResult>`; `ctx` expone inventario, flags, audio y pistas, nada más. |
-| DRM-071 | Portar MULTIPLE_CHOICE / FREE_TEXT / INVENTORY a plugins | 2 | M | P1 | Comportamiento idéntico; tests. |
-| DRM-072 | Layout común de pantalla de puzzle | 3 | M | P4 | Enunciado, área interactiva, botones Pista/Enviar/Salir, animación de correcto/incorrecto; táctil y ratón. |
-| DRM-073 | Configuración por puzzle | 3 | M | P2 | Intentos, obligatorio/opcional, puntaje base y penalización, política al agotar intentos; definidos en `puzzles.json`. |
+| ✅ DRM-071 | Portar MULTIPLE_CHOICE / FREE_TEXT / INVENTORY a plugins | 2 | M | P1 | Comportamiento idéntico; tests. |
+| ✅ DRM-072 | Layout común de pantalla de puzzle | 3 | M | P4 | Enunciado, área interactiva, botones Pista/Enviar/Salir, animación de correcto/incorrecto; táctil y ratón. |
+| 🟡 DRM-073 | Configuración por puzzle | 3 | M | P2 | Intentos, obligatorio/opcional, puntaje base y penalización, política al agotar intentos; definidos en `puzzles.json`. **Hechos los intentos, los puntos y lo que restan fallos y pistas. También se puede dejar sin resolver. Falta marcarlo como obligatorio u opcional.** |
 | ✅ DRM-074 | Monedas de pista | 3 | M | P3 | Se ganan con `coins +1` (o hotspots) y se gastan por pista con coste por pista; persisten en el save; UI de pistas con 3 niveles. |
 | ✅ DRM-079 | Puntaje acumulado (estilo *picarats*) | 1 | M | P7 | `PuzzleResult.score` se suma al estado; consultable en condiciones (`if score >= 100`). |
-| DRM-075 | Tipo: candado / combinación | 2 | M | P5 | Ruedas numéricas o de símbolos configurables. |
-| DRM-076 | Tipo: ordenar / arrastrar piezas | 3 | M | P5 | Arrastrar con ratón y táctil; validación del orden. |
-| DRM-077 | Tipo: hotspot sobre imagen | 2 | M | P5 | Regiones definidas en contenido; tolerancia configurable. |
-| DRM-078 | Tipo: deducción / presentar evidencia / acusar | 3 | M | P6 | Elegir evidencia del inventario o un sospechoso de una lista; respuestas parciales con texto propio. |
+| ✅ DRM-075 | Tipo: candado / combinación | 2 | M | P5 | Ruedas numéricas o de símbolos configurables. |
+| ✅ DRM-076 | Tipo: ordenar / arrastrar piezas | 3 | M | P5 | Arrastrar con ratón y táctil; validación del orden. |
+| ✅ DRM-077 | Tipo: hotspot sobre imagen | 2 | M | P5 | Regiones definidas en contenido; tolerancia configurable. |
+| 🟡 DRM-078 | Tipo: deducción / presentar evidencia / acusar | 3 | M | P6 | Elegir evidencia del inventario o un sospechoso de una lista; respuestas parciales con texto propio. **Se puede presentar un objeto del inventario; falta acusar y las respuestas parciales con texto propio.** |
 | DRM-081 | Guía "Cómo crear un puzzle custom" | 1 | M | P1 | Doc + plugin de ejemplo mínimo. |
 | DRM-080 | Archivo de puzzles en el menú | 3 | S | P8 | Lista de resueltos con su puntaje; rejugar sin afectar la partida. |
 
@@ -157,18 +174,18 @@ A 3 pts/semana, **el MVP (solo Must) son ~53 sprints ≈ 12–13 meses** (el edi
 |---|---|---|---|---|---|
 | ✅ DRM-100 | Plugin del dev server de Vite: API para listar/leer/escribir scripts y contenido | 2 | M | W3 | Solo activo en `npm run dev`; rutas restringidas a `public/scripts` y `content/`. |
 | ✅ DRM-101 | Explorador de escenas + guardar en disco | 2 | M | W3 | Crear, abrir, renombrar y guardar `.dan` desde el editor. Hecho: panel por capítulos, `Ctrl+P`, título, orden, estado, duplicar, renombrar, mover y borrar. |
-| DRM-102 | Panel de diagnósticos en vivo | 2 | M | W1 | Actualización al escribir (con debounce); clic → línea; subrayado en el texto. |
-| DRM-103 | Resaltado de sintaxis (CodeMirror 6) | 3 | M | W2 | Gramática Koedan; tema acorde al diseño del motor. |
-| DRM-104 | Autocompletado contextual | 3 | M | W2 | Instrucciones, actores, poses del actor, assets, puzzles y escenas, según la posición del cursor. |
-| DRM-105 | Preview jugable desde una línea | 3 | M | W4 | "Jugar desde aquí" con flags/inventario/puntaje iniciales configurables. |
+| ✅ DRM-102 | Panel de diagnósticos en vivo | 2 | M | W1 | Actualización al escribir (con debounce); clic → línea; subrayado en el texto. |
+| ✅ DRM-103 | Resaltado de sintaxis (CodeMirror 6) | 3 | M | W2 | Gramática Koedan; tema acorde al diseño del motor. |
+| 🟡 DRM-104 | Autocompletado contextual | 3 | M | W2 | Instrucciones, actores, poses del actor, assets, puzzles y escenas, según la posición del cursor. **Hechos el menú «/» y los desplegables de las fichas; falta completar al escribir en modo Código.** |
+| 🟡 DRM-105 | Preview jugable desde una línea | 3 | M | W4 | "Jugar desde aquí" con flags/inventario/puntaje iniciales configurables. **Hecho «Probar desde aquí», que deduce el estado del guion; falta elegirlo a mano.** |
 | ✅ DRM-106 | Editor de puzzles y finales | 3 | S | W5 | Formulario por tipo de puzzle con botón "Probar"; editor de reglas de finales. |
-| DRM-107 | Referencia Koedan integrada | 1 | S | W6 | Panel lateral con búsqueda y ejemplos insertables. |
-| DRM-108 | Exportador de voz adaptado a 2.0 | 1 | S | W7 | CSV con el ID estable de línea. |
+| 🟡 DRM-107 | Referencia Koedan integrada | 1 | S | W6 | Panel lateral con búsqueda y ejemplos insertables. **El menú «/» e «Insertar» explican cada acción; falta el panel con ejemplos.** |
+| ✅ DRM-108 | Exportador de voz adaptado a 2.0 | 1 | S | W7 | CSV con el ID estable de línea. |
 | ✅ DRM-109 | Formateador canónico de `.dan` | 2 | M | K11 | `format(parse(x))` es idempotente; los scripts de ejemplo no cambian de significado; alternar modos no genera diffs. |
-| DRM-113 | Modo Escritura: render de bloques sobre CodeMirror | 3 | M | W8 | Diálogo, narración, fondo y puzzle se dibujan como bloques; la línea con el cursor muestra el código real; botón "Ver código / Ver escritura"; los diagnósticos se marcan sobre el bloque. |
-| DRM-114 | Modo Escritura: condiciones y bloques anidados | 2 | M | W8 | `if`/`else`/`endif` como bloque plegable con zonas "Si" / "Si no" donde se añaden bloques; no se puede dejar un bloque sin cerrar. |
-| DRM-115 | Barra de bloques: insertar | 3 | M | W9 | Botones Diálogo, Narración, Condición, Puzzle, Fondo, Audio, Efecto; insertan la forma canónica en el cursor; comillas escapadas solas. |
-| DRM-116 | Edición de campos dentro del bloque | 2 | M | W9 | Personaje, pose, puzzle, asset y escena se cambian con desplegables del contenido real (reusa DRM-104); el texto se edita en línea. |
+| ✅ DRM-113 | Modo Escritura: render de bloques sobre CodeMirror | 3 | M | W8 | Diálogo, narración, fondo y puzzle se dibujan como bloques; la línea con el cursor muestra el código real; botón "Ver código / Ver escritura"; los diagnósticos se marcan sobre el bloque. |
+| 🟡 DRM-114 | Modo Escritura: condiciones y bloques anidados | 2 | M | W8 | `if`/`else`/`endif` como bloque plegable con zonas "Si" / "Si no" donde se añaden bloques; no se puede dejar un bloque sin cerrar. **Se insertan ya cerrados y con sangría; falta plegarlos.** |
+| ✅ DRM-115 | Barra de bloques: insertar | 3 | M | W9 | Botones Diálogo, Narración, Condición, Puzzle, Fondo, Audio, Efecto; insertan la forma canónica en el cursor; comillas escapadas solas. |
+| ✅ DRM-116 | Edición de campos dentro del bloque | 2 | M | W9 | Personaje, pose, puzzle, asset y escena se cambian con desplegables del contenido real (reusa DRM-104); el texto se edita en línea. |
 | ✅ DRM-117 | Estilos de texto desde la selección | 2 | S | W10 | Seleccionar un fragmento + botón aplica el marcado de DRM-036/037; se ve con el estilo en el modo Escritura. |
 
 > El aspecto y el catálogo exacto de bloques de DRM-113–117 se pulen en cada review con el guionista; los criterios de arriba son el mínimo.
@@ -177,13 +194,13 @@ A 3 pts/semana, **el MVP (solo Must) son ~53 sprints ≈ 12–13 meses** (el edi
 
 | ID | Historia | Pts | Prio | Ref | Criterios de aceptación |
 |---|---|---|---|---|---|
-| DRM-110 | Táctil: tocar para avanzar, deslizar para el backlog | 2 | M | X2 | Pasa por el InputGate; probado en móvil real. |
-| DRM-111 | PWA offline con precache generado en build | 3 | S | X3 | Hecho sin `vite-plugin-pwa`: instalable en móvil y lo ya visto se juega sin conexión. Falta descargar la novela entera de una vez y el aviso de "nueva versión". |
-| DRM-112 | Empaquetado desktop con Tauri | 3 | S | X4 | Ejecutable de Windows; saves en almacenamiento persistente. Preparado en `src-tauri/`; falta compilarlo y probarlo (necesita Rust). |
-| ✅ DRM-132 | Traducciones | 5 | S | — | Selector en Ajustes, interfaz en inglés, página «Idiomas» con lo que falta; las partidas valen en todos los idiomas. |
-| ✅ DRM-133 | Menús, paneles y aspecto propios | 5 | S | — | Página «Interfaz»: colores, letras, marcos, orden de botones, paneles y CSS. |
-| ✅ DRM-134 | Galería con cajas cerradas y texto propio | 2 | S | — | Se ve cuántas hay sin revelarlas; al ampliar, pantalla entera, descripción y texto aparte. |
-| ✅ DRM-135 | Tapiz a toda la pantalla | 2 | S | — | Bordado en oro sobre la noche de la novela, sin marco; sigue los colores de «Interfaz». |
+| 🟡 DRM-110 | Táctil: tocar para avanzar, deslizar para el backlog | 2 | M | X2 | Pasa por el InputGate; probado en móvil real. **Tocar avanza; falta deslizar y probarlo en un móvil real.** |
+| 🟡 DRM-111 | PWA offline con precache generado en build | 3 | S | X3 | Hecho sin `vite-plugin-pwa`: instalable en móvil y lo ya visto se juega sin conexión. Falta descargar la novela entera de una vez y el aviso de "nueva versión". |
+| 🟡 DRM-112 | Empaquetado desktop con Tauri | 3 | S | X4 | Ejecutable de Windows; saves en almacenamiento persistente. Preparado en `src-tauri/`; falta compilarlo y probarlo (necesita Rust). |
+| ✅ DRM-141 | Traducciones | 5 | S | — | Selector en Ajustes, interfaz en inglés, página «Idiomas» con lo que falta; las partidas valen en todos los idiomas. |
+| ✅ DRM-142 | Menús, paneles y aspecto propios | 5 | S | — | Página «Interfaz»: colores, letras, marcos, orden de botones, paneles y CSS. |
+| ✅ DRM-143 | Galería con cajas cerradas y texto propio | 2 | S | — | Se ve cuántas hay sin revelarlas; al ampliar, pantalla entera, descripción y texto aparte. |
+| ✅ DRM-144 | Tapiz a toda la pantalla | 2 | S | — | Bordado en oro sobre la noche de la novela, sin marco; sigue los colores de «Interfaz». |
 
 ## E9 — Vertical slice (criterio de salida del MVP)
 
@@ -198,7 +215,29 @@ A 3 pts/semana, **el MVP (solo Must) son ~53 sprints ≈ 12–13 meses** (el edi
 
 ---
 
-## Plan de sprints
+## Audio
+
+| ID | Historia | Pts | Prio | Criterios de aceptación |
+|---|---|---|---|---|
+| ✅ DRM-145 | Audio completo | 3 | M | Módulo en TypeScript; parar y fundir la música; sonidos en bucle y varios a la vez; la partida guarda los bucles; el volumen del jugador se respeta siempre; fichas en el editor. |
+
+---
+
+## Rendimiento y tiempos
+
+| ID | Historia | Pts | Prio | Criterios de aceptación |
+|---|---|---|---|---|
+| ✅ DRM-130 | Música de fondo en streaming | 1 | M | Suena sin esperar a descargar el archivo completo. |
+| ✅ DRM-131 | Duraciones unificadas | 1 | M | Una sola regla (`2s`, `500ms`) para `bg.set`, `wait` y `fx`. |
+| ✅ DRM-132 | Recordar el formato de cada imagen | 1 | M | Cada imagen prueba formatos una sola vez por sesión. |
+| ✅ DRM-133 | Animaciones que no se pisan | 2 | M | Una animación nueva cancela la anterior sobre el mismo objeto. |
+| DRM-134 | Medir el rendimiento | 1 | M | FPS y tiempos de carga medidos y anotados aquí. |
+
+---
+
+## Plan de sprints inicial
+
+> Se conserva como referencia. Lo vigente es [«Plan hasta el MVP»](#plan-hasta-el-mvp).
 
 ### Detallado (sprints 1–8)
 

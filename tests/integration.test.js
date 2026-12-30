@@ -79,6 +79,8 @@ function createMockAudio() {
     return {
         playBGM:    vi.fn(),
         playSE:     vi.fn(),
+        playLoop:   vi.fn(),
+        stopSE:     vi.fn(),
         playVoice:  vi.fn().mockResolvedValue({ ended: Promise.resolve() }),
         stopVoice:  vi.fn(),
         preloadVoice: vi.fn(),
@@ -828,5 +830,48 @@ describe('DRM-133 — texto de acierto o fallo del puzzle', () => {
 
         expect(renderer.typewriter).toHaveBeenLastCalledWith(null, 'Bien.', expect.any(Function), null);
         expect(engine.backlog.map(entry => entry.text)).toEqual(['La sala estaba en silencio.', 'Bien.']);
+    });
+});
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Música y sonidos desde el guion
+// ─────────────────────────────────────────────────────────────────────────────
+
+describe('música y sonidos', () => {
+    const LOOPS = `
+audio.bgm play[track_01] 0.4 fade 2s
+audio.se loop[lluvia] 0.5 fade 1s
+audio.se loop[reloj]
+audio.se play[trueno]
+audio.se stop[reloj] 0.5s
+narrate "Llueve."
+audio.bgm stop
+audio.se stop 1s
+narrate "Silencio."`.trim();
+
+    it('pide cada cosa con su volumen y su fundido', async () => {
+        const { engine, audio } = createTestEngine();
+        await runScript(engine, LOOPS);
+        expect(audio.playBGM).toHaveBeenCalledWith('track_01', 0.4, 2000);
+        expect(audio.playLoop.mock.calls).toEqual([['lluvia', 0.5, 1000], ['reloj', 0.8, undefined]]);
+        expect(audio.playSE).toHaveBeenCalledWith('trueno', 0.8, undefined);
+        expect(audio.stopSE.mock.calls).toEqual([['reloj', 500], [undefined, 1000]]);
+        expect(audio.stopBGM).toHaveBeenCalledWith(undefined);
+        expect(engine.state.visualState.bgm).toBeNull();
+        expect(engine.state.visualState.loops).toBeUndefined();
+    });
+
+    it('la partida guarda los bucles y al cargar vuelven a sonar; los sueltos no', async () => {
+        const { engine } = createTestEngine();
+        await runScript(engine, LOOPS.split('\n').slice(0, 6).join('\n'));
+        const saved = GameState.fromJSON(JSON.parse(JSON.stringify(engine.state.toJSON())));
+        expect(saved.visualState.loops).toEqual({ lluvia: 0.5 });
+
+        const next = createTestEngine();
+        next.engine.loadScript(parser.parse(LOOPS));
+        await next.engine.resumeFromState(saved);
+        expect(next.audio.playBGM).toHaveBeenCalledWith('track_01', 0.4);
+        expect(next.audio.playLoop.mock.calls.map(([name, volume]) => [name, volume])).toEqual([['lluvia', 0.5]]);
+        expect(next.audio.playSE).not.toHaveBeenCalled();
     });
 });

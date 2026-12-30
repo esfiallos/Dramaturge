@@ -118,7 +118,13 @@ export const KDN_GRAMMAR = {
     // audio.bgm play[track_01]
     // audio.bgm play[track_01] vol:0.4
     // audio.se  play[rain_ambience] 0.7
-    AUDIO_COMMAND: /^audio\.(?<audioType>bgm|se)\s+(?<action>\w+)\[(?<param>[^\]]+)\](?:\s+(?:vol:)?(?<vol>[\d.]+))?/,
+    // audio.bgm play[track_02] 0.4 fade 2s
+    // audio.se loop[rain] 0.5 fade 1s
+    AUDIO_COMMAND: new RegExp(String.raw`^audio\.(?=bgm\s+play\b|se\b)(?<audioType>bgm|se)\s+(?<action>play|loop)\[(?<param>[^\]]+)\]`
+        + String.raw`(?:\s+(?:vol:)?(?<vol>[\d.]+)(?![\d.]*m?s\b))?(?:\s+fade\s+(?<time>${TIME})\b)?`),
+
+    // audio.bgm stop 2s · audio.se stop · audio.se stop[rain] 1s
+    AUDIO_STOP: new RegExp(String.raw`^audio\.(?=bgm\s+stop(?!\[)|se\b)(?<audioType>bgm|se)\s+stop(?:\[(?<param>[^\]]+)\])?(?:\s+(?<time>${TIME})\b)?`),
 
     // ── Control de flujo ──────────────────────────────────────────────────────
     // wait 2s  |  wait 500ms  |  wait 1.5s

@@ -93,6 +93,9 @@ export function checkContent(source: string, statements: Statement[], content: P
                     instruction.audioType === 'bgm' ? content.music : content.sounds,
                     instruction.audioType === 'bgm' ? 'La música' : 'El sonido');
                 break;
+            case 'AUDIO_STOP':
+                if (instruction.param) check('param', instruction.param.replace(AUDIO_EXTENSION, ''), content.sounds, 'El sonido');
+                break;
             case 'UNLOCK':
                 check('cgId', instruction.cgId, (content.cgs ?? []).map(({ id }) => id), 'En la galería, la ilustración');
                 break;

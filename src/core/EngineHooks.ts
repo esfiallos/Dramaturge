@@ -5,7 +5,7 @@
 import type { Transition } from './parser/Instruction.ts';
 import type { GameState } from './State.ts';
 import type { Renderer } from '../modules/Renderer.ts';
-import type { AudioManager } from '../modules/Audio.js';
+import type { AudioManager } from '../modules/Audio.ts';
 
 // ─── Puertos hacia render y audio ─────────────────────────────────────────────
 
@@ -49,7 +49,7 @@ export type EngineRenderer = Pick<Renderer,
 >;
 
 /** La parte del AudioManager que usan Engine e InstructionExecutor. */
-export type EngineAudio = Pick<AudioManager, 'playBGM' | 'playSE' | 'playVoice' | 'stopVoice' | 'preloadVoice' | 'setVolume'>;
+export type EngineAudio = Pick<AudioManager, 'playBGM' | 'stopBGM' | 'playSE' | 'playLoop' | 'stopSE' | 'playVoice' | 'stopVoice' | 'preloadVoice' | 'setVolume'>;
 
 // ─── Callbacks inyectados en el Engine ────────────────────────────────────────
 

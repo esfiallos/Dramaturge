@@ -4,6 +4,7 @@
 // qué hace cada uno. De aquí salen los botones, el menú «/» y las fichas del
 // editor. Añadir un comando al lenguaje incluye añadirlo aquí.
 
+import { AUDIO_FADE } from '../audio.ts';
 import { SLOT_X } from '../stagePosition.ts';
 import { plainText } from '../markup.ts';
 import { TIMING } from '../../modules/stage/presets.ts';
@@ -92,6 +93,8 @@ const NOWAIT: Field = {
     key: 'nowait', label: 'Seguir sin esperar', kind: 'toggle', optional: true,
     help: 'La historia continúa mientras ocurre, sin retirar el cuadro de texto.',
 };
+/** Entrada poco a poco de una música o un sonido. */
+const FADE: Field = { key: 'time', label: 'Fundido', kind: 'duration', optional: true, placeholder: 'Entra de golpe' };
 const EASE: Field = {
     key: 'ease', label: 'Ritmo', kind: 'choice', optional: true, placeholder: 'Suave al empezar y al terminar',
     options: choice({ linear: 'Constante', 'ease-in': 'Arranca despacio', 'ease-out': 'Frena al llegar' }),
@@ -153,6 +156,7 @@ const ITEM: Field = { key: 'item', label: 'Objeto', kind: 'name', help: 'El mism
 const join = (...parts: (string | false | undefined)[]) => parts.filter(Boolean).join(' · ');
 const place = (slot = '') => (SLOTS as Record<string, string>)[slot]?.toLowerCase() ?? `${Math.round(Number(slot) * 100)} %`;
 const time  = (value?: string) => value && value.replace(/ms$/, ' ms').replace(/(\d)s$/, '$1 s').replace('.', ',');
+const fadeOf = (v: Values) => v.time && `fundido de ${time(v.time)}`;
 const EFFECT_NAMES: Record<string, string> = {
     fade: 'fundido', dissolve: 'fundido', slide: 'desliza', zoom: 'zoom', silhouette: 'sombra', orbs: 'esferas de luz', sweep: 'barrido', paper: 'recorte de papel', page: 'pasa la página', none: 'sin animación',
     iris: 'iris', wipe: 'cortinilla', clock: 'reloj', burn: 'película quemada',
@@ -362,20 +366,36 @@ export const COMMANDS: Command[] = [
 
     // ── Sonido ──
     {
-        id: 'music', type: 'AUDIO', group: 'audio', label: 'Música', help: 'Suena en bucle hasta que cambie.',
+        id: 'music', type: 'AUDIO', group: 'audio', label: 'Música', help: 'Suena en bucle hasta que cambie o se pare. La anterior se funde con esta.',
         fields: [
             { key: 'param', label: 'Pista', kind: 'music' },
             { key: 'vol', label: 'Volumen', kind: 'number', optional: true, placeholder: 'Normal (0,5)', min: 0, max: 1, step: 0.05 },
+            FADE,
         ],
-        initial: { audioType: 'bgm', action: 'play', param: '' }, summary: (v) => join(`Música: ${v.param}`, v.vol && `volumen ${v.vol.replace('.', ',')}`),
+        initial: { audioType: 'bgm', action: 'play', param: '' }, summary: (v) => join(`Música: ${v.param}`, v.vol && `volumen ${v.vol.replace('.', ',')}`, fadeOf(v)),
     },
     {
-        id: 'sound', type: 'AUDIO', group: 'audio', label: 'Sonido', help: 'Suena una vez.',
+        id: 'music-stop', type: 'AUDIO_STOP', group: 'audio', label: 'Parar música', help: 'La música se apaga poco a poco.',
+        fields: [duration(AUDIO_FADE.stopMusic)],
+        initial: { audioType: 'bgm' }, summary: (v) => join('Para la música', tail(v)),
+    },
+    {
+        id: 'sound', type: 'AUDIO', group: 'audio', label: 'Sonido', help: 'Suena una vez, o se repite como fondo: lluvia, un reloj. Puede haber varios a la vez.',
         fields: [
             { key: 'param', label: 'Sonido', kind: 'sound' },
+            { key: 'action', label: 'Cuánto suena', kind: 'choice', options: choice({ play: 'Una vez', loop: 'Se repite hasta pararlo' }) },
             { key: 'vol', label: 'Volumen', kind: 'number', optional: true, placeholder: 'Normal (0,8)', min: 0, max: 1, step: 0.05 },
+            FADE,
         ],
-        initial: { audioType: 'se', action: 'play', param: '' }, summary: (v) => join(`Sonido: ${v.param}`, v.vol && `volumen ${v.vol.replace('.', ',')}`),
+        initial: { audioType: 'se', action: 'play', param: '' }, summary: (v) => join(`${v.action === 'loop' ? 'Sonido en bucle' : 'Sonido'}: ${v.param}`, v.vol && `volumen ${v.vol.replace('.', ',')}`, fadeOf(v)),
+    },
+    {
+        id: 'sound-stop', type: 'AUDIO_STOP', group: 'audio', label: 'Parar sonido', help: 'Calla un sonido o todos a la vez. La música sigue.',
+        fields: [
+            { key: 'param', label: 'Sonido', kind: 'sound', optional: true, placeholder: 'Todos' },
+            duration(AUDIO_FADE.stopSound),
+        ],
+        initial: { audioType: 'se' }, summary: (v) => join(v.param ? `Para el sonido: ${v.param}` : 'Para todos los sonidos', tail(v)),
     },
 
     // ── Acertijo ──
@@ -482,6 +502,7 @@ export const COMMANDS: Command[] = [
 export function commandFor(instruction: Statement['instruction']): Command | null {
     const { type } = instruction;
     if (type === 'AUDIO') return COMMANDS.find(({ id }) => id === (instruction.audioType === 'bgm' ? 'music' : 'sound'))!;
+    if (type === 'AUDIO_STOP') return COMMANDS.find(({ id }) => id === (instruction.audioType === 'bgm' ? 'music-stop' : 'sound-stop'))!;
     if (type === 'COMMENT') return COMMANDS.find(({ id }) => id === (titleSpan(instruction.text) ? 'title' : 'note'))!;
     // `fx shake` es la forma antigua de `camera shake`.
     if (type === 'FX_SHAKE') return COMMANDS.find(({ id }) => id === 'shake')!;
