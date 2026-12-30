@@ -45,6 +45,7 @@ export const KEYWORD_USAGE: Readonly<Record<string, string>> = {
     'cg':         '`cg show ilustración [transición] [tiempo]`, por ejemplo `cg show reunion iris 1s`, o `cg hide fade 1s`',
     'filter':     '`filter sepia`, `filter desaturate`, `filter tint #304080` o `filter glitch`, con la capa (`bg`, `chars` o `all`) y la duración si quieres: `filter sepia bg 1s`; y `filter off`',
     'video':      '`video intro`, con volumen de 0 a 1 si quieres: `video intro 0.8`',
+    'run':        '`run nombre`, con los datos que pida ese comando propio: `run latido 3`',
     'mode':       '`mode nvl`, para acumular el texto en una página, o `mode adv`, para volver al cuadro',
     'nvl':        '`nvl clear`, para empezar una página en blanco',
     'card':       '`card valeria` o `card place mansion`, con duración si quieres: `card valeria 4s`',

@@ -1,0 +1,8 @@
+.interruptores { display: grid; gap: 3rem; justify-items: center; }
+.interruptores ul, .interruptores div { display: flex; flex-wrap: wrap; justify-content: center; gap: 1.4rem; margin: 0; padding: 0; list-style: none; }
+.interruptores__luz { width: 4.4rem; height: 4.4rem; background: var(--slate-deep); border: .2rem solid var(--gold); border-radius: 50%; }
+.interruptores__luz[data-lit] { background: radial-gradient(circle at 50% 40%, #fffbe6, #ffd566 60%, #e0a83a); box-shadow: 0 0 1.8rem #ffd56699; }
+.interruptores__boton { position: relative; width: 3.6rem; height: 6rem; background: linear-gradient(#f3e8c4, #d9c78f); border: 0; border-radius: .6rem; box-shadow: 0 .25rem 0 #8f7f52; cursor: pointer; touch-action: manipulation; }
+.interruptores__boton::before { content: ''; position: absolute; inset: .8rem 1rem 3rem; background: var(--slate-deep); border-radius: .3rem; }
+.interruptores__boton[data-down]::before { inset: 3rem 1rem .8rem; }
+.interruptores__boton:focus-visible { outline: .2rem solid var(--gold); outline-offset: .3rem; }

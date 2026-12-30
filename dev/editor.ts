@@ -1,5 +1,6 @@
 // dev/editor.ts — arranque del editor de guiones: une documento, ficha, archivos y vista previa.
 
+import '../src/extensions/index.ts';
 import { checkContent } from '../src/core/lang/content.ts';
 import { formatScript } from '../src/core/lang/format.ts';
 import { plainText } from '../src/core/markup.ts';

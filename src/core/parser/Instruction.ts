@@ -151,6 +151,13 @@ export interface VideoInstruction extends Base<'VIDEO'> {
     vol?: string;
 }
 
+/** `run latido 3`: un comando propio de la novela (`storyCommands.ts`). */
+export interface CustomInstruction extends Base<'CUSTOM'> {
+    name: string;
+    /** Lo que sigue al nombre, tal cual. */
+    args?: string;
+}
+
 /** `mode nvl`: el texto se acumula en una página, hasta `mode adv`. */
 export interface TextModeInstruction extends Base<'TEXT_MODE'> {
     mode: 'nvl' | 'adv';
@@ -440,6 +447,7 @@ export type StageInstruction =
     | CgHideInstruction
     | FilterInstruction
     | VideoInstruction
+    | CustomInstruction
     | CameraZoomInstruction
     | CameraPanInstruction
     | CameraRollInstruction

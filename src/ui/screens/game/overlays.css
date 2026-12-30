@@ -68,6 +68,9 @@
 .scene-video video { display: block; width: 100%; height: 100%; object-fit: contain; }
 .scene-video p { position: absolute; right: 2.4rem; bottom: 2rem; margin: 0; padding: .5rem 1.1rem; font: 1.15rem var(--font-body); color: var(--paper); background: rgb(0 0 0 / .6); border-radius: .5rem; }
 
+/* Comandos propios de la novela (`run`). */
+.scene-custom { position: absolute; inset: 0; z-index: 19; pointer-events: none; overflow: hidden; }
+
 /* La barra deja ver el vídeo; vuelve con el primer clic, junto al aviso. */
 #viewport:has(.scene-video > p[hidden]) ~ .hud { visibility: hidden; }
 

@@ -4,13 +4,13 @@
 import { t } from '../../../core/i18n.ts';
 import { isBlank, shuffled, wheelSymbols } from '../../../modules/puzzle/answers.ts';
 import { isLetter, plain } from '../../../modules/puzzle/ciphers.ts';
+import { customAnswers, type PuzzleTools } from '../../../modules/puzzle/plugins.ts';
 import type { AnswerOf, AnswerSpec, AnswerType, PuzzleAnswer } from '../../../modules/puzzle/types.ts';
 import { h } from '../../dom.ts';
 import { icon } from '../../icons.ts';
 import { assetUrl } from './pieces.ts';
 
-interface AnswerContext {
-    inventory: string[];
+interface AnswerContext extends PuzzleTools {
     /** Respuesta provisional, o null si aún no está completa. */
     set: (answer: PuzzleAnswer) => void;
 }
@@ -317,4 +317,4 @@ const RENDERERS: { [T in AnswerType]: AnswerRenderer<T> } = {
 };
 
 export const renderAnswer = (spec: AnswerSpec, context: AnswerContext): HTMLElement =>
-    (RENDERERS[spec.type] as AnswerRenderer<AnswerType>)(spec, context);
+    (customAnswers.get(spec.type)?.draw ?? RENDERERS[spec.type] as AnswerRenderer<AnswerType>)(spec, context);

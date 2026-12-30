@@ -20,8 +20,9 @@ export type Piece =
     /** `message` está sin cifrar: lo cifra el motor al mostrarlo. */
     | { type: 'cipher'; message: string } & Cipher
     | { type: 'keytable' } & Cipher
-    | { type: 'disk' }
-    /** Recuento y cuaderno trabajan sobre el primer mensaje cifrado. */
+    /** `byHand`: no lee el mensaje entero, solo las letras que se tocan. */
+    | { type: 'disk'; byHand?: boolean }
+    /** Disco, recuento y cuaderno trabajan sobre el primer mensaje cifrado. */
     | { type: 'count' }
     | { type: 'notebook' };
 

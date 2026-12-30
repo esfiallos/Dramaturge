@@ -2,6 +2,7 @@
 
 import { closest } from '../parser/Diagnostics.ts';
 import type { Diagnostic, Statement } from '../parser/Parser.ts';
+import { storyCommands } from '../storyCommands.ts';
 import { SLOT_X } from '../stagePosition.ts';
 import { needsOnStage, stageBefore } from './stage.ts';
 
@@ -97,6 +98,9 @@ export function checkContent(source: string, statements: Statement[], content: P
                 break;
             case 'AUDIO_STOP':
                 if (instruction.param) check('param', instruction.param.replace(AUDIO_EXTENSION, ''), content.sounds, 'El sonido');
+                break;
+            case 'CUSTOM':
+                check('name', instruction.name, storyCommands().map(({ name }) => name), 'El comando propio');
                 break;
             case 'VIDEO':
                 check('video', instruction.video, content.videos ?? [], 'El vídeo');

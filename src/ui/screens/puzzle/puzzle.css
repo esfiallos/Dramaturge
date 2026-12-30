@@ -25,18 +25,18 @@
 .screen--puzzle[data-pieces] .puzzle__scroll { display: block; padding-bottom: 1.6rem; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
 .screen--puzzle[data-pieces] .puzzle__text { font-size: 1.5rem; }
 .screen--puzzle[data-pieces] .puzzle__host { float: right; width: 7.4rem; height: 7.4rem; margin: 0 0 .8rem 1.2rem; object-fit: cover; object-position: 50% 0; background: var(--teal-wash); border: .18rem solid var(--wood); border-radius: 50%; }
-.screen--puzzle .puzzle__pieces { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.3rem; margin-top: 1.3rem; clear: both; }
+.screen--puzzle .puzzle__pieces { display: flex; flex-direction: column; gap: 1.1rem; margin-top: 1.3rem; clear: both; }
 
 .screen--puzzle .puzzle__caption { font: 500 1.1rem/1.4 var(--font-ui); text-align: center; color: var(--ink-soft); }
 .screen--puzzle .puzzle__note { padding: 1.1rem 1.4rem; font: italic 400 1.4rem/1.5 var(--font-body); background: var(--paper-light); border: .1rem solid var(--line); box-shadow: 0 .25rem .5rem rgb(44 33 64 / .16); transform: rotate(-.4deg); }
 .screen--puzzle .puzzle__note strong { display: block; margin-bottom: .3rem; font: 700 1.3rem var(--font-display); }
 .screen--puzzle .puzzle__note p { white-space: pre-line; }
-.screen--puzzle .puzzle__image { justify-self: center; padding: 0; background: none; border: .4rem solid var(--paper-light); box-shadow: 0 .25rem .6rem rgb(44 33 64 / .3); cursor: zoom-in; }
+.screen--puzzle .puzzle__image { align-self: center; padding: 0; background: none; border: .4rem solid var(--paper-light); box-shadow: 0 .25rem .6rem rgb(44 33 64 / .3); cursor: zoom-in; }
 .screen--puzzle .puzzle__image img { display: block; max-width: 100%; max-height: 17rem; }
 .screen--puzzle .puzzle__zoom { position: absolute; inset: 0; z-index: 5; display: grid; place-items: center; padding: 2rem; background: rgb(17 34 42 / .9); border: 0; cursor: zoom-out; }
 .screen--puzzle .puzzle__zoom[hidden] { display: none; }
 .screen--puzzle .puzzle__zoom img { max-width: 76rem; max-height: 41rem; }
-.screen--puzzle .puzzle__table { justify-self: center; border-collapse: collapse; font: 400 1.3rem/1.3 var(--font-body); }
+.screen--puzzle .puzzle__table { align-self: center; border-collapse: collapse; font: 400 1.3rem/1.3 var(--font-body); }
 .screen--puzzle .puzzle__table :is(th, td) { padding: .5rem 1rem; border: .1rem solid var(--line); text-align: center; }
 .screen--puzzle .puzzle__table th { font: 700 1.2rem var(--font-ui); background: var(--paper-deep); }
 
@@ -46,21 +46,46 @@
 .screen--puzzle .puzzle__keys { display: flex; flex-wrap: wrap; justify-content: center; gap: .3rem; padding: 0; list-style: none; }
 .screen--puzzle .puzzle__keys li { display: grid; justify-items: center; min-width: 2.5rem; padding: .25rem .2rem; font: 500 1.2rem/1.35 var(--font-ui); background: var(--paper-light); border: .1rem solid var(--line); }
 .screen--puzzle .puzzle__keys span { color: var(--teal-ink); }
+.screen--puzzle .puzzle__keys li:has(button) { padding: 0; }
+.screen--puzzle .puzzle__keys button { display: grid; justify-items: center; padding: .25rem .2rem; font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+.screen--puzzle .puzzle__keys [data-current] { background: var(--teal-wash); outline: .16rem solid var(--teal-ink); }
 
-.screen--puzzle .puzzle__disk { display: grid; grid-template-columns: auto 16rem auto; justify-content: center; align-items: center; gap: .5rem 1.2rem; }
-.screen--puzzle .puzzle__disk p { grid-column: 1 / -1; text-align: center; }
-.screen--puzzle .puzzle__disk-reading { font: 700 1.4rem var(--font-ui); color: var(--teal-ink); }
-.screen--puzzle .puzzle__dial { cursor: grab; touch-action: none; }
-.screen--puzzle .puzzle__dial svg { display: block; font: 700 11px var(--font-ui); fill: var(--ink); user-select: none; }
+/* Mensaje que se toca. Se queda a la vista al bajar hasta el disco o el cuaderno. */
+.screen--puzzle .puzzle__sign { white-space: pre; }
+.screen--puzzle .puzzle__secret[data-method="polybius"] { letter-spacing: 0; word-spacing: .5em; }
+.screen--puzzle .puzzle__secret[data-method="polybius"] :is(.puzzle__sign, .puzzle__cell) { margin: 0 .22em; }
+.screen--puzzle .puzzle__secret[data-live] { position: sticky; top: 0; z-index: 2; padding: .5rem .8rem; line-height: 1.1; letter-spacing: 0; word-spacing: .3em; }
+.screen--puzzle .puzzle__secret[data-live] .puzzle__word { margin: .15rem 0; }
+.screen--puzzle .puzzle__cell { display: inline-grid; justify-items: center; min-width: 1.85rem; padding: .1rem .15rem; font: inherit; color: inherit; background: none; border: 0; border-radius: .3rem; cursor: pointer; touch-action: manipulation; }
+.screen--puzzle .puzzle__cell b { min-width: 1.4rem; min-height: 1.3em; font-size: 1.5rem; line-height: 1.25; color: var(--teal-ink); border-top: .12rem solid var(--wood); }
+.screen--puzzle .puzzle__cell > span { font-size: 1.35rem; }
+.screen--puzzle .puzzle__secret[data-method="symbols"] .puzzle__cell > span { padding-bottom: .35rem; }
+.screen--puzzle .puzzle__cell[data-current] { background: var(--paper-light); box-shadow: 0 0 0 .14rem var(--teal-ink); }
+
+.screen--puzzle .puzzle__disk { display: grid; grid-template-columns: auto minmax(0, 20rem) auto; justify-content: center; align-items: center; gap: .6rem .9rem; }
+.screen--puzzle .puzzle__disk p { grid-column: 1 / -1; }
+.screen--puzzle .puzzle__dial { border-radius: 50%; cursor: grab; touch-action: none; }
+.screen--puzzle .puzzle__dial[data-dragging] { cursor: grabbing; }
+.screen--puzzle .puzzle__dial svg { display: block; font: 700 12px var(--font-ui); text-anchor: middle; dominant-baseline: central; fill: var(--ink); user-select: none; }
 .screen--puzzle .puzzle__dial .outer { fill: var(--paper-deep); stroke: var(--wood); stroke-width: 2; }
-.screen--puzzle .puzzle__dial .inner { fill: var(--teal-ink); transition: transform .15s; }
-.screen--puzzle .puzzle__dial .inner circle { fill: var(--paper-light); stroke: var(--wood); stroke-width: 1.5; }
+.screen--puzzle .puzzle__dial .inner { fill: var(--paper-light); stroke: var(--wood); stroke-width: 1.5; }
+.screen--puzzle .puzzle__dial .meanings { font-size: 11px; fill: var(--teal-ink); }
+.screen--puzzle .puzzle__dial .wedge { fill: var(--teal-wash); stroke: var(--teal-ink); stroke-width: 1.6; }
 .screen--puzzle .puzzle__dial .hub { fill: var(--wood); }
+.screen--puzzle .puzzle__dial .hub-code { font-size: 24px; fill: var(--paper-deep); }
+.screen--puzzle .puzzle__dial .hub-link { font-size: 10px; font-weight: 500; fill: var(--paper-deep); }
+.screen--puzzle .puzzle__dial .hub-letter { font-size: 34px; fill: #fff; }
 
-.screen--puzzle .puzzle__notebook { display: flex; flex-wrap: wrap; justify-content: center; gap: .7rem 1.3rem; padding: 1rem; background: var(--paper-light); border: .1rem solid var(--line); }
-.screen--puzzle .puzzle__notebook .puzzle__caption { width: 100%; }
-.screen--puzzle .puzzle__guess { display: inline-grid; justify-items: center; font: 700 1.3rem var(--font-ui); }
-.screen--puzzle .puzzle__guess input { width: 1.8rem; margin: 0 .15rem; padding: .15rem 0; text-align: center; text-transform: uppercase; font: 700 1.3rem var(--font-ui); color: var(--teal-ink); background: none; border: 0; border-bottom: .14rem solid var(--wood); border-radius: 0; }
+.screen--puzzle .puzzle__notebook { display: grid; gap: .9rem; padding: 1rem; background: var(--paper-light); border: .1rem solid var(--line); }
+.screen--puzzle .puzzle__asked { display: inline-block; min-width: 2.2rem; padding: .1rem .4rem; font: 700 1.5rem var(--font-ui); color: var(--ink); background: var(--teal-wash); border-radius: .3rem; }
+.screen--puzzle .puzzle__tries { display: grid; grid-template-columns: repeat(9, minmax(0, 1fr)); gap: .4rem; }
+.screen--puzzle .puzzle__try { min-height: 2.9rem; padding: 0; font: 700 1.35rem var(--font-ui); color: var(--ink); background: var(--paper-deep); border: .1rem solid var(--line); border-radius: .4rem; cursor: pointer; touch-action: manipulation; }
+.screen--puzzle .puzzle__try[data-used] { color: var(--ink-soft); background: none; border-style: dashed; }
+.screen--puzzle .puzzle__try[data-clash] { color: var(--danger); background: var(--danger-wash); border: .14rem solid var(--danger); }
+.screen--puzzle .puzzle__try[aria-pressed="true"] { color: #fff; background: var(--teal-ink); border: .1rem solid var(--teal-ink); }
+.screen--puzzle .puzzle__erase { display: flex; justify-content: center; gap: 1.4rem; }
+.screen--puzzle .puzzle__plain { padding: .4rem .8rem; font: 500 1.15rem var(--font-ui); color: var(--ink); background: none; border: 0; text-decoration: underline; text-underline-offset: .25em; cursor: pointer; }
+.screen--puzzle .puzzle__plain:disabled { opacity: .4; cursor: default; }
 
 /* Pistas: una hoja sobre el enunciado. */
 .screen--puzzle .puzzle__hints { position: absolute; inset: 1.2rem; display: grid; align-content: safe center; justify-items: center; gap: 1.4rem; padding: 1.6rem 2rem; overflow-y: auto; }

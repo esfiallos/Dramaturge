@@ -30,9 +30,19 @@ Lo que se deja a medias se recupera al volver a abrir el editor.
 | Tabla | Horarios, listas, medidas |
 | Mensaje cifrado | Se escribe normal; el juego lo muestra cifrado |
 | Tabla de claves | Qué signo es cada letra |
-| Disco giratorio | Ayuda para César |
-| Recuento de letras | Cuántas veces sale cada signo |
-| Cuaderno de pruebas | El jugador prueba qué letra es cada signo |
+| Disco giratorio | Para César: al girarlo, el mensaje se va leyendo |
+| Recuento de letras | Cuántas veces sale cada signo. Tocar uno lo señala en el mensaje |
+| Cuaderno de pruebas | Se toca un signo, se le da una letra y se ve cómo queda todo |
+
+**El mensaje y sus ayudas van unidos.** Con disco, cuaderno, recuento o tabla de claves, los signos
+del primer mensaje cifrado se tocan, y lo señalado se marca en todas las piezas. El mensaje se queda
+a la vista al bajar por la página.
+
+- **Disco:** se arrastra, o se gira con los botones y las flechas. Tocar una letra de fuera la señala;
+  tocar una de dentro la lleva hasta la señalada.
+- **«Letra a letra»**, en la ficha del disco, lo hace más difícil: solo se leen las letras que se tocan.
+- **Cuaderno:** también se escribe con el teclado sobre el mensaje. Una letra dada a dos signos sale en rojo.
+  Sirve también para coordenadas.
 
 **Cifrados:** César, Atbash, Polibio, al revés, por columnas, alfabeto con palabra clave y
 símbolos. Alfabeto de 27 letras con Ñ; las tildes se quitan al cifrar.
@@ -71,6 +81,9 @@ símbolos. Alfabeto de 27 letras con Ñ; las tildes se quitan al cifrar.
 Un personaje piensa, y reacciona al resultado. Si no se elige, es `puzzleHost` de `src/novel.ts`.
 
 ## Añadir un tipo nuevo
+
+Si es solo para tu novela, hazlo como extensión, sin tocar el motor: [`EXTENSIONES.md`](EXTENSIONES.md).
+Para añadirlo al motor:
 
 1. `src/modules/puzzle/types.ts`: su forma.
 2. `catalog.ts`: nombre, ayuda y campos. Con eso ya aparece en el editor.

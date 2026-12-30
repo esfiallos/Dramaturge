@@ -10,7 +10,7 @@ const instList = byId('inst-list'), stateView = byId('state-view'), eventLog = b
 const TYPE_LABELS = {
     DIALOGUE: 'Diálogo', NARRATE: 'Narración', PAWN_LOAD: 'Cargar personaje', SPRITE_SHOW: 'Mostrar', SPRITE_HIDE: 'Ocultar', SPRITE_MOVE: 'Mover',
     CAMERA_ZOOM: 'Acercar cámara', CAMERA_PAN: 'Desplazar cámara', CAMERA_ROLL: 'Inclinar cámara', CAMERA_SHAKE: 'Temblor', CAMERA_RESET: 'Restaurar cámara', PARALLEL: 'A la vez',
-    BG_CHANGE: 'Fondo', BG_MOTION: 'Fondo vivo', CG_SHOW: 'Ilustración', CG_HIDE: 'Quitar ilustración', FILTER: 'Filtro', VIDEO: 'Vídeo', AUDIO: 'Audio', AUDIO_STOP: 'Parar audio', COND_JUMP: 'Condición', JUMP: 'Salto', PUZZLE: 'Puzzle', CHOICE: 'Elección', GOTO: 'Ir a escena', ACT: 'Acto', ENDING: 'Final',
+    BG_CHANGE: 'Fondo', BG_MOTION: 'Fondo vivo', CG_SHOW: 'Ilustración', CG_HIDE: 'Quitar ilustración', FILTER: 'Filtro', VIDEO: 'Vídeo', CUSTOM: 'Comando propio', AUDIO: 'Audio', AUDIO_STOP: 'Parar audio', COND_JUMP: 'Condición', JUMP: 'Salto', PUZZLE: 'Puzzle', CHOICE: 'Elección', GOTO: 'Ir a escena', ACT: 'Acto', ENDING: 'Final',
     SET_FLAG: 'Flag', ADD_VALUE: 'Sumar', INPUT: 'Pregunta', INVENTORY_ADD: 'Añadir objeto', INVENTORY_REMOVE: 'Quitar objeto', COINS: 'Dar monedas', WAIT: 'Pausa', UNLOCK: 'Desbloquear ilustración',
     FX_SHAKE: 'Temblor', FX_FLASH: 'Destello', FX_VIGNETTE: 'Viñeta', FX_SPLAT: 'Mancha', MOOD: 'Emoción', WEATHER: 'Clima', TEXT_MODE: 'Modo de texto', NVL_CLEAR: 'Página en blanco', FRAME: 'Marco', CARD: 'Presentar personaje', CARD_PLACE: 'Presentar lugar', REVEAL: 'Descubrir dato', UNKNOWN: 'No reconocida',
 };
@@ -58,6 +58,7 @@ function describe(inst) {
         case 'CARD_PLACE':       return inst.place;
         case 'REVEAL':           return `${inst.actor}.${inst.fact}`;
         case 'FILTER':           return [inst.kind, inst.color, inst.layer].filter(Boolean).join(' ');
+        case 'CUSTOM':           return [inst.name, inst.args].filter(Boolean).join(' ');
         case 'VIDEO':            return inst.video;
         case 'CG_SHOW':
         case 'UNLOCK':           return inst.cgId;

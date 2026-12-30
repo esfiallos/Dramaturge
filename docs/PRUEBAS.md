@@ -29,6 +29,7 @@ Se abre el editor de guion. La terminal debe seguir abierta; `Ctrl + C` apaga el
 | Cuentas, condiciones y preguntas | <http://localhost:5173/?escena=pruebas/logica> |
 | Música y sonidos | <http://localhost:5173/?escena=pruebas/audio> |
 | Texto animado, ilustraciones y filtros | <http://localhost:5173/?escena=pruebas/expresividad> |
+| Comando y acertijo propios | <http://localhost:5173/?escena=pruebas/extensiones> |
 | Estilos y elecciones | <http://localhost:5173/?escena=pruebas/elecciones> |
 
 `/?escena=<carpeta>/<escena>` abre el juego en esa escena. Solo existe en desarrollo. Empieza una

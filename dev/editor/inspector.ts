@@ -3,6 +3,7 @@
 import { COMMANDS, commandFor, type Field } from '../../src/core/lang/commands.ts';
 import { valuesOf, type Values } from '../../src/core/lang/format.ts';
 import { needsOnStage } from '../../src/core/lang/stage.ts';
+import { storyCommands } from '../../src/core/storyCommands.ts';
 import type { Statement } from '../../src/core/parser/Parser.ts';
 import { SLOT_X } from '../../src/core/stagePosition.ts';
 import { icon } from '../../src/ui/icons.ts';
@@ -79,6 +80,7 @@ export function createInspector(container: HTMLElement, { onChange, onRemove, vo
                     .map((option) => ({ ...option, group: groups.some((other) => other.place && other.backgrounds.length) ? place?.name ?? 'Sin lugar' : undefined })));
             case 'music':      return plain(project.music);
             case 'sound':      return plain(project.sounds);
+            case 'command':    return storyCommands().map(({ name, label, usage }) => ({ value: name, label: usage ? `${label}: ${usage}` : label }));
             case 'video':      return plain(project.videos ?? []);
             case 'puzzle':     return project.puzzles.map(({ id, title }) => ({ value: id, label: `${id}: ${title}` }));
             case 'place':      return (project.places ?? []).map(({ id, name }) => ({ value: id, label: name }));

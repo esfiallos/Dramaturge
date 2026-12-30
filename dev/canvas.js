@@ -1,6 +1,7 @@
 // dev/canvas.js — vista previa: ejecuta el borrador con el motor y las piezas reales del juego.
 // Entrada: localStorage['dan_script']. Salida: BroadcastChannel('dan-debug') hacia el editor y Depurar.
 
+import '../src/extensions/index.ts';
 import { createContent }    from '../src/core/content.ts';
 import { Dramaturge }       from '../src/core/Engine.ts';
 import { loadInterface }    from '../src/core/interface.ts';
@@ -52,9 +53,10 @@ async function boot() {
     const renderer = new Renderer();
     const parser   = new KParser();
     const content  = createContent();
-    engine = new Dramaturge(content, renderer, new AudioManager(), new GameState());
+    const audio    = new AudioManager();
+    engine = new Dramaturge(content, renderer, audio, new GameState());
 
-    const puzzleSystem = new PuzzleSystem(content, puzzles, NOVEL.puzzleHost, () => engine.state);
+    const puzzleSystem = new PuzzleSystem(content, puzzles, NOVEL.puzzleHost, () => engine.state, undefined, (name, volume) => audio.playSE(name, volume));
     const sceneManager = new SceneManager(engine, parser);
     engine.puzzleResolver = (id) => puzzleSystem.open(id);
     engine.choiceResolver = (question) => choices.ask(question);

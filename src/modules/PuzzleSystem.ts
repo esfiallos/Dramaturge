@@ -13,6 +13,7 @@ import type { GameState } from '../core/State.ts';
 import { isCorrect } from './puzzle/answers.ts';
 import { t } from '../core/i18n.ts';
 import { mapPuzzle } from './puzzle/texts.ts';
+import type { PuzzleTools } from './puzzle/plugins.ts';
 import { loadPuzzle } from './puzzle/load.ts';
 import { type PuzzleAnswer, type PuzzleData, type PuzzleHost, scoreWith } from './puzzle/types.ts';
 
@@ -36,6 +37,8 @@ export interface Verdict {
 /** Lo que la pantalla necesita de la partida. */
 export interface PuzzleSession {
     inventory: string[];
+    flags: PuzzleTools['flags'];
+    playSound: PuzzleTools['playSound'];
     host: HostSprites;
     hintsOpened: number;
     /** Fallos en este acertijo, en toda la partida. */
@@ -63,16 +66,19 @@ export class PuzzleSystem {
     readonly #view: PuzzleView;
     readonly #defaultHost: PuzzleHost;
     readonly #getState: () => GameState;
+    readonly #playSound: PuzzleTools['playSound'];
     readonly #load: (id: string) => Promise<PuzzleData>;
     /** Cambia al cancelar: lo que estaba cargando ya no se abre. */
     #run = 0;
 
-    constructor({ characters }: Pick<GameContent, 'characters'>, view: PuzzleView, defaultHost: PuzzleHost, getState: () => GameState, load = loadPuzzle) {
+    constructor({ characters }: Pick<GameContent, 'characters'>, view: PuzzleView, defaultHost: PuzzleHost, getState: () => GameState, load = loadPuzzle,
+        playSound: PuzzleTools['playSound'] = () => {}) {
         this.#characters = characters;
         this.#view = view;
         this.#defaultHost = defaultHost;
         this.#getState = getState;
         this.#load = load;
+        this.#playSound = playSound;
     }
 
     /** Se inyecta como `engine.puzzleResolver`. */
@@ -97,7 +103,7 @@ export class PuzzleSystem {
 
         do {
             const answer = await this.#view.ask(puzzle, {
-                inventory: [...state.inventory], host, retry,
+                inventory: [...state.inventory], flags: { ...state.flags }, playSound: this.#playSound, host, retry,
                 hintsOpened: state.hintsOpened[puzzleId] ?? 0,
                 fails: state.puzzleFails[puzzleId] ?? 0,
                 coins: state.coins,

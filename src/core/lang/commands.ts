@@ -7,6 +7,7 @@
 import { AUDIO_FADE } from '../audio.ts';
 import { testText } from '../conditions.ts';
 import { parseTest } from '../parser/conditionParser.ts';
+import { storyCommand } from '../storyCommands.ts';
 import { SLOT_X } from '../stagePosition.ts';
 import { plainText } from '../markup.ts';
 import { TIMING } from '../../modules/stage/presets.ts';
@@ -19,7 +20,7 @@ export type Group = 'text' | 'actor' | 'scene' | 'camera' | 'audio' | 'puzzle' |
 /** De dónde salen los valores posibles de un campo. */
 export type FieldKind =
     | 'actor' | 'pose' | 'background' | 'music' | 'sound' | 'puzzle' | 'scene' | 'transition'
-    | 'position' | 'target' | 'choice' | 'toggle' | 'duration' | 'number' | 'line' | 'text' | 'name' | 'voice' | 'cast' | 'place' | 'fact' | 'cg' | 'ending' | 'video' | 'color';
+    | 'position' | 'target' | 'choice' | 'toggle' | 'duration' | 'number' | 'line' | 'text' | 'name' | 'voice' | 'cast' | 'place' | 'fact' | 'cg' | 'ending' | 'video' | 'color' | 'command';
 
 export interface Field {
     key: string;
@@ -369,6 +370,14 @@ export const COMMANDS: Command[] = [
             { key: 'vol', label: 'Volumen', kind: 'number', optional: true, placeholder: 'Entero (1)', min: 0, max: 1, step: 0.1 },
         ],
         initial: { video: '' }, summary: (v) => join(`Vídeo: ${v.video}`, v.vol && `volumen ${v.vol.replace('.', ',')}`),
+    },
+    {
+        id: 'custom', type: 'CUSTOM', group: 'scene', label: 'Comando propio', help: 'Algo que esta novela añade al motor.',
+        fields: [
+            { key: 'name', label: 'Comando', kind: 'command', help: 'Se programan en src/extensions/.' },
+            { key: 'args', label: 'Datos', kind: 'text', optional: true, help: 'Los que pide el comando, separados por espacios. Con espacios o # dentro, entre comillas.' },
+        ],
+        initial: { name: '' }, summary: (v) => join(storyCommand(v.name)?.label ?? `Comando: ${v.name}`, v.args),
     },
     {
         id: 'cg', type: 'UNLOCK', group: 'scene', label: 'Desbloquear ilustración', help: 'La añade a la galería del jugador sin enseñarla.',

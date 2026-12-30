@@ -1,6 +1,6 @@
 # Dramaturge
 
-Motor propio de novela visual (misterio, aventura, mundo fantástico). **Dramaturge es solo el motor**: la historia de Valeria y Miki es contenido de prueba y la novela real se hará con él. No meter en `src/core`, `src/modules` ni `src/ui` nada propio de una historia; eso va en `src/novel.ts`, `public/`. TypeScript/JS sin frameworks, Vite, PixiJS, Dexie, Howler. Textos de UI, docs y commits en español.
+Motor propio de novela visual (misterio, aventura, mundo fantástico). **Dramaturge es solo el motor**: la historia de Valeria y Miki es contenido de prueba y la novela real se hará con él. No meter en `src/core`, `src/modules` ni `src/ui` nada propio de una historia; eso va en `src/novel.ts`, `src/extensions/`, `public/`. TypeScript/JS sin frameworks, Vite, PixiJS, Dexie, Howler. Textos de UI, docs y commits en español.
 
 ## Comandos
 
@@ -14,6 +14,8 @@ Motor propio de novela visual (misterio, aventura, mundo fantástico). **Dramatu
 | Una pantalla del juego | `src/ui/screens/<nombre>/` (su `.ts` y su `.css`, nada más) |
 | Título, primera escena y personaje de los acertijos | `src/novel.ts` |
 | Acertijos: contenido / tipos, cifrados y revisión / ciclo / pantallas | `public/puzzles/<ID>.json` / `src/modules/puzzle/` / `PuzzleSystem.ts` / `src/ui/PuzzleFlow.ts`, `screens/puzzle`, `screens/verdict` |
+| Mensajes cifrados en pantalla: lo que comparten / disco / cuaderno / signos que se tocan | `src/ui/screens/puzzle/desk.ts` / `disk.ts` / `notebook.ts` / `letters.ts` |
+| Extensiones de la novela: los archivos / acertijos propios / comandos propios (`run`) | `src/extensions/` / `src/modules/puzzle/plugins.ts` / `src/core/storyCommands.ts` (guía: `docs/EXTENSIONES.md`) |
 | Editor de acertijos (`/dev/puzzles.html`) | `dev/puzzles.ts`, `dev/puzzles/` (fichas a partir de `catalog.ts`) |
 | Personajes: datos / panel y sus reglas (`/dev/characters.html`) | `public/characters.json` / `dev/characters.ts`, `dev/characters/rules.ts` |
 | Doblaje: reglas / panel, ficha y grabadora | `dev/voices/lines.ts` / `dubbing.ts`, `recorder.ts` |

@@ -1,6 +1,7 @@
 // src/modules/puzzle/texts.ts — qué partes de un acertijo son texto para el jugador, respuestas incluidas.
 
 import type { TextMap } from '../../core/texts.ts';
+import { customAnswers, customPieces } from './plugins.ts';
 import type { AnswerSpec, Piece, PuzzleFile } from './types.ts';
 
 function mapPiece(piece: Piece, map: TextMap): Piece {
@@ -11,7 +12,7 @@ function mapPiece(piece: Piece, map: TextMap): Piece {
         case 'table':  return { ...piece, rows: piece.rows.map((row) => row.map(map)) };
         // Se cifra la traducción: el jugador descubre el mensaje en su idioma.
         case 'cipher': return { ...piece, message: map(piece.message) };
-        default:       return piece;
+        default:       return customPieces.get(piece.type)?.texts?.(piece, map) ?? piece;
     }
 }
 
@@ -27,7 +28,7 @@ function mapAnswer(answer: AnswerSpec, map: TextMap): AnswerSpec {
             ...(answer.extra && { extra: answer.extra.map(map) }),
         };
         case 'grid':    return { ...answer, cells: answer.cells.map((row) => row.map(map)) };
-        default:        return answer;
+        default:        return customAnswers.get(answer.type)?.texts?.(answer, map) ?? answer;
     }
 }
 

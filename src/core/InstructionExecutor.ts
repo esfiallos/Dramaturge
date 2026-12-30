@@ -24,6 +24,7 @@ import { asText, valuesIn, withValues } from './values.ts';
 import { pickEnding } from './endings.ts';
 import { parseDuration } from './duration.ts';
 import { t } from './i18n.ts';
+import { splitArgs, storyCommand } from './storyCommands.ts';
 import { plainText } from './markup.ts';
 import { positionToX } from './stagePosition.ts';
 import type { GameContent } from './content.ts';
@@ -202,6 +203,7 @@ export class InstructionExecutor {
         CG_HIDE:     (instruction) => this.#perform(instruction),
         FILTER:      (instruction) => this.#perform(instruction),
         VIDEO:       (instruction) => this.#perform(instruction),
+        CUSTOM:      (instruction) => this.#perform(instruction),
         CARD:        (instruction) => this.#perform(instruction),
         CARD_PLACE:  (instruction) => this.#perform(instruction),
         PARALLEL:    (instruction) => this.#perform(...instruction.children),
@@ -411,6 +413,9 @@ export class InstructionExecutor {
                 return this.#renderer.playVideo(buildAssetUrl(`assets/video/${instruction.video}`),
                     Number(instruction.vol ?? 1) * this.#hooks.getState().audioSettings.sfxVolume);
 
+            case 'CUSTOM':
+                return this.#runCustom(instruction);
+
             case 'BG_MOTION':
                 visualState.motion = instruction.motion === 'off' ? undefined : instruction.motion;
                 return this.#renderer.setBackgroundMotion(visualState.motion ?? null, this.#hooks.getSkipMode());
@@ -603,6 +608,21 @@ export class InstructionExecutor {
         this.#loadedCharacters.set(characterId, character);
         console.log(`[Executor] Personaje "${characterId}" cargado.`);
         return character;
+    }
+
+    /** Un comando propio que no existe o que falla no detiene la historia. */
+    async #runCustom({ name, args }: InstructionOf<'CUSTOM'>): Promise<{ finished: Promise<unknown> } | void> {
+        const command = storyCommand(name);
+        if (!command) return console.warn(`[Executor] No hay ningún comando propio "${name}".`);
+        const state = this.#hooks.getState();
+        const isSkipping = this.#hooks.getSkipMode();
+        return this.#renderer.runOnLayer((layer, signal) => command.run(splitArgs(args), {
+            layer, signal,
+            getFlag: (key) => state.flags[key],
+            setFlag: (key, value) => { state.flags[key] = value; },
+            hasItem: (item) => state.inventory.includes(item),
+            playSound: (sound, volume) => { if (!isSkipping) this.#audio.playSE(sound, volume); },
+        }), isSkipping);
     }
 
     #playAudio({ audioType, action, param, vol, time }: InstructionOf<'AUDIO'>): void {

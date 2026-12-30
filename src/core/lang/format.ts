@@ -96,6 +96,7 @@ const WRITERS: Record<Exclude<MatchedInstruction['type'], 'UNKNOWN'> | 'COMMENT'
     CG_SHOW:   (v) => words(`cg show ${v.cgId}`, v.effect || (v.time && 'fade'), screen(v), timing({ ...v, ease: undefined })),
     CG_HIDE:   (v) => words('cg hide', v.effect || (v.time && 'fade'), screen(v), timing({ ...v, ease: undefined })),
     FILTER:    (v) => words(`filter ${v.kind}`, v.kind === 'tint' && (v.color || TINT), v.layer, v.time && canonicalDuration(v.time)),
+    CUSTOM:    (v) => words(`run ${v.name}`, v.args?.trim().replace(/\s*\n\s*/g, ' ')),
     VIDEO:     (v) => words(`video ${v.video}`, v.vol),
     BG_MOTION: (v) => `bg.motion ${v.motion}`,
     FRAME:     (v) => words(`frame ${v.style}`, v.time && canonicalDuration(v.time)),

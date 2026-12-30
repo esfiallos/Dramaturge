@@ -1,6 +1,7 @@
 // dev/puzzles/preview.ts — juega el acertijo que se está diseñando, con las pantallas del juego.
 // Entrada: postMessage({ puzzle, waiting }) desde dev/puzzles.ts. Al terminar vuelve a empezar.
 
+import '../../src/extensions/index.ts';
 import { createContent } from '../../src/core/content.ts';
 import { GameState } from '../../src/core/State.ts';
 import { PuzzleSystem } from '../../src/modules/PuzzleSystem.ts';

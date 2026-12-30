@@ -300,6 +300,7 @@ const PARSE_RULES: ParseRule[] = [
         // `all` es lo mismo que no decir capa.
         ...(g.layer && g.layer !== 'all' && { layer: g.layer as FilterLayer }), ...(g.time && { time: g.time }),
     })),
+    rule('CUSTOM', KDN_GRAMMAR.CUSTOM, g => ({ name: g.name, ...(g.args && { args: g.args }) })),
     rule('VIDEO', KDN_GRAMMAR.VIDEO, g => ({ video: g.video, ...(g.vol && { vol: g.vol }) })),
     rule('BG_MOTION', KDN_GRAMMAR.BG_MOTION, g => ({ motion: g.motion as 'drift' | 'sway' | 'off' })),
     rule('FRAME', KDN_GRAMMAR.FRAME, g => ({ style: g.style as FrameStyle | 'off', ...(g.time && { time: g.time }) })),
@@ -380,7 +381,7 @@ const PARSE_RULES: ParseRule[] = [
 const PARALLEL_CHILDREN: ReadonlySet<string> = new Set<ParallelChild['type']>([
     'SPRITE_SHOW', 'SPRITE_HIDE', 'SPRITE_MOVE', 'BG_CHANGE', 'BG_MOTION', 'AUDIO', 'AUDIO_STOP',
     'CAMERA_ZOOM', 'CAMERA_PAN', 'CAMERA_ROLL', 'CAMERA_SHAKE', 'CAMERA_RESET',
-    'FX_SHAKE', 'FX_FLASH', 'FX_VIGNETTE', 'FX_SPLAT', 'FRAME', 'MOOD', 'WEATHER', 'CARD', 'CARD_PLACE', 'CG_SHOW', 'CG_HIDE', 'FILTER', 'VIDEO',
+    'FX_SHAKE', 'FX_FLASH', 'FX_VIGNETTE', 'FX_SPLAT', 'FRAME', 'MOOD', 'WEATHER', 'CARD', 'CARD_PLACE', 'CG_SHOW', 'CG_HIDE', 'FILTER', 'VIDEO', 'CUSTOM',
 ]);
 
 // ─── KParser ──────────────────────────────────────────────────────────────────

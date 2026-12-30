@@ -1,5 +1,6 @@
 // dev/puzzles.ts — arranque del editor de acertijos: une lista, fichas, vista previa, revisión y guardado.
 
+import '../src/extensions/index.ts';
 import { createPuzzle, TEMPLATES } from '../src/modules/puzzle/catalog.ts';
 import { PUZZLE_ID } from '../src/modules/puzzle/load.ts';
 import type { PuzzleFile } from '../src/modules/puzzle/types.ts';

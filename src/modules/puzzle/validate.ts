@@ -3,6 +3,7 @@
 import { normalize, isBlank, toNumber, wheelSymbols } from './answers.ts';
 import { cipherProblem, encrypt, isLetter, plain, substitution } from './ciphers.ts';
 import { ANSWERS, CIPHERS, PIECES } from './catalog.ts';
+import { customAnswers, customPieces } from './plugins.ts';
 import { type AnswerSpec, MAX_HINTS, type Piece, type PieceOf, type PuzzleFile } from './types.ts';
 
 /** `error`: no se puede jugar. `warning`: se puede, pero conviene mirarlo. */
@@ -94,8 +95,10 @@ function checkPiece(piece: Piece, all: Piece[], report: (severity: Problem['seve
         case 'count':
         case 'notebook':
             if (!cipher) report('error', 'Necesita un mensaje cifrado.');
-            else if (!substitution(cipher) || cipher.method === 'polybius') report('warning', 'Con ese cifrado no ayuda: no cambia una letra por otra.');
+            else if (!substitution(cipher)) report('warning', 'Con ese cifrado no ayuda: no cambia una letra por otra.');
             break;
+        default:
+            customPieces.get((piece as Piece).type)?.check?.(piece, (message, severity = 'error') => report(severity, message));
     }
 }
 
@@ -166,5 +169,7 @@ function checkAnswer(spec: AnswerSpec, report: (message: string, severity?: Prob
             if (!isText(spec.item) || !spec.item.trim()) report('Falta el objeto.');
             else if (!/^[\p{L}\d_]+$/u.test(spec.item)) report('El objeto se escribe sin espacios: llave_maestra.');
             break;
+        default:
+            customAnswers.get((spec as AnswerSpec).type)?.check?.(spec, report);
     }
 }

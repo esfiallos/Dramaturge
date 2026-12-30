@@ -534,6 +534,7 @@ Dentro de la pantalla de juego. Las demás pantallas no compiten por z-index:
 | 16 | `.scene-frame` | Marcos |
 | 17 | `.splat` | Manchas |
 | 18 | `.scene-card` | Tarjetas de presentación |
+| 19 | `.scene-custom` | Capa de un comando propio (`run`) |
 | 20 | `#fx-flash-overlay` | Destello de color |
 | 30 | `#click-zone` | Cuadro de texto + área de avance |
 | 32 | `.choice` | Opciones de una elección |

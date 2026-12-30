@@ -81,7 +81,8 @@ export class PuzzleScreen implements Screen {
         this.#area.querySelector<HTMLElement>('[data-focus]')?.focus({ preventScroll: true });
     }
 
-    #draw(puzzle: PuzzleData, { inventory, host }: PuzzleSession): void {
+    #draw(puzzle: PuzzleData, { inventory, flags, playSound, host }: PuzzleSession): void {
+        const tools = { inventory, flags, playSound };
         this.#answer = null;
         this.root.dataset.answer = puzzle.answer.type;
         this.root.toggleAttribute('data-pieces', puzzle.pieces.length > 0);
@@ -93,8 +94,8 @@ export class PuzzleScreen implements Screen {
             this.#zoom.replaceChildren(h('img', { src: assetUrl(src), alt }));
             this.#zoom.hidden = false;
             this.#zoom.focus();
-        }));
-        this.#area.replaceChildren(renderAnswer(puzzle.answer, { inventory, set: (answer) => this.#setAnswer(answer) }));
+        }, tools));
+        this.#area.replaceChildren(renderAnswer(puzzle.answer, { ...tools, set: (answer) => this.#setAnswer(answer) }));
         this.#area.scrollTop = this.#pieces.parentElement!.scrollTop = 0;
         this.#toggleHints(false);
     }

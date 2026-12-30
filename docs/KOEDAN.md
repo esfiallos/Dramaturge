@@ -283,6 +283,14 @@ Un vídeo a pantalla completa. El nombre es el archivo sin extensión en `/asset
 
 La historia sigue cuando acaba. Un clic avisa y otro lo salta. Al terminar, la pantalla se queda en negro hasta lo siguiente que se muestre, así que después va el `bg.set` de la escena nueva. La música no se para sola: si estorba, `audio.bgm stop` antes. Al saltar texto leído no se ve. Si el archivo no existe, la historia sigue.
 
+### Comandos propios
+
+```
+run latido 3 "#a8323e"
+```
+
+Ejecuta algo que esta novela añade al motor. Después del nombre van sus datos, separados por espacios; lo que lleve espacios o `#`, entre comillas. La historia espera a que acabe, y un clic lo corta. Cómo se programan: [`EXTENSIONES.md`](EXTENSIONES.md).
+
 ### Fondo vivo
 
 ```

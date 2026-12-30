@@ -82,11 +82,23 @@ export function cipherProblem({ method, key }: Cipher, message?: string): string
     return null;
 }
 
-/** Cuántas veces sale cada letra, de más a menos. */
-export function countLetters(text: string): [letter: string, count: number][] {
+/** Un signo del mensaje cifrado; `isCode`: oculta una letra. */
+export interface Sign { text: string; isCode: boolean }
+
+/** El mensaje cifrado, signo a signo: líneas → palabras → signos. En coordenadas, cada signo son dos cifras. */
+export function codeLines(message: string, cipher: Cipher): Sign[][][] {
+    const isPair = cipher.method === 'polybius';
+    return encrypt(message, cipher).split('\n').map((line) => {
+        const words = isPair ? line.split(/ (?=\/ )/).map((word) => word.split(' ')) : line.split(' ').map((word) => [...word]);
+        return words.map((word) => word.map((text) => ({ text, isCode: isPair ? /^\d\d$/.test(text) : isLetter(text) })));
+    });
+}
+
+/** Cuántas veces sale cada signo, de más a menos. */
+export function countCodes(message: string, cipher: Cipher): [code: string, count: number][] {
     const counts = new Map<string, number>();
-    for (const letter of onlyLetters(text)) counts.set(letter, (counts.get(letter) ?? 0) + 1);
-    return [...counts].sort((a, b) => b[1] - a[1] || ALPHABET.indexOf(a[0]) - ALPHABET.indexOf(b[0]));
+    for (const { text, isCode } of codeLines(message, cipher).flat(2)) if (isCode) counts.set(text, (counts.get(text) ?? 0) + 1);
+    return [...counts].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'es'));
 }
 
 /**

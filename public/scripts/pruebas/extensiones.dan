@@ -1,0 +1,10 @@
+# Ensayo de extensiones: un comando y un acertijo propios, de src/extensions/.
+pawn valeria
+bg.set forest fade
+show valeria:neutral at center
+valeria:neutral "Escucha. ¿Lo notas?"
+run latido 3
+valeria:neutral "Y ahora, en azul."
+run latido 2 "#304080"
+puzzle E06 pass:"Los cuatro faroles arden a la vez." fail:"La trampilla sigue a oscuras."
+narrate "Fin del ensayo."

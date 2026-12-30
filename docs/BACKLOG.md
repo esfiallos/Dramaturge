@@ -25,7 +25,7 @@
 | ✅ 2 | **Lógica**, con la sintaxis ya aprobada en el [RFC](rfc/KOEDAN-2.0.md): sumar, `and`/`or`/`not`, `elif`, mostrar valores; y pedir texto al jugador | DRM-033, 034, parte de 037 |
 | ✅ 3 | **Comodidad del jugador:** tamaño del texto, más ranuras y con miniatura, exportar partidas, botones táctiles y deslizar | DRM-110 y por definir |
 | ✅ 4 | **Expresividad:** ilustraciones a pantalla completa, filtros, texto animado, pausas y vídeo | DRM-037, 054, 058 y 146 |
-| 5 | **Extensiones:** acertijos y comandos propios sin tocar el motor | DRM-070, 081 |
+| ✅ 5 | **Extensiones:** acertijos y comandos propios sin tocar el motor; disco y cuaderno de cifrado más cómodos | DRM-070, 081 y 147 |
 | 6 | Capítulo demo. **Al terminarlo empieza la novela real** | DRM-121 a 125 |
 
 El guion de la demo (DRM-120) se escribe **en paralelo desde el paso 1**: enseña qué falta de verdad.
@@ -147,7 +147,7 @@ A 3 pts/semana, **el MVP (solo Must) son ~53 sprints ≈ 12–13 meses** (el edi
 
 | ID | Historia | Pts | Prio | Ref | Criterios de aceptación |
 |---|---|---|---|---|---|
-| DRM-070 | API de plugins de puzzle | 3 | M | P1 | `registerPuzzleType(type, plugin)`; `mount(container, config, ctx): Promise<PuzzleResult>`; `ctx` expone inventario, flags, audio y pistas, nada más. |
+| ✅ DRM-070 | API de plugins de puzzle | 3 | M | P1 | `registerAnswer` y `registerPiece`: solo ven inventario, flags y sonido. Pistas, puntos e intentos los lleva el motor. También `registerCommand`, para órdenes propias (`run`). |
 | ✅ DRM-071 | Portar MULTIPLE_CHOICE / FREE_TEXT / INVENTORY a plugins | 2 | M | P1 | Comportamiento idéntico; tests. |
 | ✅ DRM-072 | Layout común de pantalla de puzzle | 3 | M | P4 | Enunciado, área interactiva, botones Pista/Enviar/Salir, animación de correcto/incorrecto; táctil y ratón. |
 | 🟡 DRM-073 | Configuración por puzzle | 3 | M | P2 | Intentos, obligatorio/opcional, puntaje base y penalización, política al agotar intentos; definidos en `puzzles.json`. **Hechos los intentos, los puntos y lo que restan fallos y pistas. También se puede dejar sin resolver. Falta marcarlo como obligatorio u opcional.** |
@@ -157,7 +157,8 @@ A 3 pts/semana, **el MVP (solo Must) son ~53 sprints ≈ 12–13 meses** (el edi
 | ✅ DRM-076 | Tipo: ordenar / arrastrar piezas | 3 | M | P5 | Arrastrar con ratón y táctil; validación del orden. |
 | ✅ DRM-077 | Tipo: hotspot sobre imagen | 2 | M | P5 | Regiones definidas en contenido; tolerancia configurable. |
 | 🟡 DRM-078 | Tipo: deducción / presentar evidencia / acusar | 3 | M | P6 | Elegir evidencia del inventario o un sospechoso de una lista; respuestas parciales con texto propio. **Se puede presentar un objeto del inventario; falta acusar y las respuestas parciales con texto propio.** |
-| DRM-081 | Guía "Cómo crear un puzzle custom" | 1 | M | P1 | Doc + plugin de ejemplo mínimo. |
+| ✅ DRM-081 | Guía "Cómo crear un puzzle custom" | 1 | M | P1 | `EXTENSIONES.md`, con «Interruptores» y «Latido» de ejemplo. |
+| ✅ DRM-147 | Cifrados cómodos de jugar | 2 | S | — | El mensaje se lee al girar el disco; sus signos se tocan; el cuaderno tiene teclado propio y avisa de letras repetidas. |
 | DRM-080 | Archivo de puzzles en el menú | 3 | S | P8 | Lista de resueltos con su puntaje; rejugar sin afectar la partida. |
 
 ## E6 — Progresión y finales

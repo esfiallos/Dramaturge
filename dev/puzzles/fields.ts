@@ -243,7 +243,7 @@ const CONTROLS: Record<FieldKind, Control> = {
 
 export function fieldRow(target: Target, field: Field, context: FormContext): HTMLElement {
     const control = CONTROLS[field.kind](target, field, context);
-    if (field.kind === 'toggle') return control;
+    if (field.kind === 'toggle') return field.help ? h('div', { class: 'row' }, control, h('small', {}, field.help)) : control;
     return h('div', { class: 'row' },
         h('span', { class: 'row__label' }, field.label, field.optional ? h('small', {}, ' (opcional)') : null), control,
         field.help ? h('small', {}, field.help) : null);

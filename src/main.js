@@ -22,6 +22,7 @@ import { loadTitles }       from './core/titles.ts';
 import { AudioManager }     from './modules/Audio.ts';
 import { PuzzleSystem }     from './modules/PuzzleSystem.ts';
 import { Renderer }         from './modules/Renderer.ts';
+import './extensions/index.ts';
 import { NOVEL }            from './novel.ts';
 import { App }              from './ui/App.ts';
 import { loadLanguage }     from './ui/language.ts';
@@ -46,7 +47,7 @@ async function start() {
     const content      = createContent();
     const engine       = new Dramaturge(content, renderer, audio, new GameState(), saveManager);
     const sceneManager = new SceneManager(engine, new KParser());
-    const puzzleSystem = new PuzzleSystem(content, app.puzzles, NOVEL.puzzleHost, () => engine.state);
+    const puzzleSystem = new PuzzleSystem(content, app.puzzles, NOVEL.puzzleHost, () => engine.state, undefined, (name, volume) => audio.playSE(name, volume));
 
     engine.sceneLoader    = (target, transition) => sceneManager.goto(target, transition);
     engine.puzzleResolver = (puzzleId) => puzzleSystem.open(puzzleId);

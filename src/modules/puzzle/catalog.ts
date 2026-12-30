@@ -69,15 +69,16 @@ export const PIECES: { [T in PieceType]: Entry<PieceOf<T>> } = {
         create: () => ({ type: 'keytable', method: 'symbols' }),
     },
     disk: {
-        label: 'Disco giratorio', help: 'Dos alfabetos que se giran hasta encajar. Para mensajes en César.',
-        fields: [], create: () => ({ type: 'disk' }),
+        label: 'Disco giratorio', help: 'Al girarlo, el mensaje se va leyendo. Para mensajes en César.',
+        fields: [{ key: 'byHand', label: 'Letra a letra', kind: 'toggle', optional: true, help: 'Más difícil: solo se leen las letras que el jugador toca.' }],
+        create: () => ({ type: 'disk' }),
     },
     count: {
         label: 'Recuento de letras', help: 'Cuántas veces sale cada letra en el mensaje cifrado.',
         fields: [], create: () => ({ type: 'count' }),
     },
     notebook: {
-        label: 'Cuaderno de pruebas', help: 'Se anota qué puede ser cada letra y se ve cómo queda el mensaje.',
+        label: 'Cuaderno de pruebas', help: 'Se toca un signo del mensaje, se le da una letra y se ve cómo queda todo.',
         fields: [], create: () => ({ type: 'notebook' }),
     },
 };

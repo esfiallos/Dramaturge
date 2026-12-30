@@ -100,6 +100,8 @@ export class Renderer {
 
     /** El vídeo que se está viendo. */
     #clip: Clip | null = null;
+    /** Comandos propios en marcha. */
+    readonly #customs = new Set<AbortController>();
     #frame: SceneFrame | null = null;
     /** Marcos y tarjetas en pantalla, también los que están saliendo. */
     readonly #overlays = new Set<HTMLElement>();
@@ -149,6 +151,7 @@ export class Renderer {
     /** Lleva a su final todas las animaciones en marcha (clic del jugador). */
     finishAnimations(): void {
         this.#clip?.press();
+        this.#cutCustoms();
         this.#director.finishAll();
     }
 
@@ -164,6 +167,7 @@ export class Renderer {
     clearScene({ keepCover = false } = {}): void {
         this.#epoch++;
         this.#director.cancelAll();
+        this.#cutCustoms();
         this.#clip?.remove();
         this.#clip = null;
         this.#stage.clear();
@@ -380,6 +384,32 @@ export class Renderer {
             if (this.#clip === clip) this.#clip = null;
         };
         return { finished: play() };
+    }
+
+    /**
+     * Da una capa sobre la escena a un comando propio y la quita cuando acaba o se corta.
+     * Al cortarse no se espera a que termine: un comando descuidado no puede dejar la historia parada.
+     * @param isCut empieza ya cortado: se está saltando texto
+     */
+    async runOnLayer(run: (layer: HTMLElement, signal: AbortSignal) => unknown, isCut = false): Promise<Playing> {
+        const layer = document.createElement('div');
+        layer.className = 'scene-custom';
+        const control = new AbortController();
+        const cut = new Promise((resolve) => { control.signal.addEventListener('abort', resolve); });
+        this.#viewport.append(layer);
+        this.#customs.add(control);
+        if (isCut) control.abort();
+        const work = (async () => run(layer, control.signal))()
+            .catch((error) => console.error('[Comando propio]', error));
+        const finished = Promise.race([work, cut]).then(() => {
+            this.#customs.delete(control);
+            layer.remove();
+        });
+        return { finished };
+    }
+
+    #cutCustoms(): void {
+        for (const control of this.#customs) control.abort();
     }
 
     // ── Marcos, tarjetas y avisos ──────────────────────────────────────────
